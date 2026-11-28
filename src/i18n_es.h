@@ -242,6 +242,7 @@ inline constexpr Entry kSpanish[] = {
     {"1 game you have not set up is left out. Choose folder… above still finds them.", "Se oculta 1 juego que no has configurado. Elegir carpeta…, arriba, aún lo encuentra."},
     {"{} games you have not set up are left out. Choose folder… above still finds them.", "Se ocultan {} juegos que no has configurado. Elegir carpeta…, arriba, aún los encuentra."},
     {"Only the games you have", "Solo los juegos que tienes"},
+    {"Only installed games", "Solo los juegos instalados"},
     {"YOUR FILES", "TUS ARCHIVOS"},
     {"Kept in the app's folder", "Guardados en la carpeta de la app"},
     {"Settings, save states, each board's memory, the logs, and the ROM sets you added. A computer sees them over USB, in Android/data.", "Ajustes, estados guardados, la memoria de cada placa, los registros y los conjuntos de ROMs que añadiste. Una computadora los ve por USB, en Android/data."},

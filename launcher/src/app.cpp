@@ -6261,7 +6261,7 @@ void App::library_grid(float width) {
         }
         if (!titled().empty()) {
             const bool only = installed_only();
-            if (pill("##mine", Tr("Only mine"), only)) {
+            if (pill("##mine", Tr("Only installed games"), only)) {
                 prefs_.set("games", "installed_only", only ? "0" : "1");
                 forget_filters();
                 prefs_.save();
