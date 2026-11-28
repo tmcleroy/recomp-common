@@ -7,8 +7,9 @@ CXXFLAGS := -std=c++17 -O2 -Wall -Wextra -Wpedantic -Isrc
 B := build
 
 .PHONY: test example launcher launcher-shots audit clean
-test: $(B)/menu_test $(B)/menu_tabs_test $(B)/i18n_test $(B)/c_test $(B)/settings_test $(B)/settings_c_test $(B)/folders_test $(B)/proxy_test $(B)/update_test $(B)/online_test $(B)/layout_test $(B)/curl_args_test $(B)/menu_buttons_test $(B)/menu_buttons_port_test $(B)/own_shaders_test $(B)/own_shaders_test20 $(B)/menu_turn_test
+test: $(B)/menu_test $(B)/menu_tabs_test $(B)/i18n_test $(B)/c_test $(B)/settings_test $(B)/settings_c_test $(B)/folders_test $(B)/proxy_test $(B)/update_test $(B)/online_test $(B)/layout_test $(B)/curl_args_test $(B)/menu_buttons_test $(B)/menu_buttons_port_test $(B)/own_shaders_test $(B)/own_shaders_test20 $(B)/menu_turn_test $(B)/frame_delay_test
 	@$(B)/menu_test
+	@$(B)/frame_delay_test
 	@$(B)/menu_tabs_test
 	@$(B)/i18n_test
 	@$(B)/c_test
@@ -44,9 +45,14 @@ $(B)/pad_players_test: tests/pad_players_test.cpp launcher/src/bindings.h
 	@mkdir -p $(B)
 	$(CXX) $(CXXFLAGS) -fsanitize=address,undefined $$(pkg-config --cflags sdl3) tests/pad_players_test.cpp $$(pkg-config --libs sdl3) -o $@
 # The arcade monitor's choice of mode and the rest of its page (arcade_sdl.h, arcade_screen.h; needs SDL 3, no screen)
-$(B)/arcade_sdl_test: tests/arcade_sdl_test.cpp src/arcade_sdl.h src/arcade_screen.h src/arcade_screen.cpp
+$(B)/arcade_sdl_test: tests/arcade_sdl_test.cpp src/arcade_sdl.h src/arcade_screen.h src/arcade_screen.cpp src/frame_delay.h
 	@mkdir -p $(B)
 	$(CXX) $(CXXFLAGS) $$(pkg-config --cflags sdl3) tests/arcade_sdl_test.cpp src/arcade_screen.cpp $$(pkg-config --libs sdl3) -o $@
+
+# The frame delay on the board's clock (frame_delay.h; no screen)
+$(B)/frame_delay_test: tests/frame_delay_test.cpp src/frame_delay.h
+	@mkdir -p $(B)
+	$(CXX) $(CXXFLAGS) -fsanitize=address,undefined tests/frame_delay_test.cpp -o $@
 
 $(B)/menu_test: tests/menu_test.cpp src/menu.cpp src/menu.h src/text.h src/i18n.h src/i18n_pt_br.h src/i18n_es.h
 	@mkdir -p $(B)

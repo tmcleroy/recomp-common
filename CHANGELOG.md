@@ -13,6 +13,14 @@ a minor version. A port's copy only changes when it runs `tools/sync-common.sh`.
   on that system replaced, every other line kept), which launcher and games read before the generic guess, so it
   wins in both. **Reset to default** removes the line. For arcade encoders in DirectInput mode, whose buttons come in
   any order. `GenericPadMapping` is `MapUnknownJoystick`'s guess, given out.
+- **A frame delay with VSync on** (`arcade_screen.h`'s `Paced(..., vsync)`, `BoardStart`, `Handed`; `frame_delay.h`):
+  on the board's clock, VSync on, full screen and the screen's refreshes known (Windows), each frame still goes up at
+  the refresh it would without it, but starts (reads the controls) as late before that refresh as its work and a
+  margin allow, instead of just after the frame before: up to most of a refresh of lag taken out, the board's rate
+  kept. Only for a screen faster than the board (60 Hz and up; at 120 and 144 Hz less is taken out); a screen at the
+  board's rate or slower, a variable refresh one, a window (whose compositor wants the picture earlier than the
+  refresh, by a time the system doesn't say), Linux and macOS (no refresh clock) as before. `Handed` gives the refresh
+  a frame goes up at, for a port's input lag readout. `RECOMP_FRAME_DELAY=0` turns the delay off.
 - **The Tabs layout** (`Description::layout`): the launcher in the in-game menu's look, its pages as tabs along the top and a
   collection's games as a grid of pictures, the chosen one's Play and switches beside it. `ui::set_menu_look`.
 - **A launcher with only what is set before a game starts** (`Description::launcher_features_only`, `kFeatureLauncher`):
