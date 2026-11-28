@@ -5,6 +5,8 @@ a minor version. A port's copy only changes when it runs `tools/sync-common.sh`.
 
 ## Unreleased
 
+- The Tabs layout's game pictures: found in the game's saves folder, where the game writes them (`--saves`); they
+  were looked for one folder up, so no tile ever showed one.
 - **The Tabs layout** (`Description::layout`): the launcher in the in-game menu's look, its pages as tabs along the top and a
   collection's games as a grid of pictures, the chosen one's Play and switches beside it. `ui::set_menu_look`.
 - **A launcher with only what is set before a game starts** (`Description::launcher_features_only`, `kFeatureLauncher`):

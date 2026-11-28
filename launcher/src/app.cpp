@@ -6145,7 +6145,7 @@ void App::open_details(size_t which) {
     }
 }
 
-// A game's picture for its tile: picture.png in its folder (the game leaves its last screen there), else its newest
+// A game's picture for its tile: picture.png in its saves folder (or its folder) (the game leaves its last screen there), else its newest
 // screenshot; none: the tile draws its name. Looked for again every few seconds, and loaded again when it changed.
 SDL_Texture* App::tile_picture(size_t which, int& w, int& h) {
     Slot& one = *slots_[which];
@@ -6167,13 +6167,22 @@ SDL_Texture* App::tile_picture(size_t which, int& w, int& h) {
             }
         };
         std::error_code error;
-        if (std::filesystem::exists(one.folder / "picture.png", error)) {
-            consider(one.folder / "picture.png");
-        } else {
-            for (std::filesystem::directory_iterator it(one.folder / "screenshots", error), end; !error && it != end; it.increment(error)) {
-                if (it->path().extension() == ".png") {
-                    consider(it->path());
+        // (where the game keeps them: the saves folder the launcher gives it, --saves; the game's folder itself too,
+        // for a port that writes them there)
+        for (const std::filesystem::path& in : {one.folder / "saves", one.folder}) {
+            if (std::filesystem::exists(in / "picture.png", error)) {
+                consider(in / "picture.png");
+                break;
+            }
+        }
+        if (best.empty()) {
+            for (const std::filesystem::path& in : {one.folder / "saves" / "screenshots", one.folder / "screenshots"}) {
+                for (std::filesystem::directory_iterator it(in, error), end; !error && it != end; it.increment(error)) {
+                    if (it->path().extension() == ".png") {
+                        consider(it->path());
+                    }
                 }
+                error.clear();
             }
         }
         if (best != picture.path || best_time != picture.time) {
