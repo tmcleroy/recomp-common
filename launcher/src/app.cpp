@@ -3030,9 +3030,16 @@ int App::delay_chosen(const launcher::Online& online) const {
     return delay.size() == 1 && delay[0] >= '0' && delay[0] <= '8' ? delay[0] - '0' : std::clamp(online.delay_default, 0, 8);
 }
 
-void App::arcade_row(float width, const launcher::Online& online) {
+void App::arcade_row(float width, const launcher::Online& online, bool first) {
+    // (a line above each row, but the card's first when `first`)
+    const auto line = [&] {
+        if (!first) {
+            inset_separator(width);
+        }
+        first = false;
+    };
     if (online.spectators_argument) {
-        inset_separator(width);
+        line();
         const bool on = spectators_on(online);
         row(width, "Allow spectators", "Let viewers watch your running match from the public lobby. Viewers cannot control the players.",
             42.0f, 24.0f, [&] {
@@ -3043,7 +3050,7 @@ void App::arcade_row(float width, const launcher::Online& online) {
             });
     }
     if (online.delay_argument) {
-        inset_separator(width);
+        line();
         int chosen = delay_chosen(online);
         const std::string usual = std::to_string(std::clamp(online.delay_default, 0, 8));
         std::vector<std::string> frames;
@@ -3070,7 +3077,7 @@ void App::arcade_row(float width, const launcher::Online& online) {
     if (!online.arcade_argument) {
         return;
     }
-    inset_separator(width);
+    line();
     const bool on = prefs_.get("online", "arcade") == "1";
     row(width, "Arcade while waiting",
         "Play the game on your own until someone joins. They come into the game as it is, and press Start to challenge you.",
@@ -3227,9 +3234,8 @@ void App::online_page(float width) {
         ui::gap(24);
     }
 #endif
-    // The players' meeting place (Collection::community_url), first, so that nobody misses it
-    community_card(width, collection_->community_url, collection_->community_title, collection_->community_detail,
-                   collection_->community_button);
+    // (the players' meeting place, Collection::community_url: on the Games page, so that this one starts with the
+    // matches; testers' feedback, cps2recomp #500)
     if (collection_->room) {
         invitations_card(width);
     }
@@ -3414,7 +3420,6 @@ void App::online_page(float width) {
             inset_separator(width);
             feature_row(width, feature, set_feature, offered, set_offered);
         }
-        arcade_row(width, online);
     }
     host.end();
     if (collection_->room) {
@@ -3426,10 +3431,19 @@ void App::online_page(float width) {
         layout::label("IN A MATCH");
         feature_list(width, match_rows, "", set_feature, offered, set_offered, false);
     }
-    // Last, what is seldom changed: the player's own name and country, and a code for an unlisted match
-    you_card(width);
+    // (a code for an unlisted match: a way into a match, so above the settings)
     if (collection_->code_lookup) {
         join_code_card(width);
+    }
+    // Last, what is seldom changed (so that finding a match needs no scrolling past it): the player's own name and
+    // country, and the hosting settings (spectators, input delay, the arcade while waiting)
+    you_card(width);
+    if (!playable.empty()) {
+        ui::gap(24);
+        layout::label("HOSTING SETTINGS");
+        Card settings(width);
+        arcade_row(width, slots_[playable[0]]->about->online, true);
+        settings.end();
     }
     (void)p;
 }
@@ -4125,6 +4139,8 @@ void App::library_page(float width) {
 #endif
     find_card(width);
     ui::gap(24);
+    community_card(width, collection_->community_url, collection_->community_title, collection_->community_detail,
+                   collection_->community_button);
     ui::text("GAMES", Font::Semibold, ui::size::kDetail, p.secondary);
     ui::gap(10);
     Card games(width);
@@ -6304,7 +6320,7 @@ void App::library_grid(float width) {
         }
         if (!titled().empty()) {
             const bool only = installed_only();
-            if (pill("##mine", Tr("Only mine"), only)) {
+            if (pill("##mine", Tr("Only installed games"), only)) {
                 prefs_.set("games", "installed_only", only ? "0" : "1");
                 forget_filters();
                 prefs_.save();
@@ -6529,6 +6545,13 @@ void App::library_pane(size_t which, float width, float height) {
     ui::gap(16);
     if (ui::button("ROM set, board and more", Kind::Secondary, inner / ui::scale())) {
         open_details(which);
+    }
+    // (where the players talk, Collection::community_url)
+    if (collection_ && collection_->community_url) {
+        ui::gap(10);
+        if (ui::button(collection_->community_button ? collection_->community_button : "Join us", Kind::Secondary, inner / ui::scale())) {
+            SDL_OpenURL(collection_->community_url);
+        }
     }
     if (!one.play_error.empty() || (!one.game.running() && one.game.exit_code() != 0)) {
         ui::gap(12);
