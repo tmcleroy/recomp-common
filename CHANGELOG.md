@@ -5,6 +5,27 @@ a minor version. A port's copy only changes when it runs `tools/sync-common.sh`.
 
 ## Unreleased
 
+- **A port's icon** (`tools/make_icons.sh`, `src/icon.h`, docs/ICONS.md): one SVG made into every system's icon
+  (PNGs, .icns, .ico, Android mipmaps, the PNG as bytes); the window's icon, `Description::icon_png` beside the name
+  in the launcher's top bar, `MenuConfig::icon` at the left of the in-game menu's command row. docs/ICONS.md also
+  says how the ports' icons are drawn, so they look like one family.
+- **Hotkeys for the in-game menu's options** (`hotkey.h`, `MenuConfig::hotkey`, `kMenuHotkey`, `Menu::Step`): H or a
+  gamepad's Y on an option's row asks for a key or button, which then steps the option while playing (Shift: back).
+- **The tabbed menu on a stood-up or narrow picture**: its scale follows the width as well as the height, and the
+  command row tightens (short words, less padding, Back as "<", smaller letters) until every item fits.
+- **The Tabs layout** (`Description::layout`): the launcher in the in-game menu's look, its pages as tabs along the top and a
+  collection's games as a grid of pictures, the chosen one's Play and switches beside it. `ui::set_menu_look`.
+- **A launcher with only what is set before a game starts** (`Description::launcher_features_only`, `kFeatureLauncher`):
+  the rest of a game's options are its in-game menu's alone. `board_category` puts a card of the board's own settings
+  on each game's page, `controller_features` puts features on the Controllers page.
+- **The tabbed menu** (`MenuConfig::tabs`, `MenuConfig::bar`, `layout::Tabbed`): a row of commands (Back, the port's,
+  Resume), tabs under it and the tab's rows; the nine standard tabs, named and ordered the same in every port. Up and
+  Down go through the rows, the tabs and the command row; `kMenuTabPrev`, `kMenuTabNext` and `kMenuDefault`
+  (`MenuConfig::defaultValue`) are new buttons, given by `menu_sdl.h` to Q/E, the shoulder buttons, Delete and X.
+  Reset game and Quit game want a second press. A window look (the description and choices beside the rows, clickable)
+  and a CRT look (`SetCompact`: the board's own resolution, capitals, a solid bar), sharing the layout and the mouse.
+  `MenuFont` for a port's own font in the window look. The page menu is unchanged where there are no tabs.
+
 - **Which gamepad is which player's** (`bindings.h`: `[controllers]`, `PadIdentity`, `LoadPadChoices`, `AssignPads`):
   each gamepad on the Controllers page's Connected list has a choice, Automatic, Player 1 to the last, or Not used,
   kept in every game's `settings.ini`, and a held button shows on its row to tell two of the same gamepad apart. A game
