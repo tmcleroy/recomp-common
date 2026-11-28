@@ -31,11 +31,16 @@ test: $(B)/menu_test $(B)/menu_tabs_test $(B)/i18n_test $(B)/c_test $(B)/setting
 	@if pkg-config --exists sdl3 2> /dev/null; then $(MAKE) -s $(B)/pad_players_test && $(B)/pad_players_test; else echo "pad_players_test: skipped (no SDL 3)"; fi
 	@if pkg-config --exists sdl3 2> /dev/null; then $(MAKE) -s $(B)/chime_test && $(B)/chime_test; else echo "chime_test: skipped (no SDL 3)"; fi
 	@if pkg-config --exists sdl3 2> /dev/null; then $(MAKE) -s $(B)/gamepads_test && $(B)/gamepads_test; else echo "gamepads_test: skipped (no SDL 3)"; fi
+	@if pkg-config --exists sdl3 2> /dev/null; then $(MAKE) -s $(B)/pad_setup_test && $(B)/pad_setup_test; else echo "pad_setup_test: skipped (no SDL 3)"; fi
 
 # Controllers SDL has no mapping for (src/gamepads.h; needs SDL 3, a virtual joystick)
 $(B)/gamepads_test: tests/gamepads_test.cpp src/gamepads.h
 	@mkdir -p $(B)
 	$(CXX) $(CXXFLAGS) -fsanitize=address,undefined $$(pkg-config --cflags sdl3) tests/gamepads_test.cpp $$(pkg-config --libs sdl3) -o $@
+# Setting up a controller's buttons by pressing them (src/pad_setup.h; needs SDL 3, a virtual joystick)
+$(B)/pad_setup_test: tests/pad_setup_test.cpp src/pad_setup.h
+	@mkdir -p $(B)
+	$(CXX) $(CXXFLAGS) -fsanitize=address,undefined $$(pkg-config --cflags sdl3) tests/pad_setup_test.cpp $$(pkg-config --libs sdl3) -o $@
 # Which gamepad is which player's (launcher/src/bindings.h; needs SDL 3, no gamepad)
 $(B)/pad_players_test: tests/pad_players_test.cpp launcher/src/bindings.h
 	@mkdir -p $(B)
