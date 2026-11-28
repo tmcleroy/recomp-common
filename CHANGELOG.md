@@ -5,6 +5,10 @@ a minor version. A port's copy only changes when it runs `tools/sync-common.sh`.
 
 ## Unreleased
 
+- **The launcher on a Steam Deck in Game Mode**: started by Steam on Linux (`SteamGameId` or `SteamAppId` set), the
+  launcher reads the Deck's own controller through Steam Input's pad, not SDL's HIDAPI driver for it, whose watchdog
+  feature reports held the main thread about 8 ms every second or so (spelunkomp#18).
+  `SDL_JOYSTICK_HIDAPI_STEAMDECK` set by hand wins.
 - **Display switches for every game** (`Toggle::global`, `launcher.h`): a collection's launcher shows a switch marked
   global once, as a **Display** card on its Games page, and keeps it in `launcher.ini`'s `[video]` for every game,
   instead of on each game's page and in `[video.<id>]`. A game whose `arguments` never asks for the switch (no
