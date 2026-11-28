@@ -213,16 +213,22 @@ These make every port feel the same. Two headers do most of it: `menu_layout.h` 
 
 ## An arcade monitor (SDL 3)
 
-`src/arcade_sdl.h` (header only) is what an arcade port needs for a CRT driven at the board's own rates (CRT
-Emudriver, or a custom resolution): full screen in exactly the board's resolution, or in a *super resolution* of the
-board's lines and 1920 columns or more (240 lines where the card has none of 224), at the refresh nearest the board's;
-and a choice of screen. The port gives it the board (`ArcadeBoard`: columns, lines, frame rate) and the player's
-choices, which it keeps as three features under an **Arcade monitor** heading, the first two set on the launcher:
+`src/arcade_sdl.h` (header only) is what an arcade port needs for a CRT of 15 kHz: full screen in a *super resolution*
+of the board's lines and 1920 columns or more (240 lines where the card has none of 224), else the board's own, at the
+refresh nearest the board's, on the CRT's screen. The port gives it the board (`ArcadeBoard`: columns, lines, frame
+rate) and keeps two features under an **Arcade monitor** heading, both set on the launcher (`kFeatureLauncherOnly`; a
+collection's launcher sets them once for all its games, as it does every feature its games share):
 
-- *Full screen resolution* (`Off`, `ArcadeBoardName(board)`, `Super resolution`; `ArcadeDescription(board)`):
-  `SetFullscreenMode` when the window is made, `ArcadeFollow::Step` each frame.
-- *Screen* (Main, Second, Third, Fourth; `kScreenDescription`): `ChosenDisplay`, `CentreOnScreen`.
-- *Compact menu* (`kCompactDescription`): `Menu::SetCompact`, on by itself while `OnArcadeMode`.
+- *CRT output* (`kCrtOutputNames`: Off, TV, Arcade monitor; `CrtOutputDescription(board)`): `CrtMode(output)` is the
+  mode wanted, `CrtMonitorPreset(output)` Switchres's monitor (`generic_15` for a TV, `arcade_15`). With it on the
+  window always goes full screen, synced to the screen, with the menu compact (`Menu::SetCompact`).
+- *CRT screen* (`kCrtScreenNames`: Auto, Main, Second, Third, Fourth; `kCrtScreenDescription`): `CrtScreen(chosen,
+  output)` for `ChosenDisplay`, `CentreOnScreen`. Auto (`kAutoScreen`, `AutoDisplay`) is the screen whose desktop has
+  576 lines or fewer, else the main one.
+
+`SetFullscreenMode` (when the window is made) and `ArcadeFollow::Step` (each frame) take the mode the screen lists. The
+older names (`ArcadeDescription`, `kScreenDescription`, `kCompactDescription` and the ones below) are kept for ports
+not yet moved to the two features.
 
 On an arcade mode the picture fills the screen (the monitor gives it its shape), with `ArcadeLines` keeping its lines
 one for one on a mode of more lines; and a vertical game is shown as the board sends it, for a monitor on its side.
@@ -230,13 +236,14 @@ one for one on a mode of more lines; and a vertical game is shown as the board s
 `src/arcade_screen.h` (with `arcade_screen.cpp`, and on Windows Switchres: `include(recomp-common/switchres.cmake)`,
 `recomp_switchres(<target>)`) is the rest of the page, three more features under the same heading:
 
-- *Make the mode at the board's rate* (on/off, launcher only, only where `SwitchresBuilt()`; `SwitchresDescription(board)`)
-  and *Monitor* (`kMonitorNames`, launcher only; `kMonitorDescription`): full screen has Switchres make the board's or
-  the super resolution's mode at exactly the board's rate within that monitor's ranges and switches the desktop to it,
-  the desktop back at the end; the listed modes where it can't.
-- *Keep the board's pace* (on/off, off by default; `BoardPaceDescription(board)`): off, in full screen at an arcade mode
-  the frames are paced by the screen (VSync on, one frame a refresh), with a frame delay where the system says when it
-  refreshes (Windows); on, the board's clock as in a window. Online always the board's clock.
+- With the CRT output on (`ArcadeChoices::switchres` where `SwitchresBuilt()`, `monitor` from `CrtMonitorPreset`,
+  `boardPace` off), full screen has Switchres make the super resolution's mode (else the board's own) at exactly the
+  board's rate within the monitor's ranges, on the chosen screen by its Windows name. `allow_hardware_refresh` is on,
+  so the mode is added to the driver's list as the game starts and taken out at the end, as GroovyMAME can: CRT
+  Emudriver needs no modes installed with VMMaker. Where it can't, the listed modes; where there are none, the desktop.
+- In full screen at an arcade mode the frames are paced by the screen (VSync on, one frame a refresh), with a frame
+  delay where the system says when it refreshes (Windows). Online always the board's clock. (`boardPace` on, the
+  board's clock as in a window: no longer a choice the player has.)
 
 The port keeps one `ArcadeScreen` and fills an `ArcadeChoices` from its features each frame: `SetFullscreen` when the
 window is made, `Follow` each frame (instead of `ArcadeFollow`), `OnArcade` (instead of `OnArcadeMode`), `Paced` to

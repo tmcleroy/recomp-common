@@ -62,6 +62,17 @@ int main() {
     const SDL_FRect same = ArcadeLines({0, 0, 2560, 224}, 224, 224);
     CHECK(same.y == 0 && same.h == 224);
     CHECK(ArcadeLines({0, 0, 1920, 1080}, 1080, 224).h == 1080);
+    // (the CRT found by its desktop: the fewest lines of 576 or fewer; none such, -1 (the main one))
+    const int lcdTv[] = {1080, 480};
+    CHECK(LowestScreenIndex(lcdTv, 2) == 1);
+    const int tvFirst[] = {224, 1080, 480};
+    CHECK(LowestScreenIndex(tvFirst, 3) == 0);
+    const int lcds[] = {1080, 1440, 0};
+    CHECK(LowestScreenIndex(lcds, 3) == -1);
+    CHECK(CrtScreen(0, 1) == kAutoScreen && CrtScreen(0, 0) == 0 && CrtScreen(2, 1) == 1 && CrtScreen(9, 2) == 3);
+    CHECK(CrtMode(0) == ArcadeMode::Off && CrtMode(1) == ArcadeMode::Super && CrtMode(2) == ArcadeMode::Super);
+    CHECK(std::string(kMonitorPresets[CrtMonitorPreset(1)]) == "generic_15" && std::string(kMonitorPresets[CrtMonitorPreset(2)]) == "arcade_15");
+    CHECK(CrtOutputDescription(cps2).find("59.640 Hz") != std::string::npos && CrtOutputDescription(cps2).find("224 lines") != std::string::npos);
     // (the choices' words)
     CHECK(ArcadeBoardName(cps2) == "384 x 224");
     CHECK(ArcadeDescription(cps2).find("59.64 Hz") != std::string::npos && ArcadeDescription(cps2).find("240 lines") != std::string::npos);

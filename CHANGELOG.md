@@ -5,6 +5,13 @@ a minor version. A port's copy only changes when it runs `tools/sync-common.sh`.
 
 ## Unreleased
 
+- **A CRT with one setting, nothing to install** (`arcade_sdl.h`, `arcade_screen.cpp`): Switchres now adds the mode it
+  makes to the driver's list itself (`allow_hardware_refresh`), as GroovyMAME can, so CRT Emudriver needs no VMMaker
+  modes; it aims at the chosen screen by its Windows name, and makes the board's own columns where a super resolution
+  fails. The listed modes fall back from a super resolution to the board's own. Two features for a port's Arcade
+  monitor page: *CRT output* (`kCrtOutputNames`, `CrtOutputDescription`, `CrtMode`, `CrtMonitorPreset`) and *CRT
+  screen* (`kCrtScreenNames`, `CrtScreen`), whose Auto (`kAutoScreen`, `AutoDisplay`) finds the CRT by its desktop of
+  576 lines or fewer.
 - **The Tabs layout** (`Description::layout`): the launcher in the in-game menu's look, its pages as tabs along the top and a
   collection's games as a grid of pictures, the chosen one's Play and switches beside it. `ui::set_menu_look`.
 - **A launcher with only what is set before a game starts** (`Description::launcher_features_only`, `kFeatureLauncher`):
