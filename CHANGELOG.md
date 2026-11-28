@@ -5,6 +5,14 @@ a minor version. A port's copy only changes when it runs `tools/sync-common.sh`.
 
 ## Unreleased
 
+- **Set up buttons** (`pad_setup.h`, the Controllers page): a row for each connected controller walks the player through
+  Up, Down, Left, Right and then the buttons, hearing the controller's raw joystick events (a button, a hat, an axis
+  moved past a threshold from where it rested; a trigger resting at its far end is no press). Space or ten seconds
+  with nothing pressed skips a step, Esc cancels, and the launcher's own gamepad navigation is paused meanwhile.
+  The mapping is used at once and kept in the launcher folder's `gamecontrollerdb.txt` (the line for that controller
+  on that system replaced, every other line kept), which launcher and games read before the generic guess, so it
+  wins in both. **Reset to default** removes the line. For arcade encoders in DirectInput mode, whose buttons come in
+  any order. `GenericPadMapping` is `MapUnknownJoystick`'s guess, given out.
 - **The Tabs layout** (`Description::layout`): the launcher in the in-game menu's look, its pages as tabs along the top and a
   collection's games as a grid of pictures, the chosen one's Play and switches beside it. `ui::set_menu_look`.
 - **A launcher with only what is set before a game starts** (`Description::launcher_features_only`, `kFeatureLauncher`):
