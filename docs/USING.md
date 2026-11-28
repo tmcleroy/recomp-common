@@ -245,6 +245,13 @@ one for one on a mode of more lines; and a vertical game is shown as the board s
   delay where the system says when it refreshes (Windows). Online always the board's clock. (`boardPace` on, the
   board's clock as in a window: no longer a choice the player has.)
 
+- *CRT picture* (a command of the port's menu, where `SwitchresActive()`; `src/crt_picture.h`): the picture's size and
+  place, set on the CRT. `CrtPictureAdjust::Start(screen.Geometry())`, the player's presses to `Press`, `Due` each
+  frame to `ArcadeScreen::SetGeometry`, `Draw` (the board's size) in place of the game's picture, no game frame while
+  `IsOpen()`; Kept: `SaveCrtGeometry(Now())`, Cancelled: `SetGeometry(Was())` where `Applied()` isn't it. The geometry
+  (`CrtGeometry`: width, across, down, ±`kCrtGeometrySteps`) is the machine's, `crt.ini` in
+  `SDL_GetPrefPath("recomp", "CRT")`, read by every `ArcadeScreen` and given to each mode Switchres makes.
+
 The port keeps one `ArcadeScreen` and fills an `ArcadeChoices` from its features each frame: `SetFullscreen` when the
 window is made, `Follow` each frame (instead of `ArcadeFollow`), `OnArcade` (instead of `OnArcadeMode`), `Paced` to
 know whether the screen paces this frame (VSync on; no frame timer), `WorkDone` just before the picture is drawn and

@@ -12,6 +12,11 @@ a minor version. A port's copy only changes when it runs `tools/sync-common.sh`.
   monitor page: *CRT output* (`kCrtOutputNames`, `CrtOutputDescription`, `CrtMode`, `CrtMonitorPreset`) and *CRT
   screen* (`kCrtScreenNames`, `CrtScreen`), whose Auto (`kAutoScreen`, `AutoDisplay`) finds the CRT by its desktop of
   576 lines or fewer.
+- **The CRT picture's size and place** (`crt_picture.h`, `CrtGeometry`): set on the CRT itself, a test grid in place of
+  the game, the d-pad moving it and the shoulders making it narrower or wider; Switchres's `h_size`, `h_shift` and
+  `v_shift`, so the mode's own timings, never the picture scaled. Each change makes the mode again while it runs
+  (`ArcadeScreen::SetGeometry`, `SwitchresAdjust`: a second or two), once the presses stop. Kept for the machine in
+  recomp's own folder (`LoadCrtGeometry`, `SaveCrtGeometry`: `crt.ini`), so every port and game shares it.
 - **The Tabs layout** (`Description::layout`): the launcher in the in-game menu's look, its pages as tabs along the top and a
   collection's games as a grid of pictures, the chosen one's Play and switches beside it. `ui::set_menu_look`.
 - **A launcher with only what is set before a game starts** (`Description::launcher_features_only`, `kFeatureLauncher`):
