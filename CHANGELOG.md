@@ -9,6 +9,8 @@ a minor version. A port's copy only changes when it runs `tools/sync-common.sh`.
   launcher reads the Deck's own controller through Steam Input's pad, not SDL's HIDAPI driver for it, whose watchdog
   feature reports held the main thread about 8 ms every second or so (spelunkomp#18).
   `SDL_JOYSTICK_HIDAPI_STEAMDECK` set by hand wins.
+- The Tabs layout's game pictures: found in the game's saves folder, where the game writes them (`--saves`); they
+  were looked for one folder up, so no tile ever showed one.
 - **A port's icon** (`tools/make_icons.sh`, `src/icon.h`, docs/ICONS.md): one SVG made into every system's icon
   (PNGs, .icns, .ico, Android mipmaps, the PNG as bytes); the window's icon, `Description::icon_png` beside the name
   in the launcher's top bar, `MenuConfig::icon` at the left of the in-game menu's command row. docs/ICONS.md also
