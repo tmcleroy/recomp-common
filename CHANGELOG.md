@@ -8,6 +8,14 @@ a minor version. A port's copy only changes when it runs `tools/sync-common.sh`.
 - **The Online page starts with the matches**: the community link (Discord) moved to the Games page (the Tabs layout:
   under the chosen game's buttons), and the hosting settings that are seldom changed (spectators, input delay, the
   arcade while waiting) to a card of their own at the bottom, after the join code and the player's own settings.
+- **A port's icon** (`tools/make_icons.sh`, `src/icon.h`, docs/ICONS.md): one SVG made into every system's icon
+  (PNGs, .icns, .ico, Android mipmaps, the PNG as bytes); the window's icon, `Description::icon_png` beside the name
+  in the launcher's top bar, `MenuConfig::icon` at the left of the in-game menu's command row. docs/ICONS.md also
+  says how the ports' icons are drawn, so they look like one family.
+- **Hotkeys for the in-game menu's options** (`hotkey.h`, `MenuConfig::hotkey`, `kMenuHotkey`, `Menu::Step`): H or a
+  gamepad's Y on an option's row asks for a key or button, which then steps the option while playing (Shift: back).
+- **The tabbed menu on a stood-up or narrow picture**: its scale follows the width as well as the height, and the
+  command row tightens (short words, less padding, Back as "<", smaller letters) until every item fits.
 - **The Tabs layout** (`Description::layout`): the launcher in the in-game menu's look, its pages as tabs along the top and a
   collection's games as a grid of pictures, the chosen one's Play and switches beside it. `ui::set_menu_look`.
 - **A launcher with only what is set before a game starts** (`Description::launcher_features_only`, `kFeatureLauncher`):
