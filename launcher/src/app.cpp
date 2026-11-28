@@ -3144,9 +3144,16 @@ int App::delay_chosen(const launcher::Online& online) const {
     return delay.size() == 1 && delay[0] >= '0' && delay[0] <= '8' ? delay[0] - '0' : std::clamp(online.delay_default, 0, 8);
 }
 
-void App::arcade_row(float width, const launcher::Online& online) {
+void App::arcade_row(float width, const launcher::Online& online, bool first) {
+    // (a line above each row, but the card's first when `first`)
+    const auto line = [&] {
+        if (!first) {
+            inset_separator(width);
+        }
+        first = false;
+    };
     if (online.spectators_argument) {
-        inset_separator(width);
+        line();
         const bool on = spectators_on(online);
         row(width, "Allow spectators", "Let viewers watch your running match from the public lobby. Viewers cannot control the players.",
             42.0f, 24.0f, [&] {
@@ -3157,7 +3164,7 @@ void App::arcade_row(float width, const launcher::Online& online) {
             });
     }
     if (online.delay_argument) {
-        inset_separator(width);
+        line();
         int chosen = delay_chosen(online);
         const std::string usual = std::to_string(std::clamp(online.delay_default, 0, 8));
         std::vector<std::string> frames;
@@ -3184,7 +3191,7 @@ void App::arcade_row(float width, const launcher::Online& online) {
     if (!online.arcade_argument) {
         return;
     }
-    inset_separator(width);
+    line();
     const bool on = prefs_.get("online", "arcade") == "1";
     row(width, "Arcade while waiting",
         "Play the game on your own until someone joins. They come into the game as it is, and press Start to challenge you.",
@@ -3341,9 +3348,8 @@ void App::online_page(float width) {
         ui::gap(24);
     }
 #endif
-    // The players' meeting place (Collection::community_url), first, so that nobody misses it
-    community_card(width, collection_->community_url, collection_->community_title, collection_->community_detail,
-                   collection_->community_button);
+    // (the players' meeting place, Collection::community_url: on the Games page, so that this one starts with the
+    // matches; testers' feedback, cps2recomp #500)
     if (collection_->room) {
         invitations_card(width);
     }
@@ -3528,7 +3534,6 @@ void App::online_page(float width) {
             inset_separator(width);
             feature_row(width, feature, set_feature, offered, set_offered);
         }
-        arcade_row(width, online);
     }
     host.end();
     if (collection_->room) {
@@ -3540,10 +3545,19 @@ void App::online_page(float width) {
         layout::label("IN A MATCH");
         feature_list(width, match_rows, "", set_feature, offered, set_offered, false);
     }
-    // Last, what is seldom changed: the player's own name and country, and a code for an unlisted match
-    you_card(width);
+    // (a code for an unlisted match: a way into a match, so above the settings)
     if (collection_->code_lookup) {
         join_code_card(width);
+    }
+    // Last, what is seldom changed (so that finding a match needs no scrolling past it): the player's own name and
+    // country, and the hosting settings (spectators, input delay, the arcade while waiting)
+    you_card(width);
+    if (!playable.empty()) {
+        ui::gap(24);
+        layout::label("HOSTING SETTINGS");
+        Card settings(width);
+        arcade_row(width, slots_[playable[0]]->about->online, true);
+        settings.end();
     }
     (void)p;
 }
@@ -4258,6 +4272,8 @@ void App::library_page(float width) {
 #endif
     find_card(width);
     ui::gap(24);
+    community_card(width, collection_->community_url, collection_->community_title, collection_->community_detail,
+                   collection_->community_button);
     ui::text("GAMES", Font::Semibold, ui::size::kDetail, p.secondary);
     ui::gap(10);
     Card games(width);
@@ -5656,7 +5672,30 @@ void App::feature_list(float width, const std::vector<FeatureRow>& rows, const c
 namespace {
 
 // A gamepad's button or trigger as the page names it (SDL's own names are "a", "dpup", ...).
-std::string pad_label(recomp::PadInput input) {
+// A gamepad input as the player sees it. The four face buttons are kept by where they are (SDL's south, east, west,
+// north: "a", "b", "x", "y" in settings.ini), but their letters are not the same on every gamepad: a Nintendo one has
+// B at the bottom and A on the right, a PlayStation one shapes. Given the type of the player's gamepad they are named
+// as it prints them; with none known (no gamepad connected, or one SDL cannot tell), every name and the place.
+std::string pad_label(recomp::PadInput input, SDL_GamepadType type = SDL_GAMEPAD_TYPE_UNKNOWN) {
+    static const char* const kPlaces[] = {"bottom", "right", "left", "top"};  // (south, east, west, north)
+    if (input.button >= SDL_GAMEPAD_BUTTON_SOUTH && input.button <= SDL_GAMEPAD_BUTTON_NORTH && type != SDL_GAMEPAD_TYPE_UNKNOWN &&
+        type != SDL_GAMEPAD_TYPE_STANDARD) {
+        const char* name = nullptr;
+        switch (SDL_GetGamepadButtonLabelForType(type, static_cast<SDL_GamepadButton>(input.button))) {
+        case SDL_GAMEPAD_BUTTON_LABEL_A: name = "A"; break;
+        case SDL_GAMEPAD_BUTTON_LABEL_B: name = "B"; break;
+        case SDL_GAMEPAD_BUTTON_LABEL_X: name = "X"; break;
+        case SDL_GAMEPAD_BUTTON_LABEL_Y: name = "Y"; break;
+        case SDL_GAMEPAD_BUTTON_LABEL_CROSS: name = "Cross"; break;
+        case SDL_GAMEPAD_BUTTON_LABEL_CIRCLE: name = "Circle"; break;
+        case SDL_GAMEPAD_BUTTON_LABEL_SQUARE: name = "Square"; break;
+        case SDL_GAMEPAD_BUTTON_LABEL_TRIANGLE: name = "Triangle"; break;
+        default: break;
+        }
+        if (name) {
+            return std::string(name) + " (" + kPlaces[input.button - SDL_GAMEPAD_BUTTON_SOUTH] + ")";
+        }
+    }
     static const struct {
         const char* name;
         const char* label;
@@ -5947,9 +5986,8 @@ void App::controllers_page(float width) {
             std::string pressed;
             for (int b = 0; b < SDL_GAMEPAD_BUTTON_COUNT; b++) {
                 if (SDL_GetGamepadButton(pad, static_cast<SDL_GamepadButton>(b))) {
-                    const char* label = SDL_GetGamepadStringForButton(static_cast<SDL_GamepadButton>(b));
                     pressed += pressed.empty() ? "" : "  ";
-                    pressed += label ? label : "?";
+                    pressed += Tr(pad_label({b, -1}, SDL_GetGamepadType(pad)));
                 }
             }
             // (a trigger is pressed where a game counts it pressed: past halfway, as bindings.h's kTriggerPressed)
@@ -5975,6 +6013,10 @@ void App::controllers_page(float width) {
             ui::request_frames(2);  // keep the readings live
         }
     }
+    // (the face buttons below are named as the gamepad of the player shown prints them: theirs, or the first one
+    // connected when they have none)
+    const int bind_pad = bind_player_ >= 0 && bind_player_ < players && whose[bind_player_] >= 0 ? whose[bind_player_] : 0;
+    const SDL_GamepadType bind_type = bind_pad < count ? SDL_GetGamepadTypeForID(pads[bind_pad]) : SDL_GAMEPAD_TYPE_UNKNOWN;
     SDL_free(pads);
 
     // Which of a gamepad's buttons open the in-game menu (menu_buttons.h), in every game: Start and Select together
@@ -6130,7 +6172,7 @@ void App::controllers_page(float width) {
                     for (int gamepad = 0; gamepad < 2; gamepad++) {
                         bool waiting = capture_action_ == action && capture_gamepad_ == (gamepad != 0);
                         std::string label = waiting ? (gamepad ? "Press a button..." : "Press a key...")
-                                            : gamepad ? pad_label(layout_shown.pad[bind_player_][action])
+                                            : gamepad ? pad_label(layout_shown.pad[bind_player_][action], bind_type)
                                                       : key_label(layout_shown.key[bind_player_][action]);
                         ImRect rect;
                         ImGui::SetCursorScreenPos(at + ImVec2(gamepad ? px(kChip + kChipGap) : 0.0f, 0));
@@ -6303,7 +6345,7 @@ void App::open_details(size_t which) {
     }
 }
 
-// A game's picture for its tile: picture.png in its folder (the game leaves its last screen there), else its newest
+// A game's picture for its tile: picture.png in its saves folder (or its folder) (the game leaves its last screen there), else its newest
 // screenshot; none: the tile draws its name. Looked for again every few seconds, and loaded again when it changed.
 SDL_Texture* App::tile_picture(size_t which, int& w, int& h) {
     Slot& one = *slots_[which];
@@ -6325,13 +6367,22 @@ SDL_Texture* App::tile_picture(size_t which, int& w, int& h) {
             }
         };
         std::error_code error;
-        if (std::filesystem::exists(one.folder / "picture.png", error)) {
-            consider(one.folder / "picture.png");
-        } else {
-            for (std::filesystem::directory_iterator it(one.folder / "screenshots", error), end; !error && it != end; it.increment(error)) {
-                if (it->path().extension() == ".png") {
-                    consider(it->path());
+        // (where the game keeps them: the saves folder the launcher gives it, --saves; the game's folder itself too,
+        // for a port that writes them there)
+        for (const std::filesystem::path& in : {one.folder / "saves", one.folder}) {
+            if (std::filesystem::exists(in / "picture.png", error)) {
+                consider(in / "picture.png");
+                break;
+            }
+        }
+        if (best.empty()) {
+            for (const std::filesystem::path& in : {one.folder / "saves" / "screenshots", one.folder / "screenshots"}) {
+                for (std::filesystem::directory_iterator it(in, error), end; !error && it != end; it.increment(error)) {
+                    if (it->path().extension() == ".png") {
+                        consider(it->path());
+                    }
                 }
+                error.clear();
             }
         }
         if (best != picture.path || best_time != picture.time) {
@@ -6403,7 +6454,7 @@ void App::library_grid(float width) {
         }
         if (!titled().empty()) {
             const bool only = installed_only();
-            if (pill("##mine", Tr("Only mine"), only)) {
+            if (pill("##mine", Tr("Only installed games"), only)) {
                 prefs_.set("games", "installed_only", only ? "0" : "1");
                 forget_filters();
                 prefs_.save();
@@ -6628,6 +6679,13 @@ void App::library_pane(size_t which, float width, float height) {
     ui::gap(16);
     if (ui::button("ROM set, board and more", Kind::Secondary, inner / ui::scale())) {
         open_details(which);
+    }
+    // (where the players talk, Collection::community_url)
+    if (collection_ && collection_->community_url) {
+        ui::gap(10);
+        if (ui::button(collection_->community_button ? collection_->community_button : "Join us", Kind::Secondary, inner / ui::scale())) {
+            SDL_OpenURL(collection_->community_url);
+        }
     }
     if (!one.play_error.empty() || (!one.game.running() && one.game.exit_code() != 0)) {
         ui::gap(12);

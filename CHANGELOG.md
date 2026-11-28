@@ -16,6 +16,11 @@ a minor version. A port's copy only changes when it runs `tools/sync-common.sh`.
 - **A chime for an invitation** (`chime.h`, `launcher::play_chime`): when a player in the waiting room invites this
   one, the launcher plays a short two-tone chime, made in code (no sound file), once for each invitation; not while the
   Sound card's Muted switch is on.
+- **The Online page starts with the matches**: the community link (Discord) moved to the Games page (the Tabs layout:
+  under the chosen game's buttons), and the hosting settings that are seldom changed (spectators, input delay, the
+  arcade while waiting) to a card of their own at the bottom, after the join code and the player's own settings.
+- The Tabs layout's game pictures: found in the game's saves folder, where the game writes them (`--saves`); they
+  were looked for one folder up, so no tile ever showed one.
 - **A port's icon** (`tools/make_icons.sh`, `src/icon.h`, docs/ICONS.md): one SVG made into every system's icon
   (PNGs, .icns, .ico, Android mipmaps, the PNG as bytes); the window's icon, `Description::icon_png` beside the name
   in the launcher's top bar, `MenuConfig::icon` at the left of the in-game menu's command row. docs/ICONS.md also
