@@ -103,14 +103,14 @@ public:
         }
         canvas.Fill(static_cast<float>(width / 2), static_cast<float>(height / 2 - 12), 1, 25, mark);
         canvas.Fill(static_cast<float>(width / 2 - 12), static_cast<float>(height / 2), 25, 1, mark);
-        // (the words, in a black box in the middle)
+        // (the words, in a black box above the middle)
         const std::string lines[] = {
             "CRT PICTURE",
             "Width " + Signed(m_now.width) + "   Across " + Signed(m_now.across) + "   Down " + Signed(m_now.down),
             "D-pad / arrows: move it",
             "LB RB / Q E: narrower, wider",
             "A / Enter: keep   B / Esc: cancel",
-            "X / Delete: as it was made",
+            "X / Delete: back to 0",
             "For every game on this computer",
         };
         const int count = static_cast<int>(sizeof lines / sizeof lines[0]);
@@ -121,7 +121,7 @@ public:
         }
         boxWidth += 12;
         const float boxHeight = count * lineHeight + 8;
-        const float bx = std::floor((width - boxWidth) / 2), by = std::floor((height - boxHeight) / 2);
+        const float bx = std::floor((width - boxWidth) / 2), by = std::max(20.0f, std::floor(height / 2.0f - 16 - boxHeight)); // (above the middle's cross)
         canvas.Fill(bx, by, boxWidth, boxHeight, {0, 0, 0, 255});
         for (int i = 0; i < count; i++) {
             const float w = text::TextWidth(lines[i].c_str(), 1);
