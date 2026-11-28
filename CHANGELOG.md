@@ -5,6 +5,9 @@ a minor version. A port's copy only changes when it runs `tools/sync-common.sh`.
 
 ## Unreleased
 
+- **The Online page starts with the matches**: the community link (Discord) moved to the Games page (the Tabs layout:
+  under the chosen game's buttons), and the hosting settings that are seldom changed (spectators, input delay, the
+  arcade while waiting) to a card of their own at the bottom, after the join code and the player's own settings.
 - **The Tabs layout** (`Description::layout`): the launcher in the in-game menu's look, its pages as tabs along the top and a
   collection's games as a grid of pictures, the chosen one's Play and switches beside it. `ui::set_menu_look`.
 - **A launcher with only what is set before a game starts** (`Description::launcher_features_only`, `kFeatureLauncher`):

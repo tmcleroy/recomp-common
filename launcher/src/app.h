@@ -312,7 +312,7 @@ private:
     std::vector<std::string> host_arguments(const launcher::Online& online) const;
     // Join's: the match (a code or an address), and the player's name, which the game shows the other player
     std::vector<std::string> join_arguments(const launcher::Online& online, const std::string& match, bool watching = false) const;
-    void arcade_row(float width, const launcher::Online& online);
+    void arcade_row(float width, const launcher::Online& online, bool first = false);
     // The input delay the player chose for the matches they host (`delay_argument`), added to Host's and Invite's
     void delay_arguments(std::vector<std::string>& args, const launcher::Online& online) const;
     // The player's Allow spectators and Input delay: as chosen, or the game's defaults (Online::spectators_default,
