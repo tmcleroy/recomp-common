@@ -35,21 +35,22 @@ the menu's: its accent `#7cc4ff`, the CRT look's yellow `#ffd640`, its navy `#18
 connector's gold fingers, `#d9b45a`), a blank label (`#e8ecf2`). Every detail goes ON a face, through the face's
 own transform, so it lies flat on it.
 
-**The mark.** On the label, the in-game menu's own 5x7 dot font (`src/text.h`), one character in `#0d1016`: the
-CPS-2's is a 2. It ties the icon to the menu and the launcher, and tells the ports apart when their hardware looks
-alike: a 3 for CPS-3, N for NAOMI, S for the Saturn ports, and so on. Dots 60 on a 70 grid, centred on a 560 label.
+**A mark, only if it is needed.** The hardware alone is the icon: cps2recomp's has no mark (it was a dot-font 2 on a
+label until the user dropped it: the collection has CPS-1 games as well). Where two ports' hardware would look alike,
+a blank label on it may carry one character of the in-game menu's own 5x7 dot font (`src/text.h`) in `#0d1016`,
+dots 60 on a 70 grid, centred on a 560 label; ask the user first.
 
 **Sizes.** It must read at 32 px (two colours, the stack, the label) and still be the right two colours at 16 px.
 Check 16, 32 and 64 before showing it to anyone.
 
 ## Ideas for the other ports (not yet drawn)
 
-- **sf3comp (CPS-3):** the CPS-3's game is a cartridge plus a CD: one slab with a disc half out of it, mark 3.
-- **naomicomp (NAOMI, Atomiswave):** a cartridge board, long and flat, its contacts along one edge, mark N.
-- **The Saturn ports:** a disc, flat-on at the same angle, a hub and a label ring, mark S (or the game's initial).
+- **sf3comp (CPS-3):** the CPS-3's game is a cartridge plus a CD: one slab with a disc half out of it; no mark unless the user wants one.
+- **naomicomp (NAOMI, Atomiswave):** a cartridge board, long and flat, its contacts along one edge; no mark unless wanted.
+- **The Saturn ports:** a disc, flat-on at the same angle, a hub and a label ring; no mark unless wanted.
 - **spelunkomp (Cave):** a bare circuit board (no shell): a green board with chips, mark the cave's.
 - **Soulcalibur II (Xbox):** a disc, mark the game's initial.
-- **Bonkers (SNES):** a grey cartridge, top-down, its label blank, mark B.
+- **Bonkers (SNES):** a grey cartridge, top-down, its label blank.
 
 ## Making one
 
