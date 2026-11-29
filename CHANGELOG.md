@@ -13,6 +13,14 @@ a minor version. A port's copy only changes when it runs `tools/sync-common.sh`.
   on that system replaced, every other line kept), which launcher and games read before the generic guess, so it
   wins in both. **Reset to default** removes the line. For arcade encoders in DirectInput mode, whose buttons come in
   any order. `GenericPadMapping` is `MapUnknownJoystick`'s guess, given out.
+- **A frame delay with VSync on** (`arcade_screen.h`'s `Paced(..., vsync)`, `BoardStart`, `Handed`; `frame_delay.h`):
+  on the board's clock, VSync on, full screen and the screen's refreshes known (Windows), each frame still goes up at
+  the refresh it would without it, but starts (reads the controls) as late before that refresh as its work and a
+  margin allow, instead of just after the frame before: up to most of a refresh of lag taken out, the board's rate
+  kept. Only for a screen faster than the board (60 Hz and up; at 120 and 144 Hz less is taken out); a screen at the
+  board's rate or slower, a variable refresh one, a window (whose compositor wants the picture earlier than the
+  refresh, by a time the system doesn't say), Linux and macOS (no refresh clock) as before. `Handed` gives the refresh
+  a frame goes up at, for a port's input lag readout. `RECOMP_FRAME_DELAY=0` turns the delay off.
 - **The launcher on a Steam Deck in Game Mode**: started by Steam on Linux (`SteamGameId` or `SteamAppId` set), the
   launcher reads the Deck's own controller through Steam Input's pad, not SDL's HIDAPI driver for it, whose watchdog
   feature reports held the main thread about 8 ms every second or so (spelunkomp#18).
