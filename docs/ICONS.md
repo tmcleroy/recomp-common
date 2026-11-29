@@ -48,8 +48,8 @@ Check 16, 32 and 64 before showing it to anyone.
 - **sf3comp (CPS-3):** the CPS-3's game is a cartridge plus a CD: one slab with a disc half out of it; no mark unless the user wants one.
 - **naomicomp (NAOMI, Atomiswave):** a cartridge board, long and flat, its contacts along one edge; no mark unless wanted.
 - **The Saturn ports:** a disc, flat-on at the same angle, a hub and a label ring; no mark unless wanted.
-- **spelunkomp (Cave):** a bare circuit board (no shell): a green board with chips, mark the cave's.
-- **Soulcalibur II (Xbox):** a disc, mark the game's initial.
+- **spelunkomp (Cave):** a bare circuit board (no shell): a green board with chips; no mark unless wanted.
+- **Soulcalibur II (Xbox):** a disc; no mark unless wanted.
 - **Bonkers (SNES):** a grey cartridge, top-down, its label blank.
 
 ## Making one
