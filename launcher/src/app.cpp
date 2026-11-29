@@ -6819,16 +6819,16 @@ std::vector<size_t> App::mods_in_library(size_t which) const {
 }
 
 // The Library's order (launcher.ini [games] library_sort): "" the collection's (each series together, as order_ has
-// it), "name", "released" (unknown last) or "played" (by its log's time; never played last); library_sort_down=1 the
-// other way (from before: "newest", released the other way). A game's mods stay right after it.
+// it), "name" or "played" (by its log's time; never played last); library_sort_down=1 the other way. A game's mods stay
+// right after it.
 std::string App::library_sort_by() const {
     const std::string by = prefs_.get("games", "library_sort");
-    return by == "newest" ? "released" : by == "name" || by == "released" || by == "played" ? by : std::string();
+    return by == "name" || by == "played" ? by : std::string();
 }
 
 bool App::library_sort_down() const {
     const std::string down = prefs_.get("games", "library_sort_down");
-    return down.empty() ? prefs_.get("games", "library_sort") == "newest" || library_sort_by() == "played" : down == "1";
+    return down.empty() ? library_sort_by() == "played" : down == "1";
 }
 
 void App::library_sort(std::vector<size_t>& games) {
@@ -6867,17 +6867,10 @@ void App::library_sort(std::vector<size_t>& games) {
         }
         return most;
     };
-    // (`down`: the other way; a game with no date, or never played, last either way)
+    // (`down`: the other way; a game never played last either way)
     std::stable_sort(units.begin(), units.end(), [&](const std::vector<size_t>& a, const std::vector<size_t>& b) {
         const Slot &x = *slots_[a.front()], &y = *slots_[b.front()];
-        if (by == "released") {
-            if (x.released.empty() != y.released.empty()) {
-                return y.released.empty();
-            }
-            if (x.released != y.released) {
-                return down ? x.released > y.released : x.released < y.released;
-            }
-        } else if (by == "played") {
+        if (by == "played") {
             const long long p = last(a), q = last(b);
             if ((p == 0) != (q == 0)) {
                 return q == 0;
@@ -7059,9 +7052,9 @@ void App::library_grid(float width) {
             } else if (library_series_ == kOtherSeries) {
                 library_series_.clear();
             }
-            // Sort: the collection's order (each series together), by name, by when they came out, by when last played;
+            // Sort: the collection's order (each series together), by name, by when last played;
             // the chosen one pressed again goes the other way (its caret: up ascending, down descending)
-            static const char* const kSorts[][2] = {{"", "Series"}, {"name", "Name"}, {"released", "Release date"}, {"played", "Last played"}};
+            static const char* const kSorts[][2] = {{"", "Series"}, {"name", "Name"}, {"played", "Last played"}};
             const std::string sort = library_sort_by();
             const bool down = library_sort_down();
             heading("SORT");

@@ -431,8 +431,8 @@ private:
     bool update_open_ = false, update_opened_ = false, filter_open_ = false;
     float library_links_width() const;
     void library_sort(std::vector<size_t>& games);
-    std::string library_sort_by() const;  // ("" the collection's order, "name", "released", "played")
-    bool library_sort_down() const;       // (the other way: Z to A, newest first, latest played first)  // (the Filter & Sort drawer's order)
+    std::string library_sort_by() const;  // ("" the collection's order, "name", "played")
+    bool library_sort_down() const;       // (the other way: Z to A, latest played first)  // (the Filter & Sort drawer's order)
     std::map<std::string, long long> played_;      // (a game's id: its log's time, for Last played; 0: never played)
     double played_checked_ = 0;
     std::string library_series_;  // (a series' name, kOtherSeries, or empty: every game)
