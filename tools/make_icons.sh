@@ -50,7 +50,8 @@ import sys
 data = open(sys.argv[1], 'rb').read()
 lines = [', '.join('0x%02x' % b for b in data[i:i + 16]) for i in range(0, len(data), 16)]
 open(sys.argv[2], 'w').write(
-    '// The icon as a 256 x 256 PNG (made by recomp-common tools/make_icons.sh from the icon SVG: do not edit)\n'
+    '// SPDX-License-Identifier: GPL-3.0-only\n'
+    '// The icon as a PNG (made by recomp-common tools/make_icons.sh from the icon SVG: do not edit)\n'
     '#pragma once\n#include <cstddef>\n\n'
     'inline constexpr unsigned char kIconPng[] = {\n    ' + ',\n    '.join(lines) + ',\n};\n'
     'inline constexpr size_t kIconPngSize = sizeof(kIconPng);\n')
