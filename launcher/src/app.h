@@ -421,6 +421,7 @@ private:
     char library_search_[96] = {};
     // The Library's drawers: closed when the launcher opens; Update opens by itself once, when a new version is found
     bool update_open_ = false, update_opened_ = false, filter_open_ = false;
+    float library_links_width() const;
     void library_sort(std::vector<size_t>& games);  // (the Filter & Sort drawer's order)
     std::map<std::string, long long> played_;      // (a game's id: its log's time, for Last played; 0: never played)
     double played_checked_ = 0;

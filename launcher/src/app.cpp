@@ -6617,6 +6617,15 @@ void App::top_bar(float width) {
         x += px(6);
         chip("RB");
     }
+    // (right of the tabs: where the players talk and the code, where there's room)
+    if (collection_ && (collection_->community_url || collection_->repo_url)) {
+        const float links = library_links_width();
+        const float at = origin.x + width - px(24) - links;
+        if (at > x + px(16)) {
+            ImGui::SetCursorScreenPos(ImVec2(at, origin.y + (height - ui::text_size("Ag", Font::Regular, ui::size::kDetail).y) / 2));
+            library_links(links);
+        }
+    }
 }
 
 // A game's own page (its file, its board's settings, its place in the list): from the grid's pane
@@ -6700,7 +6709,20 @@ SDL_Texture* App::tile_picture(size_t which, int& w, int& h) {
     return picture.texture;
 }
 
-// A row of text links above the Library tab's filters: where the players talk (Collection::community_url) and the code
+// The links' width on one line (library_links)
+float App::library_links_width() const {
+    float x = 0;
+    const auto one = [&](const char* url, const char* title, const char* fallback) {
+        if (url) {
+            x += (x > 0 ? px(14) : 0) + ui::text_size(Tr(std::string(title && *title ? title : fallback)).c_str(), Font::Regular, ui::size::kDetail).x + px(8);
+        }
+    };
+    one(collection_->community_url, collection_->community_title, "Join the community");
+    one(collection_->repo_url, collection_->repo_title, "Source code");
+    return x;
+}
+
+// A row of text links in the top bar, right of the tabs: where the players talk (Collection::community_url) and the code
 // (Collection::repo_url)
 void App::library_links(float width) {
     (void)width;
@@ -6864,17 +6886,14 @@ void App::library_grid(float width) {
             ui::text(label, Font::Semibold, ui::size::kSmall, p.secondary);
             line_x = px(78);
         };
-        if (collection_ && (collection_->community_url || collection_->repo_url)) {
-            ImGui::SetCursorScreenPos(start + ImVec2(0, line_y));
-            library_links(width);
-            line_y += px(30);
-        }
         // A drawer's header: its name and a chevron (down while closed, up while open); `lit`: in the accent colour
         // (a new version; a filter on while the drawer is closed)
+        // (the drawers' headers side by side on one line: `drawer_x` along it)
+        float drawer_x = 0;
         const auto drawer = [&](const char* id, const char* label, bool& open, bool lit) {
-            const ImVec2 text = ui::text_size(label, Font::Semibold, ui::size::kBody);
-            const ImVec2 size(text.x + px(52), px(34));
-            const ImVec2 at = start + ImVec2(0, line_y);
+            const ImVec2 text = ui::text_size(label, Font::Semibold, ui::size::kDetail);
+            const ImVec2 size(text.x + px(40), px(28));
+            const ImVec2 at = start + ImVec2(drawer_x, line_y);
             ImGui::SetCursorScreenPos(at);
             if (ImGui::InvisibleButton(id, size, ImGuiButtonFlags_EnableNav)) {
                 open = !open;
@@ -6888,16 +6907,21 @@ void App::library_grid(float width) {
                 ImGui::SetMouseCursor(ImGuiMouseCursor_Hand);
             }
             const ImU32 ink = lit ? p.accent : p.text;
-            ImGui::SetCursorScreenPos(at + ImVec2(px(14), (size.y - text.y) / 2));
-            ui::text(label, Font::Semibold, ui::size::kBody, ink);
-            ui::chevron(at + ImVec2(size.x - px(20), size.y / 2), px(10), ink, !open);
-            line_y += size.y + px(10);
+            ImGui::SetCursorScreenPos(at + ImVec2(px(12), (size.y - text.y) / 2));
+            ui::text(label, Font::Semibold, ui::size::kDetail, ink);
+            ui::chevron(at + ImVec2(size.x - px(16), size.y / 2), px(8), ink, !open);
+            drawer_x += size.x + px(8);
         };
 #ifdef LAUNCHER_UPDATE_REPO
         if (update_news() && !update_opened_) {
             update_open_ = update_opened_ = true;  // (once: closed again, it stays closed)
         }
         drawer("##update-drawer", Tr("Update"), update_open_, update_news());
+#endif
+        const bool filtering = library_search_[0] != 0 || !library_series_.empty() || !hardware_chosen().empty();
+        drawer("##filter-drawer", Tr("Filter & Sort"), filter_open_, filtering && !filter_open_);
+        line_y += px(28 + 10);
+#ifdef LAUNCHER_UPDATE_REPO
         if (update_open_) {
             ImGui::SetCursorScreenPos(start + ImVec2(0, line_y));
             const float top = ImGui::GetCursorScreenPos().y;
@@ -6905,8 +6929,6 @@ void App::library_grid(float width) {
             line_y += ImGui::GetCursorScreenPos().y - top;
         }
 #endif
-        const bool filtering = library_search_[0] != 0 || !library_series_.empty() || !hardware_chosen().empty();
-        drawer("##filter-drawer", Tr("Filter & Sort"), filter_open_, filtering && !filter_open_);
         if (filter_open_) {
             // The search (by name or series; Esc empties it)
             ImGui::SetCursorScreenPos(start + ImVec2(0, line_y));
