@@ -6759,6 +6759,67 @@ std::vector<size_t> App::mods_in_library(size_t which) const {
     return list;
 }
 
+// The Library's order (launcher.ini [games] library_sort): "" the collection's (each series together, as order_ has
+// it), "name", "released" (oldest first; unknown last), "newest" (newest first) or "played" (the game played last
+// first, by its log's time; never played last). A game's mods stay right after it.
+void App::library_sort(std::vector<size_t>& games) {
+    const std::string by = prefs_.get("games", "library_sort");
+    if (by.empty()) {
+        return;
+    }
+    if (by == "played" && ImGui::GetTime() >= played_checked_) {
+        played_checked_ = ImGui::GetTime() + 3.0;  // (looked at again every few seconds: a game just quit moves up)
+        for (const auto& one : slots_) {
+            std::error_code error;
+            const auto when = std::filesystem::last_write_time(one->folder / "logs" / "game.log", error);
+            played_[one->id] = error ? 0 : static_cast<long long>(when.time_since_epoch().count());
+        }
+    }
+    // (each game with its mods after it: one unit; a mod whose game isn't shown is one by itself)
+    std::vector<std::vector<size_t>> units;
+    for (size_t which : games) {
+        const size_t base = mod_base(which);
+        if (base != std::string::npos && !units.empty() && units.back().front() == base) {
+            units.back().push_back(which);
+        } else {
+            units.push_back({which});
+        }
+    }
+    const auto lower = [](std::string text) {
+        std::transform(text.begin(), text.end(), text.begin(), [](unsigned char c) { return static_cast<char>(std::tolower(c)); });
+        return text;
+    };
+    const auto last = [&](const std::vector<size_t>& unit) {
+        long long most = 0;
+        for (size_t which : unit) {
+            const auto at = played_.find(slots_[which]->id);
+            most = std::max(most, at == played_.end() ? 0LL : at->second);
+        }
+        return most;
+    };
+    std::stable_sort(units.begin(), units.end(), [&](const std::vector<size_t>& a, const std::vector<size_t>& b) {
+        const Slot &x = *slots_[a.front()], &y = *slots_[b.front()];
+        if (by == "released" || by == "newest") {
+            if (x.released.empty() != y.released.empty()) {
+                return y.released.empty();
+            }
+            if (x.released != y.released) {
+                return by == "newest" ? x.released > y.released : x.released < y.released;
+            }
+        } else if (by == "played") {
+            const long long p = last(a), q = last(b);
+            if (p != q) {
+                return p > q;
+            }
+        }
+        return lower(x.name) < lower(y.name);
+    });
+    games.clear();
+    for (const auto& unit : units) {
+        games.insert(games.end(), unit.begin(), unit.end());
+    }
+}
+
 // The Library tab: the games as a grid of pictures, the one chosen beside it (Play, its switches, its page)
 void App::library_grid(float width) {
     const ui::Palette& p = ui::palette();
@@ -6845,7 +6906,7 @@ void App::library_grid(float width) {
         }
 #endif
         const bool filtering = library_search_[0] != 0 || !library_series_.empty() || !hardware_chosen().empty();
-        drawer("##filter-drawer", Tr("Filter"), filter_open_, filtering && !filter_open_);
+        drawer("##filter-drawer", Tr("Filter & Sort"), filter_open_, filtering && !filter_open_);
         if (filter_open_) {
             // The search (by name or series; Esc empties it)
             ImGui::SetCursorScreenPos(start + ImVec2(0, line_y));
@@ -6917,6 +6978,19 @@ void App::library_grid(float width) {
             } else if (library_series_ == kOtherSeries) {
                 library_series_.clear();
             }
+            // Sort: the collection's order (each series together), by name, by when they came out, by when last played
+            static const char* const kSorts[][2] = {{"", "Series"}, {"name", "Name"}, {"released", "Release date"}, {"newest", "Newest first"},
+                                                    {"played", "Last played"}};
+            const std::string sort = prefs_.get("games", "library_sort");
+            heading("SORT");
+            for (const auto& one : kSorts) {
+                ImGui::PushID(one[0]);
+                if (pill("##sort", Tr(one[1]), sort == one[0])) {
+                    prefs_.set("games", "library_sort", one[0]);
+                    prefs_.save();
+                }
+                ImGui::PopID();
+            }
             line_y += px(48);
         }
         ImGui::SetCursorScreenPos(ImVec2(start.x, start.y + line_y + px(6)));
@@ -6965,6 +7039,7 @@ void App::library_grid(float width) {
             return;
         }
     }
+    library_sort(games);
     if (picked_game_ >= slots_.size() || std::find(games.begin(), games.end(), picked_game_) == games.end()) {
         picked_game_ = games.front();
     }

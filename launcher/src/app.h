@@ -421,6 +421,9 @@ private:
     char library_search_[96] = {};
     // The Library's drawers: closed when the launcher opens; Update opens by itself once, when a new version is found
     bool update_open_ = false, update_opened_ = false, filter_open_ = false;
+    void library_sort(std::vector<size_t>& games);  // (the Filter & Sort drawer's order)
+    std::map<std::string, long long> played_;      // (a game's id: its log's time, for Last played; 0: never played)
+    double played_checked_ = 0;
     std::string library_series_;  // (a series' name, kOtherSeries, or empty: every game)
     std::vector<std::string> listed_series_;  // (the series the Library has pills for, as last drawn)
     static constexpr const char* kOtherSeries = "\x01other";  // (the Other pill: the games in none of those)
