@@ -132,7 +132,12 @@ int main() {
         Press(menu, {kMenuUp}); // (the command row, on Save state)
         CHECK(Press(menu, {kMenuConfirm}).kind == Menu::Chosen::Save);
         CHECK(Press(menu, {kMenuRight, kMenuConfirm}).kind == Menu::Chosen::Load);
-        Press(menu, {kMenuRight, kMenuConfirm, kMenuConfirm}); // (Slot: 1, 2, 3)
+        // (Slot: Confirm takes it up, Left and Right go through the slots either way, another button puts it down)
+        Press(menu, {kMenuRight, kMenuConfirm, kMenuRight, kMenuRight}); // (1, 2, 3)
+        CHECK(menu.Slot() == 3);
+        Press(menu, {kMenuLeft}); // (2)
+        CHECK(menu.Slot() == 2);
+        Press(menu, {kMenuRight, kMenuDown}); // (3, then put down: still on the command row's Slot)
         CHECK(menu.Slot() == 3);
         // Reset game and Quit game: a second press, straight after
         CHECK(Press(menu, {kMenuRight, kMenuConfirm}).kind == Menu::Chosen::None);
