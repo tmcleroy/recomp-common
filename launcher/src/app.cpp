@@ -2853,13 +2853,8 @@ void App::page(float width, float height) {
         break;
     case Page::Features:
         features_page(content);
-        if (tabbed() && collection_) {
-            // (what a collection's Games page has below its games, in the Sidebar layout; the update card is at
-            // the page's top, in features_page)
-            tools_card(content);
-            language_card(content);
-            files_card(content);
-        }
+        // (the Tabs layout: what a collection's Games page has below its games in the Sidebar layout, the tools,
+        // the language and the files, is in the Library's drawers: library_grid)
         break;
     case Page::Controllers:
         controllers_page(content);
@@ -4684,6 +4679,22 @@ void App::library_page(float width) {
 }
 
 // A collection's Tools (Collection::tools): each a file shipped beside the games, opened by the system
+// Whether any of the collection's tools is beside the programs (tools_card shows them)
+bool App::has_tools() const {
+#ifdef __ANDROID__
+    return false;
+#else
+    for (const launcher::Tool& tool : collection_->tools) {
+        std::error_code error;
+        if (std::filesystem::is_regular_file(program_folder_ / tool.file, error) ||
+            std::filesystem::is_regular_file(program_folder_ / ".." / "Resources" / tool.file, error)) {
+            return true;
+        }
+    }
+    return false;
+#endif
+}
+
 void App::tools_card(float width) {
 #ifndef __ANDROID__
     std::vector<std::pair<const launcher::Tool*, std::filesystem::path>> found;
@@ -5572,8 +5583,6 @@ void App::features_page(float width) {
 #ifdef LAUNCHER_UPDATE_REPO
         update_card(width, true, true);  // (first, new version or not: below the features nobody saw it)
 #endif
-        find_card(width);  // (the Tabs layout: the Library tab is the games alone)
-        ui::gap(24);
     }
 
     if (about_.presets) {
@@ -6973,7 +6982,29 @@ void App::library_grid(float width) {
 #endif
         const bool filtering = library_search_[0] != 0 || !library_series_.empty() || !hardware_chosen().empty();
         drawer("##filter-drawer", Tr("Filter & Sort"), filter_open_, filtering && !filter_open_);
+        drawer("##files-drawer", Tr("Files"), files_open_, false);
+        if (has_tools()) {
+            drawer("##tools-drawer", Tr("Tools"), tools_open_, false);
+        }
+        drawer("##language-drawer", Tr("Language"), language_open_, false);
         line_y += px(28 + 10);
+        // (a card drawn in an open drawer, below the line of drawers: `lead` its own gap above, left out)
+        const auto in_drawer = [&](float lead, const auto& draw) {
+            ImGui::SetCursorScreenPos(start + ImVec2(0, line_y - px(lead)));
+            const float top = ImGui::GetCursorScreenPos().y;
+            draw(std::min(width, px(kContentMaxWidth)));
+            line_y += ImGui::GetCursorScreenPos().y - top - px(lead) + px(12);
+        };
+        if (files_open_) {
+            in_drawer(0, [&](float w) { find_card(w); });  // (where the ROM sets are looked for, then the player's folder)
+            in_drawer(36 - 12, [&](float w) { files_card(w); });
+        }
+        if (tools_open_ && has_tools()) {
+            in_drawer(24, [&](float w) { tools_card(w); });
+        }
+        if (language_open_) {
+            in_drawer(36, [&](float w) { language_card(w); });
+        }
 #ifdef LAUNCHER_UPDATE_REPO
         if (update_open_) {
             ImGui::SetCursorScreenPos(start + ImVec2(0, line_y));
