@@ -5583,6 +5583,8 @@ void App::features_page(float width) {
 #ifdef LAUNCHER_UPDATE_REPO
         update_card(width, true, true);  // (first, new version or not: below the features nobody saw it)
 #endif
+        language_card(width);  // (every game's: at the top, not below the features)
+        ui::gap(24);
     }
 
     if (about_.presets) {
@@ -6982,11 +6984,7 @@ void App::library_grid(float width) {
 #endif
         const bool filtering = library_search_[0] != 0 || !library_series_.empty() || !hardware_chosen().empty();
         drawer("##filter-drawer", Tr("Filter & Sort"), filter_open_, filtering && !filter_open_);
-        drawer("##files-drawer", Tr("Files"), files_open_, false);
-        if (has_tools()) {
-            drawer("##tools-drawer", Tr("Tools"), tools_open_, false);
-        }
-        drawer("##language-drawer", Tr("Language"), language_open_, false);
+        drawer("##tools-drawer", Tr("Tools"), tools_open_, false);
         line_y += px(28 + 10);
         // (a card drawn in an open drawer, below the line of drawers: `lead` its own gap above, left out)
         const auto in_drawer = [&](float lead, const auto& draw) {
@@ -6995,15 +6993,13 @@ void App::library_grid(float width) {
             draw(std::min(width, px(kContentMaxWidth)));
             line_y += ImGui::GetCursorScreenPos().y - top - px(lead) + px(12);
         };
-        if (files_open_) {
-            in_drawer(0, [&](float w) { find_card(w); });  // (where the ROM sets are looked for, then the player's folder)
+        if (tools_open_) {
+            // (where the ROM sets are looked for, the player's folder, then the collection's tools: the scene diorama)
+            in_drawer(0, [&](float w) { find_card(w); });
             in_drawer(36 - 12, [&](float w) { files_card(w); });
-        }
-        if (tools_open_ && has_tools()) {
-            in_drawer(24, [&](float w) { tools_card(w); });
-        }
-        if (language_open_) {
-            in_drawer(36, [&](float w) { language_card(w); });
+            if (has_tools()) {
+                in_drawer(24 - 12, [&](float w) { tools_card(w); });
+            }
         }
 #ifdef LAUNCHER_UPDATE_REPO
         if (update_open_) {
