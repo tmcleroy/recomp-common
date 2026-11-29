@@ -742,6 +742,7 @@ App::App(SDL_Window* window)
         for (const auto& game : slots_) {
             if (!slot->mod_of.empty() && game->id == slot->mod_of) {
                 slot->series = game->series;
+                slot->genre = game->genre;
             }
         }
     }
@@ -6872,10 +6873,16 @@ void App::library_grid(float width) {
         group("SERIES", "series", serieses, library_series_);
         ImGui::SetCursorScreenPos(ImVec2(start.x, start.y + line_y + px(48)));
     }
+    // (each game, then its mods, which have tiles of their own)
     std::vector<size_t> games;
     for (size_t which : order_) {
         if (shown(which) && mod_parent(which) == std::string::npos) {
             games.push_back(which);
+            for (size_t mod : mods_of(which)) {
+                if (shown(mod) && std::find(games.begin(), games.end(), mod) == games.end()) {
+                    games.push_back(mod);
+                }
+            }
         }
     }
     if (games.empty()) {
@@ -6893,10 +6900,13 @@ void App::library_grid(float width) {
         games.erase(std::remove_if(games.begin(), games.end(),
                                    [&](size_t which) {
                                        const Slot& one = *slots_[which];
+                                       const size_t base = mod_parent(which);
+                                       const std::string base_name = base == std::string::npos ? std::string() : slots_[base]->name;
                                        return (!library_genre_.empty() && one.genre != library_genre_) ||
                                               (!library_series_.empty() && one.series != library_series_) ||
                                               (!search.empty() && lower(one.name).find(search) == std::string::npos &&
-                                               lower(one.series).find(search) == std::string::npos);
+                                               lower(one.series).find(search) == std::string::npos &&
+                                                lower(base_name).find(search) == std::string::npos);
                                    }),
                     games.end());
         if (games.empty()) {
@@ -7011,6 +7021,7 @@ void App::library_grid(float width) {
             ImGui::SetCursorScreenPos(at + ImVec2(px(12), picture_h + (named ? px(31) : px(20))));
             const std::string status = one.game.running() ? std::string(Tr("Playing…"))
                                        : one.checking     ? std::string(Tr("Checking…"))
+                                       : mod_parent(which) != std::string::npos ? TrFormat("Mod of {}", {slots_[mod_parent(which)]->name})
                                        : usable           ? (one.series.empty() ? std::string(Tr("Ready")) : one.series)
                                                           : std::string(Tr("No ROM set"));
             ui::text(ui::fit_end(status, Font::Regular, ui::size::kDetail, tile_w - px(24)).c_str(), Font::Regular, ui::size::kDetail,
@@ -7060,6 +7071,22 @@ void App::library_pane(size_t which, float width, float height) {
     if (!facts.empty()) {
         ui::gap(4);
         ui::text(facts.c_str(), Font::Regular, ui::size::kDetail, p.secondary, inner);
+    }
+    if (const size_t base = mod_parent(which); base != std::string::npos) {
+        ui::gap(4);
+        ui::text(TrFormat("Mod of {}", {slots_[base]->name}).c_str(), Font::Regular, ui::size::kDetail, p.secondary, inner);
+    }
+    if (const std::vector<size_t> mods = mods_of(which); !mods.empty()) {
+        // (its mods: names that choose their tiles)
+        ui::gap(6);
+        ui::text("Mods", Font::Semibold, ui::size::kSmall, p.secondary);
+        for (size_t mod : mods) {
+            ImGui::PushID(static_cast<int>(mod));
+            if (ui::link("##mod", slots_[mod]->name.c_str())) {
+                picked_game_ = mod;
+            }
+            ImGui::PopID();
+        }
     }
     ui::gap(12);
     {
