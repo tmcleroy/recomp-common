@@ -146,6 +146,29 @@ it is said above its rows. With two pages or more, each tab's page is under a he
 - `menu_sdl.h` gives the buttons: Q and E and the shoulder buttons change tab, Delete and a gamepad's X (west) put back
   the default, and names them for the hint line (`kTabsName`, `kBackName`: `MenuConfig::tabsName`, `backName`).
 
+#### The icon
+
+`MenuConfig::icon` (`MenuIcon`: pixels, any size) is drawn at the left of the command row, scaled to the row; `icon.h`'s
+`sdl::MenuIconOf(kIconPng, kIconPngSize)` makes it from the port's PNG. It is left out where the row is at its
+tightest. Making and wiring the icon everywhere: docs/ICONS.md.
+
+#### Hotkeys
+
+A player can give any option a key or a gamepad button, which steps it while playing: Run-ahead through its frames,
+the shader through its list, a switch on and off. `hotkey.h` does the work with SDL; the port wires it up:
+
+- `MenuConfig::hotkey(feature)`: the name of the key or button the feature has (`Hotkeys::Of(id).Name()`), shown on its
+  row; `hotkeyName` for the hint line (`sdl::kHotkeyName`, "H or Y"). Without `hotkey` there are no hotkeys.
+- `kMenuHotkey` (H, a gamepad's Y) on a feature's row asks for one; while `Menu::Listening()` is a feature, each SDL event
+  goes to `sdl::HotkeyListen(event, menu, hotkeys, ids, taken, changed)` first (Esc or B cancels, Backspace or X takes
+  the hotkey away). `taken(Hotkey)` says why a key or button cannot be one ("That key plays the game."), or "".
+  The menu's own keys and buttons (`sdl::MenuOwn`) never can. One key, one feature: giving it to another takes it
+  from the first.
+- In the game, `sdl::HotkeyPress(event, menu, hotkeys, ids)` steps the feature (Shift with a key: back) through
+  `Menu::Step`, round, the choices `offered` alone, and returns what to show ("Run-ahead: 2 frames"); "" when the
+  event was no hotkey, which then goes to the game as before.
+- `Hotkeys::Save()` / `Load()` keep them as one line of the game's settings, by the features' ids.
+
 It has two looks, which share everything but the drawing, the mouse's places included:
 
 - **The window look** (the usual): a card over the darkened game, the command row, a strip of tabs, the rows, and
@@ -353,7 +376,7 @@ include(../recomp-common/launcher/launcher.cmake)     # makes the target `launch
 | `arguments` | What the game is started with, from the file, the player's folder and the Display switches. |
 | `mute_argument` | What the game is started with when the Game page's "Muted" switch is on (`launcher.ini`, `[audio]`); `"--mute"` unless the port says otherwise, `nullptr` for no switch. The game's menu should have a row that switches the sound off and on. |
 | `folders` | Folders the player may choose for the game, as rows of the Sound card with Choose… and Clear (`FolderChoice`: the key in `launcher.ini`, beside the game's file; title; what it is for; the argument). While one is chosen the game is started with `ARGUMENT FOLDER` after the port's own arguments. The system's folder dialog chooses, or the launcher's own browser when a gamepad is in use. |
-| `display` | The Display card's switches (`launcher.ini`, `[video]`): key, title, detail, the default, and another switch it needs. |
+| `display` | The Display card's switches (`launcher.ini`, `[video]`): key, title, detail, the default, another switch it needs, and `global` (a collection's: one setting for every game, on the Games page, in `[video]`; the game finds it with `$RECOMP_LAUNCHER_INI` and `$RECOMP_LAUNCHER_GLOBAL`). |
 | `bindings` | The game's buttons and their usual keys and gamepad buttons (`bindings.h`). With it, the Controllers page lets the player choose them, for each of its players: one to four (`BindTable::players`; two unless it says), and which connected gamepad is which player's (`[controllers]`; the game gives its gamepads out with `AssignPads` when one is connected or let go). |
 | `controls_heading`, `controls` | Rows of text for what is fixed (the menu's keys and so on). |
 | `subtitle` | The line under the game's name in the sidebar. |
@@ -361,7 +384,7 @@ include(../recomp-common/launcher/launcher.cmake)     # makes the target `launch
 | `game_page` | `false`: no Game page, game file or Display card; the port's pages have Play. |
 | `features_name`, `features_intro`, `presets` | Another name and other first lines for the Features page, and whether it has the preset chooser. |
 | `launcher_features_only`, `board_category`, `controller_features` | Only the features marked `kFeatureLauncher` (settings.h) on the launcher's pages: what has to be set before a game starts. The rest are the in-game menu's alone, still saved and set by the presets. `board_category`: a small card of that category's features on each game's page, set for that game alone. `controller_features`: features by name on the Controllers page. |
-| `layout` | `Layout::Sidebar` (the usual) or `Layout::Tabs`: the in-game menu's look, the pages as tabs along the top (LB/RB go through them), a collection's games as a grid of pictures (`picture.png` in a game's folder, which the game can leave there on quitting, else its newest screenshot, else its name) with the chosen game's Play, Host online, Display switches and its own page beside it. |
+| `layout` | `Layout::Sidebar` (the usual) or `Layout::Tabs`: the in-game menu's look, the pages as tabs along the top (LB/RB go through them), a collection's games as a grid of pictures (`picture.png` in a game's saves folder (or its folder), which the game can leave there on quitting, else its newest screenshot there, else its name) with the chosen game's Play, Host online, Display switches and its own page beside it. |
 
 **Pages of a port's own.** A `launcher::CustomPage` is a name and a `draw(PageContext&)`, and
 optionally `drop` (a file dropped on the window) and `busy` (work is going on on another thread:

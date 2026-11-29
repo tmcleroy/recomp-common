@@ -17,6 +17,50 @@ a minor version. A port's copy only changes when it runs `tools/sync-common.sh`.
   `v_shift`, so the mode's own timings, never the picture scaled. Each change makes the mode again while it runs
   (`ArcadeScreen::SetGeometry`, `SwitchresAdjust`: a second or two), once the presses stop. Kept for the machine in
   recomp's own folder (`LoadCrtGeometry`, `SaveCrtGeometry`: `crt.ini`), so every port and game shares it.
+- **Set up buttons** (`pad_setup.h`, the Controllers page): a row for each connected controller walks the player through
+  Up, Down, Left, Right and then the buttons, hearing the controller's raw joystick events (a button, a hat, an axis
+  moved past a threshold from where it rested; a trigger resting at its far end is no press). Space or ten seconds
+  with nothing pressed skips a step, Esc cancels, and the launcher's own gamepad navigation is paused meanwhile.
+  The mapping is used at once and kept in the launcher folder's `gamecontrollerdb.txt` (the line for that controller
+  on that system replaced, every other line kept), which launcher and games read before the generic guess, so it
+  wins in both. **Reset to default** removes the line. For arcade encoders in DirectInput mode, whose buttons come in
+  any order. `GenericPadMapping` is `MapUnknownJoystick`'s guess, given out.
+- **A frame delay with VSync on** (`arcade_screen.h`'s `Paced(..., vsync)`, `BoardStart`, `Handed`; `frame_delay.h`):
+  on the board's clock, VSync on, full screen and the screen's refreshes known (Windows), each frame still goes up at
+  the refresh it would without it, but starts (reads the controls) as late before that refresh as its work and a
+  margin allow, instead of just after the frame before: up to most of a refresh of lag taken out, the board's rate
+  kept. Only for a screen faster than the board (60 Hz and up; at 120 and 144 Hz less is taken out); a screen at the
+  board's rate or slower, a variable refresh one, a window (whose compositor wants the picture earlier than the
+  refresh, by a time the system doesn't say), Linux and macOS (no refresh clock) as before. `Handed` gives the refresh
+  a frame goes up at, for a port's input lag readout. `RECOMP_FRAME_DELAY=0` turns the delay off.
+- **The launcher on a Steam Deck in Game Mode**: started by Steam on Linux (`SteamGameId` or `SteamAppId` set), the
+  launcher reads the Deck's own controller through Steam Input's pad, not SDL's HIDAPI driver for it, whose watchdog
+  feature reports held the main thread about 8 ms every second or so (spelunkomp#18).
+  `SDL_JOYSTICK_HIDAPI_STEAMDECK` set by hand wins.
+- **Display switches for every game** (`Toggle::global`, `launcher.h`): a collection's launcher shows a switch marked
+  global once, as a **Display** card on its Games page, and keeps it in `launcher.ini`'s `[video]` for every game,
+  instead of on each game's page and in `[video.<id>]`. A game whose `arguments` never asks for the switch (no
+  widescreen, say) is not affected. A port's launcher of one game is as before, and a switch not marked global stays
+  the game's own. A collection that had them per game takes the value of the game played last that had one set (the
+  latest `logs/game.log`), else the default, the first time. The launcher gives the game it starts `RECOMP_LAUNCHER_INI`
+  (launcher.ini), `RECOMP_LAUNCHER_GLOBAL` (the global keys, comma separated) and `RECOMP_LAUNCHER_VIDEO` (the game's own
+  section), so that a switch the game changes in its own menu is kept where the launcher reads it.
+- **A chime for an invitation** (`chime.h`, `launcher::play_chime`): when a player in the waiting room invites this
+  one, the launcher plays a short two-tone chime, made in code (no sound file), once for each invitation; not while the
+  Sound card's Muted switch is on.
+- **The Online page starts with the matches**: the community link (Discord) moved to the Games page (the Tabs layout:
+  under the chosen game's buttons), and the hosting settings that are seldom changed (spectators, input delay, the
+  arcade while waiting) to a card of their own at the bottom, after the join code and the player's own settings.
+- The Tabs layout's game pictures: found in the game's saves folder, where the game writes them (`--saves`); they
+  were looked for one folder up, so no tile ever showed one.
+- **A port's icon** (`tools/make_icons.sh`, `src/icon.h`, docs/ICONS.md): one SVG made into every system's icon
+  (PNGs, .icns, .ico, Android mipmaps, the PNG as bytes); the window's icon, `Description::icon_png` beside the name
+  in the launcher's top bar, `MenuConfig::icon` at the left of the in-game menu's command row. docs/ICONS.md also
+  says how the ports' icons are drawn, so they look like one family.
+- **Hotkeys for the in-game menu's options** (`hotkey.h`, `MenuConfig::hotkey`, `kMenuHotkey`, `Menu::Step`): H or a
+  gamepad's Y on an option's row asks for a key or button, which then steps the option while playing (Shift: back).
+- **The tabbed menu on a stood-up or narrow picture**: its scale follows the width as well as the height, and the
+  command row tightens (short words, less padding, Back as "<", smaller letters) until every item fits.
 - **The Tabs layout** (`Description::layout`): the launcher in the in-game menu's look, its pages as tabs along the top and a
   collection's games as a grid of pictures, the chosen one's Play and switches beside it. `ui::set_menu_look`.
 - **A launcher with only what is set before a game starts** (`Description::launcher_features_only`, `kFeatureLauncher`):
