@@ -406,7 +406,7 @@ private:
 #ifdef LAUNCHER_UPDATE_REPO
     // Updates (update.h): the card on the first page, where it is drawn when there is a new version (`top`) or
     // at the page's end when there is not (`always`: at the top either way)
-    void update_card(float width, bool top, bool always = false);
+    void update_card(float width, bool top, bool always = false, bool titled = true);  // (titled: its heading above it)
 #endif
     // A newer version is out (or being installed): the Games row's dot, and the Online page's prompt
     bool update_news() const;

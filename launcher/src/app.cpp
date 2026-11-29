@@ -4757,7 +4757,7 @@ void App::folder_card(const char* title, const std::filesystem::path& where, boo
 // The version, whether there is a newer one, and getting it. While there is one (or it is being installed) the card
 // is at the top of the first page; otherwise at its end, with the switch for checking when the launcher opens (a
 // collection's Games page has it at the top either way: `always`).
-void App::update_card(float width, bool top, bool always) {
+void App::update_card(float width, bool top, bool always, bool titled) {
     using State = launcher::Updater::State;
     const ui::Palette& p = ui::palette();
     const launcher::Updater::Status status = updater_->status();
@@ -4768,8 +4768,10 @@ void App::update_card(float width, bool top, bool always) {
     if (!top) {
         ui::gap(36);
     }
-    ui::text(news ? "NEW VERSION" : "UPDATES", Font::Semibold, ui::size::kDetail, news ? p.accent : p.secondary);
-    ui::gap(10);
+    if (titled) {
+        ui::text(news ? "NEW VERSION" : "UPDATES", Font::Semibold, ui::size::kDetail, news ? p.accent : p.secondary);
+        ui::gap(10);
+    }
     Card card(width, news);
     const bool running = any_running();
     std::string title = status.state == State::Installed ? TrFormat("Version {}, installed", {status.version})
@@ -6925,8 +6927,8 @@ void App::library_grid(float width) {
         if (update_open_) {
             ImGui::SetCursorScreenPos(start + ImVec2(0, line_y));
             const float top = ImGui::GetCursorScreenPos().y;
-            update_card(std::min(width, px(kContentMaxWidth)), true, true);
-            line_y += ImGui::GetCursorScreenPos().y - top;
+            update_card(std::min(width, px(kContentMaxWidth)), true, true, false);  // (the drawer's name is its title)
+            line_y += ImGui::GetCursorScreenPos().y - top - px(14);
         }
 #endif
         if (filter_open_) {
