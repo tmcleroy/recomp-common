@@ -5,6 +5,8 @@ a minor version. A port's copy only changes when it runs `tools/sync-common.sh`.
 
 ## Unreleased
 
+- **Android: the Controllers page's Menu button** says what opens the menu there (Start and Select, the touch controls'
+  Menu button, the phone's Back key), not Esc and F1 on a keyboard.
 - **A tab's page under a page with commands** (Training's Dummy) comes right after those commands, not after every option.
 - **The tabbed menu's Slot**: Confirm takes it up, then Left and Right go through the slots either way (a click on
   its left or right half too); it used to go forward only.
