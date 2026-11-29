@@ -6710,6 +6710,7 @@ void App::library_links(float width) {
         }
         if (x > 0) {
             ImGui::SetCursorScreenPos(ImVec2(start.x + x, start.y));
+            ImGui::SetCursorScreenPos(ImVec2(start.x + x, start.y + px(3)));
             ui::text("·", Font::Regular, ui::size::kDetail, ui::palette().tertiary);
             x += px(14);
         }
@@ -6730,6 +6731,27 @@ void App::library_links(float width) {
     } else {
         ImGui::SetCursorScreenPos(start);
     }
+}
+
+// The game a mod is a mod of, whether or not that game is set up (mod_parent() is of the games that are); npos: not a mod
+size_t App::mod_base(size_t which) const {
+    const std::string& of = slots_[which]->mod_of;
+    for (size_t one = 0; !of.empty() && one < slots_.size(); one++) {
+        if (slots_[one]->id == of && slots_[one]->mod_of.empty()) {
+            return one;
+        }
+    }
+    return std::string::npos;
+}
+
+std::vector<size_t> App::mods_in_library(size_t which) const {
+    std::vector<size_t> list;
+    for (size_t one : order_) {
+        if (mod_base(one) == which && shown(one)) {
+            list.push_back(one);
+        }
+    }
+    return list;
 }
 
 // The Library tab: the games as a grid of pictures, the one chosen beside it (Play, its switches, its page)
@@ -6836,7 +6858,7 @@ void App::library_grid(float width) {
         std::map<std::string, int> in_series;
         for (size_t which : order_) {
             const Slot& one = *slots_[which];
-            if (!one.has_program() || mod_parent(which) != std::string::npos) {
+            if (!one.has_program() || mod_base(which) != std::string::npos) {
                 continue;
             }
             if (!one.genre.empty() && std::find(genres.begin(), genres.end(), one.genre) == genres.end()) {
@@ -6876,9 +6898,9 @@ void App::library_grid(float width) {
     // (each game, then its mods, which have tiles of their own)
     std::vector<size_t> games;
     for (size_t which : order_) {
-        if (shown(which) && mod_parent(which) == std::string::npos) {
+        if (shown(which) && mod_base(which) == std::string::npos) {
             games.push_back(which);
-            for (size_t mod : mods_of(which)) {
+            for (size_t mod : mods_in_library(which)) {
                 if (shown(mod) && std::find(games.begin(), games.end(), mod) == games.end()) {
                     games.push_back(mod);
                 }
@@ -6900,13 +6922,14 @@ void App::library_grid(float width) {
         games.erase(std::remove_if(games.begin(), games.end(),
                                    [&](size_t which) {
                                        const Slot& one = *slots_[which];
-                                       const size_t base = mod_parent(which);
+                                       const size_t base = mod_base(which);
                                        const std::string base_name = base == std::string::npos ? std::string() : slots_[base]->name;
                                        return (!library_genre_.empty() && one.genre != library_genre_) ||
                                               (!library_series_.empty() && one.series != library_series_) ||
                                               (!search.empty() && lower(one.name).find(search) == std::string::npos &&
                                                lower(one.series).find(search) == std::string::npos &&
-                                                lower(base_name).find(search) == std::string::npos);
+                                                lower(base_name).find(search) == std::string::npos &&
+                                                lower(one.id).find(search) == std::string::npos);
                                    }),
                     games.end());
         if (games.empty()) {
@@ -7021,7 +7044,7 @@ void App::library_grid(float width) {
             ImGui::SetCursorScreenPos(at + ImVec2(px(12), picture_h + (named ? px(31) : px(20))));
             const std::string status = one.game.running() ? std::string(Tr("Playing…"))
                                        : one.checking     ? std::string(Tr("Checking…"))
-                                       : mod_parent(which) != std::string::npos ? TrFormat("Mod of {}", {slots_[mod_parent(which)]->name})
+                                       : usable && mod_base(which) != std::string::npos ? TrFormat("Mod of {}", {slots_[mod_base(which)]->name})
                                        : usable           ? (one.series.empty() ? std::string(Tr("Ready")) : one.series)
                                                           : std::string(Tr("No ROM set"));
             ui::text(ui::fit_end(status, Font::Regular, ui::size::kDetail, tile_w - px(24)).c_str(), Font::Regular, ui::size::kDetail,
@@ -7072,20 +7095,22 @@ void App::library_pane(size_t which, float width, float height) {
         ui::gap(4);
         ui::text(facts.c_str(), Font::Regular, ui::size::kDetail, p.secondary, inner);
     }
-    if (const size_t base = mod_parent(which); base != std::string::npos) {
+    if (const size_t base = mod_base(which); base != std::string::npos) {
         ui::gap(4);
         ui::text(TrFormat("Mod of {}", {slots_[base]->name}).c_str(), Font::Regular, ui::size::kDetail, p.secondary, inner);
     }
-    if (const std::vector<size_t> mods = mods_of(which); !mods.empty()) {
+    if (const std::vector<size_t> mods = mods_in_library(which); !mods.empty()) {
         // (its mods: names that choose their tiles)
-        ui::gap(6);
+        ui::gap(8);
         ui::text("Mods", Font::Semibold, ui::size::kSmall, p.secondary);
         for (size_t mod : mods) {
+            const ImVec2 line = ImGui::GetCursorScreenPos();
             ImGui::PushID(static_cast<int>(mod));
-            if (ui::link("##mod", slots_[mod]->name.c_str())) {
+            if (ui::link("##mod", ui::fit_end(slots_[mod]->name, Font::Regular, ui::size::kDetail, inner - px(8)).c_str())) {
                 picked_game_ = mod;
             }
             ImGui::PopID();
+            ImGui::SetCursorScreenPos(ImVec2(line.x, line.y + px(22)));
         }
     }
     ui::gap(12);

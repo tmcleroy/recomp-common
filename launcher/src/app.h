@@ -218,6 +218,8 @@ private:
     // own in the list: npos); the mods of a game that have a page, in the player's order; with_mods, a list of
     // games with each one's mods after it. launcher.ini, [games] mods_open: the games whose mods' rows are open (ids)
     size_t mod_parent(size_t which) const;
+    size_t mod_base(size_t which) const;  // (the Library tab's: set up or not)
+    std::vector<size_t> mods_in_library(size_t which) const;  // (those shown)
     std::vector<size_t> mods_of(size_t which) const;
     std::vector<size_t> with_mods(const std::vector<size_t>& list) const;
     bool mods_open(const std::string& id) const;
