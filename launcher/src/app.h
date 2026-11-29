@@ -91,6 +91,7 @@ private:
         const launcher::Description* about = nullptr;
         std::string id;                  // a collection's game's (a port's: "")
         std::string name;                // its name; its player folder is named by it
+        std::string genre;               // a collection's game's genre (launcher::CollectionGame::genre), or ""
         std::string series;              // a collection's game's series (launcher::CollectionGame::series), or ""
         std::string released, hardware;  // (launcher::CollectionGame's: for sorting and the hardware choice)
         std::string mod_of;              // the id of the game it is a mod of (launcher::CollectionGame::mod_of), or ""
@@ -414,6 +415,10 @@ private:
     // (the Tabs layout: the game chosen in the grid, and each game's picture: its last screen, picture.png, or its
     // newest screenshot; looked for again now and then)
     size_t picked_game_ = static_cast<size_t>(-1);
+    // The Library tab's filters (kept while the launcher is open): the text searched for, the genre and the series chosen ("": all)
+    char library_search_[96] = {};
+    std::string library_genre_, library_series_;
+    void library_links(float width);  // (the community's and the code's links, as text)
     struct Picture {
         std::filesystem::path path;
         std::filesystem::file_time_type time{};

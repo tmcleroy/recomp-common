@@ -315,6 +315,9 @@ struct CollectionGame {
     // with a page of their own are under one row of the sidebar, which opens and closes and has a page of the series'
     // games, and are kept together in the player's order and on the Games page.
     const char *series = nullptr;
+    // What kind of game it is, as the player reads it ("Fighting", "Shmup", "Beat 'em up"), or nullptr. The Library tab
+    // (Layout::Tabs) has a pill for each distinct genre, to list only those games.
+    const char *genre = nullptr;
     // Its folder's name, when that is not `name` (a game given another name on the page, whose folder, with the
     // player's settings and saves in it, stays the one it had); nullptr: `name`.
     const char *folder = nullptr;
@@ -421,6 +424,11 @@ struct Collection {
     const char *community_title = "";
     const char *community_detail = "";
     const char *community_button = "Open";
+    // A link to where the code is (a GitHub repository): the Library tab (Layout::Tabs) shows it as a text link beside
+    // the community's, above the filters, and the Games page (Layout::Sidebar) under its heading. `repo_title` is its
+    // words ("Source code"). nullptr: none.
+    const char *repo_url = nullptr;
+    const char *repo_title = nullptr;
 };
 
 // A collection's own file defines this (and not describe()).
