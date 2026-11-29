@@ -4993,7 +4993,8 @@ void App::title_page(size_t which, float width) {
         }
     }
     // (a mod has no place of its own: it is under its game's row, and moves with it)
-    if (list.size() > 1 && mod_parent(which) == std::string::npos) {
+    // (the Sidebar layout's own order: the Tabs layout's Library has its sorts instead)
+    if (!tabbed() && list.size() > 1 && mod_parent(which) == std::string::npos) {
         int place = static_cast<int>(std::find(list.begin(), list.end(), which) - list.begin());
         ui::gap(36);
         ui::text("YOUR GAMES", Font::Semibold, ui::size::kDetail, p.secondary);
@@ -5114,7 +5115,7 @@ void App::series_page(size_t which, float width) {
         ImGui::PopID();
     }
     card.end();
-    if (places.size() > 1) {
+    if (!tabbed() && places.size() > 1) {  // (the Sidebar layout's own order)
         ui::gap(36);
         layout::label("YOUR GAMES");
         Card place(width);
