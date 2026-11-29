@@ -315,9 +315,6 @@ struct CollectionGame {
     // with a page of their own are under one row of the sidebar, which opens and closes and has a page of the series'
     // games, and are kept together in the player's order and on the Games page.
     const char *series = nullptr;
-    // What kind of game it is, as the player reads it ("Fighting", "Shmup", "Beat 'em up"), or nullptr. The Library tab
-    // (Layout::Tabs) has a pill for each distinct genre, to list only those games.
-    const char *genre = nullptr;
     // Its folder's name, when that is not `name` (a game given another name on the page, whose folder, with the
     // player's settings and saves in it, stays the one it had); nullptr: `name`.
     const char *folder = nullptr;
@@ -330,6 +327,10 @@ struct CollectionGame {
     // the sidebar is under that game's, which opens and closes like a series' row, so that a game's mods don't fill
     // the list; it moves with that game, and is listed after it on the Games page and its series' page.
     const char *mod_of = nullptr;
+    // What kind of game it is, as the player reads it ("Fighting", "Shmup", "Beat 'em up"), or nullptr. The Library tab
+    // (Layout::Tabs) has a pill for each distinct genre, to list only those games. (Last, so that a port's list of
+    // values in order keeps its meaning: set it as `c.games.back().genre = "Fighting"`.)
+    const char *genre = nullptr;
 };
 
 // A choice of a multi-game mode's: a row of its card on the Multi game page, kept in launcher.ini under
