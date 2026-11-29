@@ -5,6 +5,7 @@ a minor version. A port's copy only changes when it runs `tools/sync-common.sh`.
 
 ## Unreleased
 
+- **A tab's page under a page with commands** (Training's Dummy) comes right after those commands, not after every option.
 - **The tabbed menu's Slot**: Confirm takes it up, then Left and Right go through the slots either way (a click on
   its left or right half too); it used to go forward only.
 - **Tabs too many for the strip**: only whole tabs are drawn, with an arrow at an end that has more, never a name cut

@@ -141,7 +141,11 @@ void Menu::PageRows(const std::string &name, bool tabbed) {
             }
         }
     };
-    if (!tabbed) {
+    // (in a tab, a page under this one comes after its commands when it has some, as Training's Dummy after Start and
+    // Start over; else after its options, as Display's Arcade monitor)
+    const bool commands = std::any_of(m_config.commands.begin(), m_config.commands.end(),
+                                      [&name](const MenuCommand &command) { return command.category == name; });
+    if (!tabbed || commands) {
         pages();
     }
     for (size_t i = 0; i < m_config.features.size(); i++) {
@@ -152,8 +156,8 @@ void Menu::PageRows(const std::string &name, bool tabbed) {
             }
         }
     }
-    if (tabbed) {
-        pages(); // (in a tab, after the page's own options)
+    if (tabbed && !commands) {
+        pages();
     }
 }
 
