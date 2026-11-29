@@ -5,6 +5,18 @@ a minor version. A port's copy only changes when it runs `tools/sync-common.sh`.
 
 ## Unreleased
 
+- **A CRT with one setting, nothing to install** (`arcade_sdl.h`, `arcade_screen.cpp`): Switchres now adds the mode it
+  makes to the driver's list itself (`allow_hardware_refresh`), as GroovyMAME can, so CRT Emudriver needs no VMMaker
+  modes; it aims at the chosen screen by its Windows name, and makes the board's own columns where a super resolution
+  fails. The listed modes fall back from a super resolution to the board's own. Two features for a port's Arcade
+  monitor page: *CRT output* (`kCrtOutputNames`, `CrtOutputDescription`, `CrtMode`, `CrtMonitorPreset`) and *CRT
+  screen* (`kCrtScreenNames`, `CrtScreen`), whose Auto (`kAutoScreen`, `AutoDisplay`) finds the CRT by its desktop of
+  576 lines or fewer.
+- **The CRT picture's size and place** (`crt_picture.h`, `CrtGeometry`): set on the CRT itself, a test grid in place of
+  the game, the d-pad moving it and the shoulders making it narrower or wider; Switchres's `h_size`, `h_shift` and
+  `v_shift`, so the mode's own timings, never the picture scaled. Each change makes the mode again while it runs
+  (`ArcadeScreen::SetGeometry`, `SwitchresAdjust`: a second or two), once the presses stop. Kept for the machine in
+  recomp's own folder (`LoadCrtGeometry`, `SaveCrtGeometry`: `crt.ini`), so every port and game shares it.
 - **Set up buttons** (`pad_setup.h`, the Controllers page): a row for each connected controller walks the player through
   Up, Down, Left, Right and then the buttons, hearing the controller's raw joystick events (a button, a hat, an axis
   moved past a threshold from where it rested; a trigger resting at its far end is no press). Space or ten seconds

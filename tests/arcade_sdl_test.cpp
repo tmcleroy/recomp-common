@@ -2,6 +2,7 @@
 // Copyright (C) 2026 Tommy McLeroy. Part of recomp-common: https://github.com/tmcleroy/recomp-common
 // The arcade monitor's choice of mode (arcade_sdl.h), on made-up lists of modes: no screen needed.
 #include "../src/arcade_screen.h"
+#include "../src/crt_picture.h"
 
 #include <cstdio>
 #include <cstdlib>
@@ -62,6 +63,43 @@ int main() {
     const SDL_FRect same = ArcadeLines({0, 0, 2560, 224}, 224, 224);
     CHECK(same.y == 0 && same.h == 224);
     CHECK(ArcadeLines({0, 0, 1920, 1080}, 1080, 224).h == 1080);
+    // (the CRT found by its desktop: the fewest lines of 576 or fewer; none such, -1 (the main one))
+    const int lcdTv[] = {1080, 480};
+    CHECK(LowestScreenIndex(lcdTv, 2) == 1);
+    const int tvFirst[] = {224, 1080, 480};
+    CHECK(LowestScreenIndex(tvFirst, 3) == 0);
+    const int lcds[] = {1080, 1440, 0};
+    CHECK(LowestScreenIndex(lcds, 3) == -1);
+    CHECK(CrtScreen(0, 1) == kAutoScreen && CrtScreen(0, 0) == 0 && CrtScreen(2, 1) == 1 && CrtScreen(9, 2) == 3);
+    CHECK(CrtMode(0) == ArcadeMode::Off && CrtMode(1) == ArcadeMode::Super && CrtMode(2) == ArcadeMode::Super);
+    CHECK(std::string(kMonitorPresets[CrtMonitorPreset(1)]) == "generic_15" && std::string(kMonitorPresets[CrtMonitorPreset(2)]) == "arcade_15");
+    CHECK(CrtOutputDescription(cps2).find("59.640 Hz") != std::string::npos && CrtOutputDescription(cps2).find("224 lines") != std::string::npos);
+    // (the CRT picture's adjusting: steps clamped, the mode made once the presses stop, Reset, Keep and Cancel)
+    {
+        CrtPictureAdjust adjust;
+        adjust.Start({1, 2, 3});
+        CHECK(adjust.IsOpen());
+        CrtGeometry due;
+        CHECK(!adjust.Due(1000, due));
+        adjust.Press(CrtAction::Right, 1000);
+        adjust.Press(CrtAction::Down, 2000);
+        CHECK(adjust.Now() == (CrtGeometry{1, 3, 4}));
+        CHECK(!adjust.Due(2000 + kCrtSettleNs - 1, due));
+        CHECK(adjust.Due(2000 + kCrtSettleNs, due) && due == (CrtGeometry{1, 3, 4}) && adjust.Applied() == due);
+        CHECK(!adjust.Due(9 * kCrtSettleNs, due)); // (made already)
+        for (int i = 0; i < 30; i++) {
+            adjust.Press(CrtAction::Wider, 3000);
+        }
+        CHECK(adjust.Now().width == kCrtGeometrySteps);
+        adjust.Press(CrtAction::Reset, 4000);
+        CHECK(adjust.Now() == CrtGeometry{} && adjust.Was() == (CrtGeometry{1, 2, 3}));
+        CHECK(adjust.Press(CrtAction::Cancel, 5000) == CrtPictureAdjust::Result::Cancelled && !adjust.IsOpen());
+        std::vector<uint32_t> grid(384 * 224, 0);
+        adjust.Draw(grid.data(), 384, 224);
+        CHECK(grid[0] != 0 && grid[384 * 112 + 192] != 0); // (an edge drawn; the middle's mark)
+        CHECK(recomp::text::TextWidth("A / Enter: keep   B / Esc: cancel", 1) + 12 <= 384);
+    }
+    CHECK(CrtHSize({5, 0, 0}) > 1.09 && CrtHSize({5, 0, 0}) < 1.11 && CrtHShift({0, 8, 0}, 2560, 384) == 107 && CrtHShift({0, -1, 0}, 384, 384) == -2);
     // (the choices' words)
     CHECK(ArcadeBoardName(cps2) == "384 x 224");
     CHECK(ArcadeDescription(cps2).find("59.64 Hz") != std::string::npos && ArcadeDescription(cps2).find("240 lines") != std::string::npos);

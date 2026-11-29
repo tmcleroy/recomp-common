@@ -59,7 +59,7 @@ $(B)/frame_delay_test: tests/frame_delay_test.cpp src/frame_delay.h
 	@mkdir -p $(B)
 	$(CXX) $(CXXFLAGS) -fsanitize=address,undefined tests/frame_delay_test.cpp -o $@
 # The arcade monitor's choice of mode and the rest of its page (arcade_sdl.h, arcade_screen.h; needs SDL 3, no screen)
-$(B)/arcade_sdl_test: tests/arcade_sdl_test.cpp src/arcade_sdl.h src/arcade_screen.h src/arcade_screen.cpp src/frame_delay.h
+$(B)/arcade_sdl_test: tests/arcade_sdl_test.cpp src/arcade_sdl.h src/arcade_screen.h src/arcade_screen.cpp src/crt_picture.h src/frame_delay.h src/text.h
 	@mkdir -p $(B)
 	$(CXX) $(CXXFLAGS) $$(pkg-config --cflags sdl3) tests/arcade_sdl_test.cpp src/arcade_screen.cpp $$(pkg-config --libs sdl3) -o $@
 
