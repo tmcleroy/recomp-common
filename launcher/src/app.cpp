@@ -7114,6 +7114,12 @@ void App::library_grid(float width) {
         }
         loading_games_ = false;
     }
+    // (no game set up yet: where the games would be, the way to find them)
+    if (collection_ && titled().empty()) {
+        ui::gap(8);
+        find_card(std::min(width, px(kContentMaxWidth)));
+        return;
+    }
     // (each game, then its mods, which have tiles of their own)
     std::vector<size_t> games;
     for (size_t which : order_) {
