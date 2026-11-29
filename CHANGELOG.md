@@ -5,6 +5,8 @@ a minor version. A port's copy only changes when it runs `tools/sync-common.sh`.
 
 ## Unreleased
 
+- **Android: the Controllers page's Menu button** says what opens the menu there (Start and Select, the touch controls'
+  Menu button, the phone's Back key), not Esc and F1 on a keyboard.
 - **Which gamepad is which player's** (`bindings.h`: `[controllers]`, `PadIdentity`, `LoadPadChoices`, `AssignPads`):
   each gamepad on the Controllers page's Connected list has a choice, Automatic, Player 1 to the last, or Not used,
   kept in every game's `settings.ini`, and a held button shows on its row to tell two of the same gamepad apart. A game
