@@ -5,6 +5,10 @@ a minor version. A port's copy only changes when it runs `tools/sync-common.sh`.
 
 ## Unreleased
 
+- **The arcade monitor on SDL 2** (for Bonkers, which has not moved to SDL 3): `src/sdl2/` holds SDL 3's calls that
+  `arcade_sdl.h` and `arcade_screen.cpp` make (displays, listed modes, full screen in a mode, the clock) over SDL 2's. A port
+  with SDL 2 puts `recomp-common/sdl2` first on its include path and compiles the arcade files as they are; a port with SDL 3 is
+  as before. SDL 2 lists whole hertz only, so without Switchres (Windows) a listed mode can be at most the nearest hertz.
 - **An arcade monitor for a picture that changes while playing** (`ArcadeScreen::SetBoard`, `ArcadeModeOutdated`): a
   console's video mode changes its lines, or its rate with its dot clock, after the window is made. The port says so,
   and full screen on an arcade mode no longer the picture's has its mode made again (Switchres's at the new rate, or
