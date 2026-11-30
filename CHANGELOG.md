@@ -5,6 +5,11 @@ a minor version. A port's copy only changes when it runs `tools/sync-common.sh`.
 
 ## Unreleased
 
+- **An arcade monitor for a picture that changes while playing** (`ArcadeScreen::SetBoard`, `ArcadeModeOutdated`): a
+  console's video mode changes its lines, or its rate with its dot clock, after the window is made. The port says so,
+  and full screen on an arcade mode no longer the picture's has its mode made again (Switchres's at the new rate, or
+  the screen's listed one) with the choices the window was given; otherwise the new picture is kept for the modes
+  made from then, the frame delay and the log. For the Saturn ports.
 - **A Tool can be a job done for every game** (`Tool::each_game`, `at_once`, `none_code`): its button starts each
   game whose file is set up as Play does, with those arguments after its own, a few at a time; the row counts the
   games done, names those running, shows a bar and Stop (no more started), and says at the end how many were done
