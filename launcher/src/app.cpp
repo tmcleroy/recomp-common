@@ -2308,7 +2308,8 @@ void App::frame() {
 }
 
 bool App::scroll_sidebar(float x, float by) {
-    if (x - ImGui::GetMainViewport()->Pos.x >= px(sidebar_width())) {
+    // (the Tabs layout has no sidebar: a drag at the left is the page's, its game grid's first column on a phone)
+    if (tabbed() || x - ImGui::GetMainViewport()->Pos.x >= px(sidebar_width())) {
         return false;
     }
     sidebar_scroll_ += by;  // (kept within the list: sidebar)
@@ -7168,19 +7169,24 @@ void App::library_grid(float width) {
     if (picked_game_ >= slots_.size() || std::find(games.begin(), games.end(), picked_game_) == games.end()) {
         picked_game_ = games.front();
     }
-    // The grid and the pane side by side, each scrolling by itself; in a narrow window the pane over the grid
-    const float avail = std::max(px(300), ImGui::GetContentRegionAvail().y - px(8));
-    const bool beside = width >= px(820);
+    // The grid and the pane side by side, each scrolling by itself; in a narrow, upright window the pane over the
+    // grid. (A phone held sideways is narrow and short: the pane over the grid there took all the room and pushed the
+    // grid off the screen, the first game the only one to be had. Sideways it is beside, and over the grid the pane
+    // takes at most half the height.)
+    const ImVec2 screen = ImGui::GetMainViewport()->Size;
+    const float avail = std::max(px(160), ImGui::GetContentRegionAvail().y - px(8));
+    const bool beside = width >= px(820) || screen.x >= screen.y * 1.3f;
     const float pane = beside ? std::round(std::min(px(380), width * 0.34f)) : width;
     const float grid = beside ? width - pane - px(20) : width;
+    const float pane_h = beside ? avail : std::round(std::min(px(300), (avail - px(16)) * 0.5f));
     const ImVec2 top = ImGui::GetCursorScreenPos();
     if (!beside) {
-        ImGui::BeginChild("##pane", ImVec2(pane, px(300)), ImGuiChildFlags_NavFlattened);
-        library_pane(picked_game_, pane, px(300));
+        ImGui::BeginChild("##pane", ImVec2(pane, pane_h), ImGuiChildFlags_NavFlattened);
+        library_pane(picked_game_, pane, pane_h);
         ImGui::EndChild();
-        ImGui::SetCursorScreenPos(ImVec2(top.x, top.y + px(316)));
+        ImGui::SetCursorScreenPos(ImVec2(top.x, top.y + pane_h + px(16)));
     }
-    ImGui::BeginChild("##grid", ImVec2(grid, beside ? avail : avail - px(316)), ImGuiChildFlags_NavFlattened);
+    ImGui::BeginChild("##grid", ImVec2(grid, beside ? avail : avail - pane_h - px(16)), ImGuiChildFlags_NavFlattened);
     {
         const float gap = px(14);
         const int columns = std::max(2, static_cast<int>((grid - px(12) + gap) / (px(230) + gap)));
