@@ -2473,6 +2473,9 @@ bool App::pad_setup_event(const SDL_Event& event) {
 
 // What the arrow keys and a gamepad do beyond moving the ring and pressing what it is on (which is ImGui's).
 void App::navigation() {
+    // (the ring in the Library's pane last frame: the pane, drawn after this, says so again if it still is)
+    const bool in_pane = pane_focused_;
+    pane_focused_ = false;
     bool held = false;
     for (int key = ImGuiKey_GamepadStart; key <= ImGuiKey_GamepadRStickDown; key++) {
         held = held || ImGui::IsKeyDown(static_cast<ImGuiKey>(key));
@@ -2536,7 +2539,11 @@ void App::navigation() {
     }
     // Back (Esc, or a gamepad's B): from a page to the sidebar
     if (ImGui::IsKeyPressed(ImGuiKey_Escape, false) || ImGui::IsKeyPressed(ImGuiKey_GamepadFaceRight, false)) {
-        focus_sidebar_ = true;
+        if (tabbed() && in_pane && ui::focus_shown()) {
+            focus_tile_ = true;  // (from the Library's pane: back to its game's tile, then to the tab)
+        } else {
+            focus_sidebar_ = true;
+        }
     }
 }
 
@@ -7210,13 +7217,22 @@ void App::library_grid(float width) {
             ImGui::PushID(static_cast<int>(which));
             ImGui::PushStyleColor(ImGuiCol_NavCursor, IM_COL32(0, 0, 0, 0));  // (the one ring is ours, drawn below)
             const bool pressed = ImGui::InvisibleButton("##tile", ImVec2(tile_w, tile_h), ImGuiButtonFlags_EnableNav);
+            const bool by_nav = pressed && ImGui::GetCurrentContext()->NavActivateId == ImGui::GetItemID();
             ImGui::PopStyleColor();
+            if (focus_tile_ && picked_game_ == which) {
+                ui::focus_item();  // (Back from the pane: onto the tile it shows)
+                ImGui::ScrollToItem();
+                focus_tile_ = false;
+            }
             const bool hovered = ImGui::IsItemHovered();
             const bool focused = ImGui::IsItemFocused() && ui::focus_shown();
             if (focused && picked_game_ != which) {
                 picked_game_ = which;  // (the ring on it chooses it: the pane follows)
             }
-            if (pressed) {
+            if (by_nav) {
+                picked_game_ = which;  // (a gamepad's A, or Enter: into the pane, onto Play, for the game's switches too)
+                focus_pane_ = true;
+            } else if (pressed) {
                 if (picked_game_ == which && usable && !one.game.running()) {
                     play(which);  // (a second press on the one chosen plays it)
                 } else {
@@ -7288,6 +7304,7 @@ void App::library_grid(float width) {
                 draw->AddRect(at - ImVec2(px(2), px(2)), at + ImVec2(tile_w, tile_h) + ImVec2(px(2), px(2)), p.accent_soft, px(14), px(2));
             }
         }
+        focus_tile_ = false;  // (its tile not in the grid now: no ring to move)
         const int rows = static_cast<int>((games.size() + columns - 1) / columns);
         ImGui::SetCursorScreenPos(origin + ImVec2(0, rows * (tile_h + gap)));
         ImGui::Dummy(ImVec2(1, px(8)));
@@ -7312,6 +7329,20 @@ void App::library_pane(size_t which, float width, float height) {
     ImGui::SetCursorScreenPos(at + ImVec2(px(22), px(20)));
     ImGui::BeginGroup();
     ui::text(one.name.c_str(), Font::Semibold, 21.0f, p.text, inner);
+    // (whether the ring is in the pane, for Back: navigation)
+    pane_focused_now_ = false;
+    auto noted = [&](bool result) {
+        pane_focused_now_ = pane_focused_now_ || (ImGui::IsItemFocused() && ui::focus_shown());
+        return result;
+    };
+    // (its first button takes the ring when the tile was pressed with a gamepad or the keyboard)
+    auto first = [&](bool result) {
+        if (focus_pane_) {
+            ui::focus_item();
+            focus_pane_ = false;
+        }
+        return noted(result);
+    };
     FileCheck file;
     {
         std::lock_guard<std::mutex> lock(mutex_);
@@ -7339,7 +7370,7 @@ void App::library_pane(size_t which, float width, float height) {
         for (size_t mod : mods) {
             const ImVec2 line = ImGui::GetCursorScreenPos();
             ImGui::PushID(static_cast<int>(mod));
-            if (ui::link("##mod", ui::fit_end(slots_[mod]->name, Font::Regular, ui::size::kDetail, inner - px(8)).c_str())) {
+            if (noted(ui::link("##mod", ui::fit_end(slots_[mod]->name, Font::Regular, ui::size::kDetail, inner - px(8)).c_str()))) {
                 picked_game_ = mod;
             }
             ImGui::PopID();
@@ -7356,18 +7387,18 @@ void App::library_pane(size_t which, float width, float height) {
     }
     ui::gap(16);
     if (usable || one.game.running()) {
-        if (ui::button(one.game.running() ? "Playing…" : "Play", Kind::Primary, inner / ui::scale(), !one.game.running(), 50.0f)) {
+        if (first(ui::button(one.game.running() ? "Playing…" : "Play", Kind::Primary, inner / ui::scale(), !one.game.running(), 50.0f))) {
             play(which);
         }
         const launcher::Online& online = one.about->online;
         if (online.host_argument) {
             ui::gap(10);
-            if (ui::button("Host online", Kind::Secondary, inner / ui::scale(), !one.game.running())) {
+            if (noted(ui::button("Host online", Kind::Secondary, inner / ui::scale(), !one.game.running()))) {
                 play(which, host_arguments(online));
             }
         }
     } else {
-        if (ui::button("Choose ROM set…", Kind::Primary, inner / ui::scale(), !one.checking, 50.0f)) {
+        if (first(ui::button("Choose ROM set…", Kind::Primary, inner / ui::scale(), !one.checking, 50.0f))) {
             if (ui::gamepad_in_use()) {
                 open_browser(which, false);
             } else {
@@ -7385,7 +7416,7 @@ void App::library_pane(size_t which, float width, float height) {
             ui::text(Tr(toggle.title), Font::Regular, ui::size::kBody, p.text);
             ImGui::SetCursorScreenPos(row_at + ImVec2(inner - px(44), 0));
             ImGui::PushID(toggle.key);
-            if (ui::toggle("##pane-toggle", on)) {
+            if (noted(ui::toggle("##pane-toggle", on))) {
                 set_toggle(one, toggle, !on);
             }
             ImGui::PopID();
@@ -7397,7 +7428,7 @@ void App::library_pane(size_t which, float width, float height) {
              "button on a gamepad.",
              Font::Regular, ui::size::kDetail, p.secondary, inner);
     ui::gap(16);
-    if (ui::button("ROM set, board and more", Kind::Secondary, inner / ui::scale())) {
+    if (noted(ui::button("ROM set, board and more", Kind::Secondary, inner / ui::scale()))) {
         open_details(which);
     }
     if (!one.play_error.empty() || (!one.game.running() && one.game.exit_code() != 0)) {
@@ -7409,4 +7440,5 @@ void App::library_pane(size_t which, float width, float height) {
         }
     }
     ImGui::EndGroup();
+    pane_focused_ = pane_focused_now_;
 }
