@@ -5,6 +5,10 @@ a minor version. A port's copy only changes when it runs `tools/sync-common.sh`.
 
 ## Unreleased
 
+- **Library tab on a phone** (`Layout::Tabs`): a phone held sideways (narrow and short) gets the grid beside the
+  game's pane; the pane over the grid had taken the whole screen, leaving only the first game. Over the grid (an
+  upright screen) the pane takes at most half the height. A finger's drag at the left of the screen scrolls the page
+  again, not the sidebar the Tabs layout doesn't have.
 - **Android: the Controllers page's Menu button** says what opens the menu there (Start and Select, the touch controls'
   Menu button, the phone's Back key), not Esc and F1 on a keyboard.
 - **A tab's page under a page with commands** (Training's Dummy) comes right after those commands, not after every option.
