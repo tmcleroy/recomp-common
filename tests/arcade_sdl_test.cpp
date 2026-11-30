@@ -124,8 +124,16 @@ int main() {
         CHECK(!SwitchresBuilt() && !SwitchresMake(0, kMonitorPresets[0], 384, 224, 59.637, made, error) && !error.empty() && !SwitchresActive());
         CHECK(!SwitchresMake(0, kMonitorPresets[1], 640, 480, 59.94, made, error, true) && !SwitchresActive());
 #endif
+        // (a board whose picture changes: kept; no window, so no mode made again)
+        CHECK(!screen.SetBoard(nullptr, {352, 240, 59.826}) && screen.Board().lines == 240 && screen.Board().width == 352);
         screen.Close();
     }
+    // (a mode made for a picture of other lines, or of another rate, is not one for it; other columns only for the
+    // board's own resolution)
+    const ArcadeBoard saturn{352, 240, 59.826}, saturn320{320, 240, 59.763};
+    CHECK(!ArcadeModeOutdated(ArcadeMode::Super, saturn, saturn) && !ArcadeModeOutdated(ArcadeMode::Super, saturn, {320, 240, 59.8262}));
+    CHECK(ArcadeModeOutdated(ArcadeMode::Super, saturn, saturn320) && ArcadeModeOutdated(ArcadeMode::Super, saturn, {352, 224, 59.826}));
+    CHECK(ArcadeModeOutdated(ArcadeMode::Board, saturn, {320, 240, 59.826}) && !ArcadeModeOutdated(ArcadeMode::Off, saturn, saturn320));
     puts("arcade_sdl_test: all as it should be");
     return 0;
 }
