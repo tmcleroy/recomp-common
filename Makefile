@@ -7,7 +7,7 @@ CXXFLAGS := -std=c++17 -O2 -Wall -Wextra -Wpedantic -Isrc
 B := build
 
 .PHONY: test example launcher launcher-shots audit clean
-test: $(B)/menu_test $(B)/menu_tabs_test $(B)/i18n_test $(B)/c_test $(B)/settings_test $(B)/settings_c_test $(B)/folders_test $(B)/proxy_test $(B)/update_test $(B)/online_test $(B)/layout_test $(B)/curl_args_test $(B)/menu_buttons_test $(B)/menu_buttons_port_test $(B)/own_shaders_test $(B)/own_shaders_test20 $(B)/menu_turn_test $(B)/frame_delay_test
+test: $(B)/menu_test $(B)/menu_tabs_test $(B)/i18n_test $(B)/c_test $(B)/settings_test $(B)/settings_c_test $(B)/folders_test $(B)/proxy_test $(B)/update_test $(B)/online_test $(B)/layout_test $(B)/curl_args_test $(B)/menu_buttons_test $(B)/menu_buttons_port_test $(B)/own_shaders_test $(B)/own_shaders_test20 $(B)/menu_turn_test $(B)/frame_delay_test $(B)/report_test
 	@$(B)/menu_test
 	@$(B)/menu_tabs_test
 	@$(B)/i18n_test
@@ -27,6 +27,7 @@ test: $(B)/menu_test $(B)/menu_tabs_test $(B)/i18n_test $(B)/c_test $(B)/setting
 	@$(B)/own_shaders_test20
 	@$(B)/menu_turn_test
 	@$(B)/frame_delay_test
+	@$(B)/report_test
 	@if pkg-config --exists sdl3 2> /dev/null; then $(MAKE) -s $(B)/menu_sdl_test && $(B)/menu_sdl_test; else echo "menu_sdl_test: skipped (no SDL 3)"; fi
 	@if pkg-config --exists sdl3 2> /dev/null; then $(MAKE) -s $(B)/arcade_sdl_test && $(B)/arcade_sdl_test; else echo "arcade_sdl_test: skipped (no SDL 3)"; fi
 	@if pkg-config --exists sdl3 2> /dev/null; then $(MAKE) -s $(B)/pad_players_test && $(B)/pad_players_test; else echo "pad_players_test: skipped (no SDL 3)"; fi
@@ -170,6 +171,11 @@ audit:
 
 clean:
 	rm -rf $(B)
+
+# A log to send for help (launcher/src/report.h): the runs kept, their ends, the home folder as ~
+$(B)/report_test: tests/report_test.cpp launcher/src/report.h
+	@mkdir -p $(B)
+	$(CXX) $(CXXFLAGS) -Ilauncher/src -fsanitize=address,undefined tests/report_test.cpp -o $@
 
 # The lobby's list as the launcher reads it (launcher/src/online.cpp): Join, or Watch for a running match
 $(B)/online_test: tests/online_test.cpp launcher/src/online.cpp launcher/src/online.h launcher/src/run_program.cpp
