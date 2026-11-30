@@ -74,6 +74,10 @@ int main() {
     CHECK(CrtMode(0) == ArcadeMode::Off && CrtMode(1) == ArcadeMode::Super && CrtMode(2) == ArcadeMode::Super);
     CHECK(std::string(kMonitorPresets[CrtMonitorPreset(1)]) == "generic_15" && std::string(kMonitorPresets[CrtMonitorPreset(2)]) == "arcade_15");
     CHECK(CrtOutputDescription(cps2).find("59.640 Hz") != std::string::npos && CrtOutputDescription(cps2).find("224 lines") != std::string::npos);
+    // (a board that sends its picture interlaced, an Xbox's 480i, says so; the others never)
+    const ArcadeBoard xbox{640, 480, 59.94, true};
+    CHECK(CrtOutputDescription(xbox).find("480 lines, interlaced, and 59.940 Hz") != std::string::npos);
+    CHECK(CrtOutputDescription(cps2).find("interlaced") == std::string::npos && !naomi.interlaced);
     // (the CRT picture's adjusting: steps clamped, the mode made once the presses stop, Reset, Keep and Cancel)
     {
         CrtPictureAdjust adjust;
@@ -118,6 +122,7 @@ int main() {
         MadeMode made;
         std::string error;
         CHECK(!SwitchresBuilt() && !SwitchresMake(0, kMonitorPresets[0], 384, 224, 59.637, made, error) && !error.empty() && !SwitchresActive());
+        CHECK(!SwitchresMake(0, kMonitorPresets[1], 640, 480, 59.94, made, error, true) && !SwitchresActive());
 #endif
         screen.Close();
     }

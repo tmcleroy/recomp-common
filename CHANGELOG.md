@@ -5,6 +5,10 @@ a minor version. A port's copy only changes when it runs `tools/sync-common.sh`.
 
 ## Unreleased
 
+- **An arcade monitor for a picture sent interlaced** (`ArcadeBoard::interlaced`, `SwitchresMake`'s `interlaced`): a
+  board or console whose picture is 480i on a television (an Xbox's 640 x 480) has Switchres make an interlaced mode
+  of its lines on a CRT of 15 kHz, at the fields' rate; every other board's mode stays never interlaced. The CRT
+  output's description says so. Soulcalibur II's.
 - **A Tool can be a job done for every game** (`Tool::each_game`, `at_once`, `none_code`): its button starts each
   game whose file is set up as Play does, with those arguments after its own, a few at a time; the row counts the
   games done, names those running, shows a bar and Stop (no more started), and says at the end how many were done
