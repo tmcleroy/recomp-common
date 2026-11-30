@@ -5,6 +5,10 @@ a minor version. A port's copy only changes when it runs `tools/sync-common.sh`.
 
 ## Unreleased
 
+- **A Tool can be a job done for every game** (`Tool::each_game`, `at_once`, `none_code`): its button starts each
+  game whose file is set up as Play does, with those arguments after its own, a few at a time; the row counts the
+  games done, names those running, shows a bar and Stop (no more started), and says at the end how many were done
+  and how many could not be (each one's logs/tool.log). Spelunkomp's Make side art.
 - **Library tab with a gamepad** (`Layout::Tabs`): A (or Enter) on a game's tile takes the ring to its pane's Play
   button (Choose ROM set… for a game not set up), so the pane's switches and buttons can be reached; B from the pane
   goes back to the tile, and B again to the tabs. A mouse click on a tile still picks it, and a second click plays.
