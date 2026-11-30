@@ -5,6 +5,10 @@ a minor version. A port's copy only changes when it runs `tools/sync-common.sh`.
 
 ## Unreleased
 
+- **An arcade monitor for a picture sent interlaced** (`ArcadeBoard::interlaced`, `SwitchresMake`'s `interlaced`): a
+  board or console whose picture is 480i on a television (an Xbox's 640 x 480) has Switchres make an interlaced mode
+  of its lines on a CRT of 15 kHz, at the fields' rate; every other board's mode stays never interlaced. The CRT
+  output's description says so. Soulcalibur II's.
 - **The arcade monitor on SDL 2** (for Bonkers, which has not moved to SDL 3): `src/sdl2/` holds SDL 3's calls that
   `arcade_sdl.h` and `arcade_screen.cpp` make (displays, listed modes, full screen in a mode, the clock) over SDL 2's. A port
   with SDL 2 puts `recomp-common/sdl2` first on its include path and compiles the arcade files as they are; a port with SDL 3 is
