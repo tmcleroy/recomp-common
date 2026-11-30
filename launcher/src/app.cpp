@@ -4801,9 +4801,9 @@ void App::tools_card(float width) {
         ImGui::PushID(tool->title);
         if (!tool->each_game.empty()) {
             const bool mine = tool_run_.tool == tool;
+            const int ended = tool_run_.done + tool_run_.failed + tool_run_.none;
             std::string detail = tool->detail;
             if (mine) {
-                const int ended = tool_run_.done + tool_run_.failed + tool_run_.none;
                 detail = TrFormat("{} of {} games", {std::to_string(ended), std::to_string(tool_run_.total)});
                 for (const auto& [one, game] : tool_run_.running) {
                     detail += " · " + one->name;
@@ -4811,18 +4811,24 @@ void App::tools_card(float width) {
             } else if (tool_run_.finished_tool == tool && !tool_run_.finished.empty()) {
                 detail = std::string(Tr(tool->detail)) + "\n" + tool_run_.finished;
             }
-            row(width, tool->title, detail.c_str(), 150.0f, mine ? 52.0f : 36.0f, [&] {
-                if (mine) {
-                    const int ended = tool_run_.done + tool_run_.failed + tool_run_.none;
-                    ui::progress_bar(ImHashStr("tool-progress"), tool_run_.total ? static_cast<float>(ended) / tool_run_.total : 0.0f, 150.0f, 6.0f);
-                    ui::gap(8);
-                    if (ui::button(tool_run_.waiting.empty() ? "Finishing..." : "Stop", Kind::Secondary, 150.0f)) {
-                        tool_run_.waiting.clear();
+            layout::row_more(
+                width, tool->title, detail.c_str(), 150.0f, 36.0f,
+                [&] {
+                    if (mine) {
+                        if (ui::button(tool_run_.waiting.empty() ? "Finishing..." : "Stop", Kind::Secondary, 150.0f)) {
+                            tool_run_.waiting.clear();  // (no more started; those running finish)
+                        }
+                    } else if (ui::button(tool->button, Kind::Secondary, 150.0f) && !tool_run_.tool) {
+                        tool_start(*tool);
                     }
-                } else if (ui::button(tool->button, Kind::Secondary, 150.0f) && !tool_run_.tool) {
-                    tool_start(*tool);
-                }
-            });
+                },
+                [&](float text_width) {
+                    if (mine) {  // (the bar under the count)
+                        ui::gap(8);
+                        ui::progress_bar(ImHashStr("tool-progress"), tool_run_.total ? static_cast<float>(ended) / tool_run_.total : 0.0f,
+                                         text_width / ui::scale(), 6.0f);
+                    }
+                });
         } else {
             row(width, tool->title, tool->detail, 150.0f, 36.0f, [&] {
                 if (ui::button(tool->button, Kind::Secondary, 150.0f)) {
