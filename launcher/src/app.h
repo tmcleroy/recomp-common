@@ -19,6 +19,7 @@
 #include <condition_variable>
 #include <mutex>
 #include <map>
+#include <set>
 #include <string>
 #include <thread>
 #include <vector>
@@ -528,6 +529,7 @@ private:
     bool room_in_ = false;
     bool room_lists_ = true; // (the check-in brings the Online page's lobby list too: until a service answers without it)
     std::vector<std::string> room_answered_;
+    std::set<std::string> games_shown_; // (the players whose whole games list is open on the Online page)
     std::vector<std::string> room_chimed_;  // (the invitations that have been chimed for)
 #ifdef LAUNCHER_UPDATE_REPO
     std::unique_ptr<launcher::Updater> updater_;
