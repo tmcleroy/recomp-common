@@ -4289,22 +4289,22 @@ void App::room_card(float width, const std::vector<size_t>& playable) {
             }
             const ui::Palette& p = ui::palette();
             // (folded by default to the games they share with this player, which are what an invitation is for: one
-            // player with a long list would otherwise push everyone under them down the page)
-            const bool more = theirs.size() > both;
-            const bool open = more && games_shown_.count(player.id) > 0;
+            // player with a long list would otherwise push everyone under them down the page; a short list is shown whole)
+            const bool folds = both < theirs.size() && theirs.size() > 4;
+            const bool open = !folds || games_shown_.count(player.id) > 0;
             const std::string total = std::to_string(theirs.size());
             ui::gap(6);
-            const std::string count = both == 0 ? TrFormat("Their games ({}): none you have too", {total})
-                                      : open    ? TrFormat("Their games ({}), the {} you both have first:", {total, std::to_string(both)})
-                                      : more    ? TrFormat("Their games ({}), the {} you both have:", {total, std::to_string(both)})
-                                                : TrFormat("Their games ({}), all of which you have:", {total});
+            const std::string count = both == 0              ? TrFormat("Their games ({}): none you have too", {total})
+                                      : !open                ? TrFormat("Their games ({}), the {} you both have:", {total, std::to_string(both)})
+                                      : both < theirs.size() ? TrFormat("Their games ({}), the {} you both have first:", {total, std::to_string(both)})
+                                                             : TrFormat("Their games ({}), all of which you have:", {total});
             ui::text(count.c_str(), ui::Font::Regular, ui::size::kDetail, p.secondary, text_width);
             if (open || both > 0) {
                 ui::gap(2);
-                ui::pieces(open ? theirs : std::vector<ui::Piece>(theirs.begin(), theirs.begin() + static_cast<std::ptrdiff_t>(both)), ", ",
-                           ui::size::kDetail, p.secondary, p.accent, text_width);
+                const std::vector<ui::Piece> shown(theirs.begin(), open ? theirs.end() : theirs.begin() + static_cast<std::ptrdiff_t>(both));
+                ui::pieces(shown, ", ", ui::size::kDetail, p.secondary, p.accent, text_width);
             }
-            if (more) {
+            if (folds) {
                 const std::string label = open ? Tr("Show fewer") : TrFormat("Show all {}", {total});
                 if (ui::link("##their_games", label.c_str())) {
                     if (open) {
