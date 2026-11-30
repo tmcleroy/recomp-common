@@ -5,6 +5,11 @@ a minor version. A port's copy only changes when it runs `tools/sync-common.sh`.
 
 ## Unreleased
 
+- **Send a log** (`launcher/src/report.h`): a card on a port's Game page, and on each game's page in a collection, with
+  Copy (the version, the system, settings.ini and the last 150 lines of each of the last three runs, ready to paste in
+  Discord or an issue) and Save (all of it, as a .txt in Downloads, shown in Finder or Explorer). The home folder is
+  written as `~` in both. The launcher now keeps the two runs before the last (`logs/game.1.log`, `game.2.log`), so
+  starting the game again to show the problem no longer writes over the run it happened in.
 - **Library tab with a gamepad** (`Layout::Tabs`): A (or Enter) on a game's tile takes the ring to its pane's Play
   button (Choose ROM set… for a game not set up), so the pane's switches and buttons can be reached; B from the pane
   goes back to the tile, and B again to the tabs. A mouse click on a tile still picks it, and a second click plays.

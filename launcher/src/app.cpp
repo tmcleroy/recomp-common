@@ -18,6 +18,7 @@
 
 #ifdef __APPLE__
 #include <mach-o/dyld.h>
+#include <sys/sysctl.h>
 #endif
 #ifdef __ANDROID__
 #include <dlfcn.h>
@@ -33,6 +34,8 @@
 #include "layout.h"
 #include "menu_buttons.h"
 #include "online.h"
+#include "report.h"
+#include "run_program.h"
 #include "countries.h"
 #include "flags.h"
 #include "steam.h"
@@ -623,6 +626,7 @@ int play_directly(const std::string& id, const std::vector<std::string>& extra) 
         std::filesystem::create_directories(target->folder / "saves", error);
     }
     std::filesystem::create_directories(target->folder / "logs", error);
+    launcher::rotate_logs(target->folder / "logs");  // (the runs before kept: report.h)
     std::vector<std::string> arguments = arguments_for(prefs, *target);
     arguments.insert(arguments.end(), extra.begin(), extra.end());
     if (!game.start(program_path(target->exe), arguments, target->folder, message, target->folder / "logs" / "game.log")) {
@@ -1849,6 +1853,7 @@ void App::play(size_t which, const std::vector<std::string>& extra) {
         std::filesystem::create_directories(one.folder / "saves", error);
     }
     std::filesystem::create_directories(one.folder / "logs", error);
+    launcher::rotate_logs(one.folder / "logs");
     one.settings.save();
     one.values_before = recomp::FeatureValues(one.settings, one.features);
     one.own_shader_before = recomp::shaders::Chosen(one.settings);
@@ -4750,12 +4755,16 @@ void App::files_card(float width) {
     // (a collection's games each have a folder beside its own: on each game's page)
     const std::filesystem::path where = !portable.empty() && !home ? portable : folder_;
     folder_card("YOUR FILES", where, !portable.empty() && !home, false, width);
+    if (!collection_) {  // (a collection's games each have theirs on their page)
+        log_card(*slots_[0], width);
+    }
 }
 
 // One game of a collection's folder, on its page: its settings, saves, save states and logs
 void App::game_files_card(const Slot& one, float width) {
     const bool portable = !recomp::PortableFolder(program_folder_).empty();
     folder_card("THIS GAME'S FILES", one.folder, portable, true, width);
+    log_card(one, width);
 }
 
 // A folder of the player's, with a button that shows it, and what is kept there (`game`: one game's)
@@ -4805,6 +4814,131 @@ void App::folder_card(const char* title, const std::filesystem::path& where, boo
     }
     ui::text(about.c_str(), Font::Regular, ui::size::kDetail, p.secondary, width);
 #endif
+}
+
+// The system, for a report: its name and version, the processor, its cores and memory
+static std::string system_text() {
+    std::string os = SDL_GetPlatform();
+#if defined(__APPLE__)
+    char version[64] = {};
+    size_t size = sizeof version;
+    if (sysctlbyname("kern.osproductversion", version, &size, nullptr, 0) == 0) {
+        os += std::string(" ") + version;
+    }
+#elif defined(__ANDROID__)
+    os += " (API " + std::to_string(SDL_GetAndroidSDKVersion()) + ")";
+#elif defined(__linux__)
+    // (SteamOS, a distribution: its own name)
+    std::ifstream release("/etc/os-release");
+    for (std::string line; std::getline(release, line);) {
+        if (line.rfind("PRETTY_NAME=", 0) == 0) {
+            std::string name = line.substr(12);
+            name.erase(std::remove(name.begin(), name.end(), '"'), name.end());
+            os += " (" + name + ")";
+        }
+    }
+#endif
+#if defined(__aarch64__) || defined(_M_ARM64)
+    os += ", arm64";
+#elif defined(__x86_64__) || defined(_M_X64)
+    os += ", x86_64";
+#endif
+    os += ", " + std::to_string(SDL_GetNumLogicalCPUCores()) + " cores, " +
+          std::to_string((SDL_GetSystemRAM() + 512) / 1024) + " GB";
+    return os;
+}
+
+// What a report starts with: the port and its version, the game, the system, the language
+std::string App::log_about(const Slot& one) const {
+    std::string text = LAUNCHER_GAME_NAME;
+    if (*own_version()) {
+        text += std::string(" ") + own_version();
+    }
+    if (collection_) {
+        text += " - " + one.name;
+    }
+    text += "\n" + system_text() + "\n";
+    text += std::string("Language: ") + recomp::i18n::Current() + "\n";
+    return text;
+}
+
+// A log to send for help (report.h): copied, for Discord or an issue, or saved as a file to attach
+void App::log_card(const Slot& one, float width) {
+    const ui::Palette& p = ui::palette();
+    ui::gap(36);
+    ui::text("SEND A LOG", Font::Semibold, ui::size::kDetail, p.secondary);
+    ui::gap(10);
+    ImGui::PushID("log-card");
+    Card card(width);
+    row(width, "Copy the log", "The version, your system, and the last lines of the last three runs, to paste in Discord or a GitHub issue.",
+        110.0f, 36.0f, [&] {
+            if (ui::button("Copy", Kind::Secondary, 110.0f) && interactive_) {
+                const std::string text = launcher::support_report(log_about(one), one.folder, false);
+                log_said_for_ = one.id;
+                log_said_ = SDL_SetClipboardText(text.c_str()) ? Tr("Copied. Paste it in your message.")
+                                                               : Tr("It couldn't be copied. Save it as a file instead.");
+            }
+        });
+#ifndef __ANDROID__
+    // (Android: no folder of downloads the launcher can write to; Copy instead)
+    inset_separator(width);
+    row(width, "Save the log as a file", "All of it, in your Downloads folder, to attach to a message.", 110.0f, 36.0f, [&] {
+        if (ui::button("Save", Kind::Secondary, 110.0f) && interactive_) {
+            namespace fs = std::filesystem;
+            fs::path where;
+            for (SDL_Folder kind : {SDL_FOLDER_DOWNLOADS, SDL_FOLDER_DESKTOP}) {
+                std::error_code error;
+                if (const char* folder = SDL_GetUserFolder(kind); folder && fs::is_directory(fs::u8path(folder), error)) {
+                    where = fs::u8path(folder);
+                    break;
+                }
+            }
+            if (where.empty()) {
+                where = one.folder / "logs";
+            }
+            // (its name: the game's, without what a file name can't have, and when)
+            std::string name = collection_ ? one.name : std::string(LAUNCHER_GAME_NAME);
+            for (char& c : name) {
+                if (std::strchr("/\\:*?\"<>|", c)) {
+                    c = '-';
+                }
+            }
+            std::time_t now = std::time(nullptr);
+            std::tm parts{};
+#ifdef _WIN32
+            localtime_s(&parts, &now);
+#else
+            localtime_r(&now, &parts);
+#endif
+            char when[32];
+            std::strftime(when, sizeof when, "%Y-%m-%d %H%M", &parts);
+            const fs::path file = where / fs::u8path(name + " log " + when + ".txt");
+            log_said_for_ = one.id;
+            std::ofstream out(file, std::ios::binary);
+            out << launcher::support_report(log_about(one), one.folder, true);
+            out.close();
+            if (!out) {
+                log_said_ = TrFormat("It couldn't be saved in {}.", {where.u8string()});
+            } else {
+                log_said_ = TrFormat("Saved as {}.", {launcher::without_home(file.u8string(), launcher::home_folder())});
+                // (the file shown, chosen, where the system can; its folder where not)
+#if defined(__APPLE__)
+                launcher::run_program("/usr/bin/open", {"-R", file.u8string()}, nullptr);
+#elif defined(_WIN32)
+                launcher::run_program("C:\\Windows\\explorer.exe", {"/select," + file.u8string()}, nullptr);
+#else
+                SDL_OpenURL(file_url(where).c_str());
+#endif
+            }
+        }
+    });
+#endif
+    card.end();
+    ui::gap(10);
+    const bool said = !log_said_.empty() && log_said_for_ == one.id;
+    ui::text(!said ? Tr("When asking for help, send this: it says what happened, and what the game was set to.") : log_said_.c_str(),
+             Font::Regular, ui::size::kDetail, p.secondary, width);
+    ImGui::PopID();
 }
 
 #ifdef LAUNCHER_UPDATE_REPO

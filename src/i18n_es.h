@@ -545,6 +545,18 @@ inline constexpr Entry kSpanish[] = {
     {"Saved: every game uses this layout from now on.", "Guardado: todos los juegos usan esta distribución desde ahora."},
     {"In use now, but it could not be saved.", "En uso ahora, pero no se pudo guardar."},
     {"Back to the default layout.", "De vuelta a la distribución por defecto."},
+    // (Send a log: report.h)
+    {"SEND A LOG", "ENVIAR UN REGISTRO"},
+    {"Copy the log", "Copiar el registro"},
+    {"The version, your system, and the last lines of the last three runs, to paste in Discord or a GitHub issue.", "La versión, tu sistema y las últimas líneas de las tres últimas partidas, para pegar en Discord o en un issue de GitHub."},
+    {"Copy", "Copiar"},
+    {"Save the log as a file", "Guardar el registro como archivo"},
+    {"All of it, in your Downloads folder, to attach to a message.", "Completo, en tu carpeta de Descargas, para adjuntarlo a un mensaje."},
+    {"Copied. Paste it in your message.", "Copiado. Pégalo en tu mensaje."},
+    {"It couldn't be copied. Save it as a file instead.", "No se pudo copiar. Guárdalo como archivo."},
+    {"It couldn't be saved in {}.", "No se pudo guardar en {}."},
+    {"Saved as {}.", "Guardado como {}."},
+    {"When asking for help, send this: it says what happened, and what the game was set to.", "Al pedir ayuda, envía esto: dice qué pasó y cómo estaba configurado el juego."},
 };
 
 } // namespace recomp::i18n
