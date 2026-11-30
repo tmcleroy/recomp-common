@@ -5,6 +5,8 @@ a minor version. A port's copy only changes when it runs `tools/sync-common.sh`.
 
 ## Unreleased
 
+- **Clear keyboard** (Controllers page, Buttons): one click leaves every key of the player shown Not set, their
+  gamepad as it is, so a player on a gamepad who types in the chat or the lobby throws no punches doing it.
 - **A Tool can be a job done for every game** (`Tool::each_game`, `at_once`, `none_code`): its button starts each
   game whose file is set up as Play does, with those arguments after its own, a few at a time; the row counts the
   games done, names those running, shows a bar and Stop (no more started), and says at the end how many were done
