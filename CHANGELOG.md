@@ -5,6 +5,9 @@ a minor version. A port's copy only changes when it runs `tools/sync-common.sh`.
 
 ## Unreleased
 
+- **Library tab with a gamepad** (`Layout::Tabs`): A (or Enter) on a game's tile takes the ring to its pane's Play
+  button (Choose ROM set… for a game not set up), so the pane's switches and buttons can be reached; B from the pane
+  goes back to the tile, and B again to the tabs. A mouse click on a tile still picks it, and a second click plays.
 - **Android: the Controllers page's Menu button** says what opens the menu there (Start and Select, the touch controls'
   Menu button, the phone's Back key), not Esc and F1 on a keyboard.
 - **A tab's page under a page with commands** (Training's Dummy) comes right after those commands, not after every option.
