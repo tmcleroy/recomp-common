@@ -9,6 +9,11 @@ a minor version. A port's copy only changes when it runs `tools/sync-common.sh`.
   `arcade_sdl.h` and `arcade_screen.cpp` make (displays, listed modes, full screen in a mode, the clock) over SDL 2's. A port
   with SDL 2 puts `recomp-common/sdl2` first on its include path and compiles the arcade files as they are; a port with SDL 3 is
   as before. SDL 2 lists whole hertz only, so without Switchres (Windows) a listed mode can be at most the nearest hertz.
+- **An arcade monitor for a picture that changes while playing** (`ArcadeScreen::SetBoard`, `ArcadeModeOutdated`): a
+  console's video mode changes its lines, or its rate with its dot clock, after the window is made. The port says so,
+  and full screen on an arcade mode no longer the picture's has its mode made again (Switchres's at the new rate, or
+  the screen's listed one) with the choices the window was given; otherwise the new picture is kept for the modes
+  made from then, the frame delay and the log. For the Saturn ports.
 - **Clear keyboard** (Controllers page, Buttons): one click leaves every key of the player shown Not set, their
   gamepad as it is, so a player on a gamepad who types in the chat or the lobby throws no punches doing it.
 - **Send a log** (`launcher/src/report.h`): a card on a port's Game page, and on each game's page in a collection, with
