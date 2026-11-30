@@ -5,6 +5,8 @@ a minor version. A port's copy only changes when it runs `tools/sync-common.sh`.
 
 ## Unreleased
 
+- **Clear keyboard** (Controllers page, Buttons): one click leaves every key of the player shown Not set, their
+  gamepad as it is, so a player on a gamepad who types in the chat or the lobby throws no punches doing it.
 - **Send a log** (`launcher/src/report.h`): a card on a port's Game page, and on each game's page in a collection, with
   Copy (the version, the system, settings.ini and the last 150 lines of each of the last three runs, ready to paste in
   Discord or an issue) and Save (all of it, as a .txt in Downloads, shown in Finder or Explorer). The home folder is
