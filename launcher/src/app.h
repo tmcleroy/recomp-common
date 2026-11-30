@@ -386,6 +386,18 @@ private:
     void game_files_card(const Slot& one, float width);
     void folder_card(const char* title, const std::filesystem::path& where, bool portable, bool game, float width);
     void tools_card(float width);
+    // A Tool with each_game, while it runs (tool_run_): the games still to start, those running, and the count
+    struct ToolRun {
+        const launcher::Tool* tool = nullptr;
+        std::vector<Slot*> waiting;
+        std::vector<std::pair<Slot*, std::unique_ptr<GameProcess>>> running;
+        int total = 0, done = 0, failed = 0, none = 0;
+        std::string finished;  // what the last run did, shown on its row until the next ("" while it runs)
+        const launcher::Tool* finished_tool = nullptr;
+    };
+    ToolRun tool_run_;
+    void tool_start(const launcher::Tool& tool);
+    void tool_step();
     void language_card(float width);
 
     // The Multi game page (a collection's MultiModes): a mode's choices and games, and the run of one
@@ -426,6 +438,9 @@ private:
     // (the Tabs layout: the game chosen in the grid, and each game's picture: its last screen, picture.png, or its
     // newest screenshot; looked for again now and then)
     size_t picked_game_ = static_cast<size_t>(-1);
+    // (the Tabs layout's Library: a gamepad's or the keyboard's press on a tile takes the ring to its pane's first
+    // button, and Back from the pane takes it back to the tile)
+    bool focus_pane_ = false, focus_tile_ = false, pane_focused_ = false, pane_focused_now_ = false;
     // The Library tab's filters (kept while the launcher is open): the text searched for and the series chosen
     char library_search_[96] = {};
     // The Library's drawers: closed when the launcher opens; Update opens by itself once, when a new version is found

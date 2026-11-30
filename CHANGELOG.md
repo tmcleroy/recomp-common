@@ -5,6 +5,17 @@ a minor version. A port's copy only changes when it runs `tools/sync-common.sh`.
 
 ## Unreleased
 
+- **A Tool can be a job done for every game** (`Tool::each_game`, `at_once`, `none_code`): its button starts each
+  game whose file is set up as Play does, with those arguments after its own, a few at a time; the row counts the
+  games done, names those running, shows a bar and Stop (no more started), and says at the end how many were done
+  and how many could not be (each one's logs/tool.log). Spelunkomp's Make side art.
+- **Library tab with a gamepad** (`Layout::Tabs`): A (or Enter) on a game's tile takes the ring to its pane's Play
+  button (Choose ROM set… for a game not set up), so the pane's switches and buttons can be reached; B from the pane
+  goes back to the tile, and B again to the tabs. A mouse click on a tile still picks it, and a second click plays.
+- **Library tab on a phone** (`Layout::Tabs`): a phone held sideways (narrow and short) gets the grid beside the
+  game's pane; the pane over the grid had taken the whole screen, leaving only the first game. Over the grid (an
+  upright screen) the pane takes at most half the height. A finger's drag at the left of the screen scrolls the page
+  again, not the sidebar the Tabs layout doesn't have.
 - **The waiting room's games lists fold** (a collection's Online page): a player's list shows the games you both have,
   with a Show all N link that opens the whole list and Show fewer to fold it again; a list of 4 games or fewer is shown
   whole. One player with many games no longer pushes everyone under them down the page.

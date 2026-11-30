@@ -2163,6 +2163,7 @@ bool App::consume(const SDL_Event& event) {
 }
 
 void App::frame() {
+    tool_step();  // (a Tool's job for every game, whichever page shows: tools_card)
     forget_filters();  // (a game set up or left, or launcher.ini changed, since the last frame)
     std::string picked;
     bool picked_folder = false;
@@ -2308,7 +2309,8 @@ void App::frame() {
 }
 
 bool App::scroll_sidebar(float x, float by) {
-    if (x - ImGui::GetMainViewport()->Pos.x >= px(sidebar_width())) {
+    // (the Tabs layout has no sidebar: a drag at the left is the page's, its game grid's first column on a phone)
+    if (tabbed() || x - ImGui::GetMainViewport()->Pos.x >= px(sidebar_width())) {
         return false;
     }
     sidebar_scroll_ += by;  // (kept within the list: sidebar)
@@ -2472,6 +2474,9 @@ bool App::pad_setup_event(const SDL_Event& event) {
 
 // What the arrow keys and a gamepad do beyond moving the ring and pressing what it is on (which is ImGui's).
 void App::navigation() {
+    // (the ring in the Library's pane last frame: the pane, drawn after this, says so again if it still is)
+    const bool in_pane = pane_focused_;
+    pane_focused_ = false;
     bool held = false;
     for (int key = ImGuiKey_GamepadStart; key <= ImGuiKey_GamepadRStickDown; key++) {
         held = held || ImGui::IsKeyDown(static_cast<ImGuiKey>(key));
@@ -2535,7 +2540,11 @@ void App::navigation() {
     }
     // Back (Esc, or a gamepad's B): from a page to the sidebar
     if (ImGui::IsKeyPressed(ImGuiKey_Escape, false) || ImGui::IsKeyPressed(ImGuiKey_GamepadFaceRight, false)) {
-        focus_sidebar_ = true;
+        if (tabbed() && in_pane && ui::focus_shown()) {
+            focus_tile_ = true;  // (from the Library's pane: back to its game's tile, then to the tab)
+        } else {
+            focus_sidebar_ = true;
+        }
     }
 }
 
@@ -4698,7 +4707,6 @@ void App::library_page(float width) {
     files_card(width);
 }
 
-// A collection's Tools (Collection::tools): each a file shipped beside the games, opened by the system
 // Whether any of the collection's tools is beside the programs (tools_card shows them)
 bool App::has_tools() const {
 #ifdef __ANDROID__
@@ -4706,7 +4714,7 @@ bool App::has_tools() const {
 #else
     for (const launcher::Tool& tool : collection_->tools) {
         std::error_code error;
-        if (std::filesystem::is_regular_file(program_folder_ / tool.file, error) ||
+        if (!tool.each_game.empty() || std::filesystem::is_regular_file(program_folder_ / tool.file, error) ||
             std::filesystem::is_regular_file(program_folder_ / ".." / "Resources" / tool.file, error)) {
             return true;
         }
@@ -4715,10 +4723,79 @@ bool App::has_tools() const {
 #endif
 }
 
+// A Tool's job for every game (Tool::each_game): the games whose file is set up and whose program is there, queued
+void App::tool_start(const launcher::Tool& tool) {
+    tool_run_ = ToolRun{};
+    tool_run_.tool = &tool;
+    for (size_t i : order_) {
+        Slot& one = *slots_[i];
+        if (!one.has_program() || !one.about->check(prefs_.get(one.file_section, one.about->file_key)).usable()) {
+            continue;
+        }
+        tool_run_.waiting.push_back(&one);
+    }
+    std::reverse(tool_run_.waiting.begin(), tool_run_.waiting.end());  // (taken from the back: the sidebar's order)
+    tool_run_.total = static_cast<int>(tool_run_.waiting.size());
+}
+
+// Each frame while it runs: the games that ended counted, and more started, `at_once` at a time
+void App::tool_step() {
+    ToolRun& run = tool_run_;
+    if (!run.tool) {
+        return;
+    }
+    for (auto it = run.running.begin(); it != run.running.end();) {
+        if (it->second->running()) {
+            ++it;
+            continue;
+        }
+        const int code = it->second->exit_code();
+        (code == 0 ? run.done : code == run.tool->none_code ? run.none : run.failed)++;
+        it = run.running.erase(it);
+    }
+    while (!run.waiting.empty() && static_cast<int>(run.running.size()) < std::max(1, run.tool->at_once)) {
+        Slot& one = *run.waiting.back();
+        run.waiting.pop_back();
+        Target target;
+        target.about = one.about;
+        target.file_section = one.file_section;
+        target.video_section = one.video_section;
+        target.folder = one.folder;
+        std::error_code error;
+        if (one.about->saves_folder) {
+            std::filesystem::create_directories(one.folder / "saves", error);
+        }
+        std::filesystem::create_directories(one.folder / "logs", error);
+        std::vector<std::string> arguments = arguments_for(prefs_, target);
+        arguments.insert(arguments.end(), run.tool->each_game.begin(), run.tool->each_game.end());
+        auto game = std::make_unique<GameProcess>();
+        std::string message;
+        if (game->start(one.program(), arguments, one.folder, message, one.folder / "logs" / "tool.log")) {
+            run.running.emplace_back(&one, std::move(game));
+        } else {
+            run.failed++;
+        }
+    }
+    if (run.waiting.empty() && run.running.empty()) {
+        run.finished = TrFormat("Done: {} of {} games", {std::to_string(run.done), std::to_string(run.total - run.none)});
+        if (run.failed) {
+            run.finished += " " + TrFormat("({} could not be done: each one's logs/tool.log says why)", {std::to_string(run.failed)});
+        }
+        run.finished_tool = run.tool;
+        run.tool = nullptr;
+    }
+}
+
+// A collection's Tools (Collection::tools): each a file shipped beside the games, opened by the system, or a job done
+// for every game (each_game)
 void App::tools_card(float width) {
 #ifndef __ANDROID__
     std::vector<std::pair<const launcher::Tool*, std::filesystem::path>> found;
     for (const launcher::Tool& tool : collection_->tools) {
+        if (!tool.each_game.empty()) {
+            found.push_back({&tool, {}});
+            continue;
+        }
         std::error_code error;
         const std::filesystem::path places[] = {program_folder_ / tool.file, program_folder_ / ".." / "Resources" / tool.file};
         for (const std::filesystem::path& place : places) {
@@ -4741,12 +4818,44 @@ void App::tools_card(float width) {
             inset_separator(width);
         }
         first = false;
-        ImGui::PushID(tool->file);
-        row(width, tool->title, tool->detail, 150.0f, 36.0f, [&] {
-            if (ui::button(tool->button, Kind::Secondary, 150.0f)) {
-                SDL_OpenURL(file_url(path).c_str());
+        ImGui::PushID(tool->title);
+        if (!tool->each_game.empty()) {
+            const bool mine = tool_run_.tool == tool;
+            const int ended = tool_run_.done + tool_run_.failed + tool_run_.none;
+            std::string detail = tool->detail;
+            if (mine) {
+                detail = TrFormat("{} of {} games", {std::to_string(ended), std::to_string(tool_run_.total)});
+                for (const auto& [one, game] : tool_run_.running) {
+                    detail += " · " + one->name;
+                }
+            } else if (tool_run_.finished_tool == tool && !tool_run_.finished.empty()) {
+                detail = std::string(Tr(tool->detail)) + "\n" + tool_run_.finished;
             }
-        });
+            layout::row_more(
+                width, tool->title, detail.c_str(), 150.0f, 36.0f,
+                [&] {
+                    if (mine) {
+                        if (ui::button(tool_run_.waiting.empty() ? "Finishing..." : "Stop", Kind::Secondary, 150.0f)) {
+                            tool_run_.waiting.clear();  // (no more started; those running finish)
+                        }
+                    } else if (ui::button(tool->button, Kind::Secondary, 150.0f) && !tool_run_.tool) {
+                        tool_start(*tool);
+                    }
+                },
+                [&](float text_width) {
+                    if (mine) {  // (the bar under the count)
+                        ui::gap(8);
+                        ui::progress_bar(ImHashStr("tool-progress"), tool_run_.total ? static_cast<float>(ended) / tool_run_.total : 0.0f,
+                                         text_width / ui::scale(), 6.0f);
+                    }
+                });
+        } else {
+            row(width, tool->title, tool->detail, 150.0f, 36.0f, [&] {
+                if (ui::button(tool->button, Kind::Secondary, 150.0f)) {
+                    SDL_OpenURL(file_url(path).c_str());
+                }
+            });
+        }
         ImGui::PopID();
     }
     card.end();
@@ -7134,11 +7243,12 @@ void App::library_grid(float width) {
         }
         loading_games_ = false;
     }
-    // (no game set up yet: where the games would be, the way to find them)
+    // (no game set up yet: the way to find them, over every game the collection has, dimmed, so a new player sees
+    // what is in it; each tile's pane has its own Choose ROM set…)
     if (collection_ && titled().empty()) {
         ui::gap(8);
         find_card(std::min(width, px(kContentMaxWidth)));
-        return;
+        ui::gap(16);
     }
     // (each game, then its mods, which have tiles of their own)
     std::vector<size_t> games;
@@ -7188,19 +7298,24 @@ void App::library_grid(float width) {
     if (picked_game_ >= slots_.size() || std::find(games.begin(), games.end(), picked_game_) == games.end()) {
         picked_game_ = games.front();
     }
-    // The grid and the pane side by side, each scrolling by itself; in a narrow window the pane over the grid
-    const float avail = std::max(px(300), ImGui::GetContentRegionAvail().y - px(8));
-    const bool beside = width >= px(820);
+    // The grid and the pane side by side, each scrolling by itself; in a narrow, upright window the pane over the
+    // grid. (A phone held sideways is narrow and short: the pane over the grid there took all the room and pushed the
+    // grid off the screen, the first game the only one to be had. Sideways it is beside, and over the grid the pane
+    // takes at most half the height.)
+    const ImVec2 screen = ImGui::GetMainViewport()->Size;
+    const float avail = std::max(px(160), ImGui::GetContentRegionAvail().y - px(8));
+    const bool beside = width >= px(820) || screen.x >= screen.y * 1.3f;
     const float pane = beside ? std::round(std::min(px(380), width * 0.34f)) : width;
     const float grid = beside ? width - pane - px(20) : width;
+    const float pane_h = beside ? avail : std::round(std::min(px(300), (avail - px(16)) * 0.5f));
     const ImVec2 top = ImGui::GetCursorScreenPos();
     if (!beside) {
-        ImGui::BeginChild("##pane", ImVec2(pane, px(300)), ImGuiChildFlags_NavFlattened);
-        library_pane(picked_game_, pane, px(300));
+        ImGui::BeginChild("##pane", ImVec2(pane, pane_h), ImGuiChildFlags_NavFlattened);
+        library_pane(picked_game_, pane, pane_h);
         ImGui::EndChild();
-        ImGui::SetCursorScreenPos(ImVec2(top.x, top.y + px(316)));
+        ImGui::SetCursorScreenPos(ImVec2(top.x, top.y + pane_h + px(16)));
     }
-    ImGui::BeginChild("##grid", ImVec2(grid, beside ? avail : avail - px(316)), ImGuiChildFlags_NavFlattened);
+    ImGui::BeginChild("##grid", ImVec2(grid, beside ? avail : avail - pane_h - px(16)), ImGuiChildFlags_NavFlattened);
     {
         const float gap = px(14);
         const int columns = std::max(2, static_cast<int>((grid - px(12) + gap) / (px(230) + gap)));
@@ -7224,13 +7339,22 @@ void App::library_grid(float width) {
             ImGui::PushID(static_cast<int>(which));
             ImGui::PushStyleColor(ImGuiCol_NavCursor, IM_COL32(0, 0, 0, 0));  // (the one ring is ours, drawn below)
             const bool pressed = ImGui::InvisibleButton("##tile", ImVec2(tile_w, tile_h), ImGuiButtonFlags_EnableNav);
+            const bool by_nav = pressed && ImGui::GetCurrentContext()->NavActivateId == ImGui::GetItemID();
             ImGui::PopStyleColor();
+            if (focus_tile_ && picked_game_ == which) {
+                ui::focus_item();  // (Back from the pane: onto the tile it shows)
+                ImGui::ScrollToItem();
+                focus_tile_ = false;
+            }
             const bool hovered = ImGui::IsItemHovered();
             const bool focused = ImGui::IsItemFocused() && ui::focus_shown();
             if (focused && picked_game_ != which) {
                 picked_game_ = which;  // (the ring on it chooses it: the pane follows)
             }
-            if (pressed) {
+            if (by_nav) {
+                picked_game_ = which;  // (a gamepad's A, or Enter: into the pane, onto Play, for the game's switches too)
+                focus_pane_ = true;
+            } else if (pressed) {
                 if (picked_game_ == which && usable && !one.game.running()) {
                     play(which);  // (a second press on the one chosen plays it)
                 } else {
@@ -7302,6 +7426,7 @@ void App::library_grid(float width) {
                 draw->AddRect(at - ImVec2(px(2), px(2)), at + ImVec2(tile_w, tile_h) + ImVec2(px(2), px(2)), p.accent_soft, px(14), px(2));
             }
         }
+        focus_tile_ = false;  // (its tile not in the grid now: no ring to move)
         const int rows = static_cast<int>((games.size() + columns - 1) / columns);
         ImGui::SetCursorScreenPos(origin + ImVec2(0, rows * (tile_h + gap)));
         ImGui::Dummy(ImVec2(1, px(8)));
@@ -7326,6 +7451,20 @@ void App::library_pane(size_t which, float width, float height) {
     ImGui::SetCursorScreenPos(at + ImVec2(px(22), px(20)));
     ImGui::BeginGroup();
     ui::text(one.name.c_str(), Font::Semibold, 21.0f, p.text, inner);
+    // (whether the ring is in the pane, for Back: navigation)
+    pane_focused_now_ = false;
+    auto noted = [&](bool result) {
+        pane_focused_now_ = pane_focused_now_ || (ImGui::IsItemFocused() && ui::focus_shown());
+        return result;
+    };
+    // (its first button takes the ring when the tile was pressed with a gamepad or the keyboard)
+    auto first = [&](bool result) {
+        if (focus_pane_) {
+            ui::focus_item();
+            focus_pane_ = false;
+        }
+        return noted(result);
+    };
     FileCheck file;
     {
         std::lock_guard<std::mutex> lock(mutex_);
@@ -7353,7 +7492,7 @@ void App::library_pane(size_t which, float width, float height) {
         for (size_t mod : mods) {
             const ImVec2 line = ImGui::GetCursorScreenPos();
             ImGui::PushID(static_cast<int>(mod));
-            if (ui::link("##mod", ui::fit_end(slots_[mod]->name, Font::Regular, ui::size::kDetail, inner - px(8)).c_str())) {
+            if (noted(ui::link("##mod", ui::fit_end(slots_[mod]->name, Font::Regular, ui::size::kDetail, inner - px(8)).c_str()))) {
                 picked_game_ = mod;
             }
             ImGui::PopID();
@@ -7370,18 +7509,18 @@ void App::library_pane(size_t which, float width, float height) {
     }
     ui::gap(16);
     if (usable || one.game.running()) {
-        if (ui::button(one.game.running() ? "Playing…" : "Play", Kind::Primary, inner / ui::scale(), !one.game.running(), 50.0f)) {
+        if (first(ui::button(one.game.running() ? "Playing…" : "Play", Kind::Primary, inner / ui::scale(), !one.game.running(), 50.0f))) {
             play(which);
         }
         const launcher::Online& online = one.about->online;
         if (online.host_argument) {
             ui::gap(10);
-            if (ui::button("Host online", Kind::Secondary, inner / ui::scale(), !one.game.running())) {
+            if (noted(ui::button("Host online", Kind::Secondary, inner / ui::scale(), !one.game.running()))) {
                 play(which, host_arguments(online));
             }
         }
     } else {
-        if (ui::button("Choose ROM set…", Kind::Primary, inner / ui::scale(), !one.checking, 50.0f)) {
+        if (first(ui::button("Choose ROM set…", Kind::Primary, inner / ui::scale(), !one.checking, 50.0f))) {
             if (ui::gamepad_in_use()) {
                 open_browser(which, false);
             } else {
@@ -7399,7 +7538,7 @@ void App::library_pane(size_t which, float width, float height) {
             ui::text(Tr(toggle.title), Font::Regular, ui::size::kBody, p.text);
             ImGui::SetCursorScreenPos(row_at + ImVec2(inner - px(44), 0));
             ImGui::PushID(toggle.key);
-            if (ui::toggle("##pane-toggle", on)) {
+            if (noted(ui::toggle("##pane-toggle", on))) {
                 set_toggle(one, toggle, !on);
             }
             ImGui::PopID();
@@ -7411,7 +7550,7 @@ void App::library_pane(size_t which, float width, float height) {
              "button on a gamepad.",
              Font::Regular, ui::size::kDetail, p.secondary, inner);
     ui::gap(16);
-    if (ui::button("ROM set, board and more", Kind::Secondary, inner / ui::scale())) {
+    if (noted(ui::button("ROM set, board and more", Kind::Secondary, inner / ui::scale()))) {
         open_details(which);
     }
     if (!one.play_error.empty() || (!one.game.running() && one.game.exit_code() != 0)) {
@@ -7423,4 +7562,5 @@ void App::library_pane(size_t which, float width, float height) {
         }
     }
     ImGui::EndGroup();
+    pane_focused_ = pane_focused_now_;
 }
