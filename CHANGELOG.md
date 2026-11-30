@@ -9,6 +9,13 @@ a minor version. A port's copy only changes when it runs `tools/sync-common.sh`.
   `arcade_sdl.h` and `arcade_screen.cpp` make (displays, listed modes, full screen in a mode, the clock) over SDL 2's. A port
   with SDL 2 puts `recomp-common/sdl2` first on its include path and compiles the arcade files as they are; a port with SDL 3 is
   as before. SDL 2 lists whole hertz only, so without Switchres (Windows) a listed mode can be at most the nearest hertz.
+- **Clear keyboard** (Controllers page, Buttons): one click leaves every key of the player shown Not set, their
+  gamepad as it is, so a player on a gamepad who types in the chat or the lobby throws no punches doing it.
+- **Send a log** (`launcher/src/report.h`): a card on a port's Game page, and on each game's page in a collection, with
+  Copy (the version, the system, settings.ini and the last 150 lines of each of the last three runs, ready to paste in
+  Discord or an issue) and Save (all of it, as a .txt in Downloads, shown in Finder or Explorer). The home folder is
+  written as `~` in both. The launcher now keeps the two runs before the last (`logs/game.1.log`, `game.2.log`), so
+  starting the game again to show the problem no longer writes over the run it happened in.
 - **A Tool can be a job done for every game** (`Tool::each_game`, `at_once`, `none_code`): its button starts each
   game whose file is set up as Play does, with those arguments after its own, a few at a time; the row counts the
   games done, names those running, shows a bar and Stop (no more started), and says at the end how many were done
