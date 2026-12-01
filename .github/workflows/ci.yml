@@ -40,6 +40,12 @@ jobs:
       - uses: actions/checkout@v4
       - name: Tests (the menu's rules; the C interface from C)
         run: make test
+      - name: The screen's refresh clock compiles on this system (arcade_screen.cpp; Linux's DRM clock over SDL 2)
+        run: |
+          if [ "$RUNNER_OS" = Linux ]; then
+            sudo apt-get update -qq && sudo apt-get install -y -qq libsdl2-dev > /dev/null
+            g++ -std=c++20 -Wall -Wextra -Werror -c -Isrc/sdl2 $(pkg-config --cflags sdl2) src/arcade_screen.cpp -o /tmp/arcade_screen.o
+          fi
       - name: The example host
         run: |
           make example
