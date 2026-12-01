@@ -5,6 +5,14 @@ a minor version. A port's copy only changes when it runs `tools/sync-common.sh`.
 
 ## Unreleased
 
+- **A game's versions and mods folded into its Library tile** (#140): `CollectionGame::version_of` names the game an
+  official revision or region is another version of (listed with it as a mod is); `mod_author` and `mod_url` name a
+  mod's maker and the page its patch is had from. In the Library tab a game's versions and mods no longer have tiles
+  of their own: its tile says how many ("+1 version · +2 mods") and plays the one chosen in its pane's Version list
+  (the game, then its versions, then its mods; kept in launcher.ini as `[games] version.<id>`). The search finds a
+  version or mod by name (or a mod by its maker) and shows its game's tile playing it. Filter & Sort gains Has mods
+  (only the games with one) and Versions as tiles (a tile each, as before). The sidebar names a version's row by
+  what its name has past its game's ("Ver 1.0").
 - **The frame delay on macOS and Linux, and in a window** (`RefreshClock`): the screen's refreshes are now followed on
   macOS (a CVDisplayLink of the window's display, CoreVideo opened as the program runs) and on Linux and the Steam Deck
   (the DRM device's vertical blank, which needs no DRM master), as on Windows. So with VSync on, each frame's controls
