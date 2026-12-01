@@ -5,6 +5,13 @@ a minor version. A port's copy only changes when it runs `tools/sync-common.sh`.
 
 ## Unreleased
 
+- **The frame delay on macOS and Linux, and in a window** (`RefreshClock`): the screen's refreshes are now followed on
+  macOS (a CVDisplayLink of the window's display, CoreVideo opened as the program runs) and on Linux and the Steam Deck
+  (the DRM device's vertical blank, which needs no DRM master), as on Windows. So with VSync on, each frame's controls
+  are read as late before the refresh that shows it as the work allows there too. On macOS and Linux it runs in a
+  window as well: each refresh is counted early by the compositor's lead (`RefreshClock::Lead`: macOS 5 ms, measured;
+  Linux 3 ms, not measured yet; `RECOMP_SCREEN_LEAD_MS` sets it), and the vsync log line says it. Windows stays full
+  screen only. Android and the web have no clock, as before.
 - **ROM sets in .7z as well as .zip** (`archive.h`, built by `archive.cmake` as `recomp_archive`): one reader of a
   set's archive for every port, instead of each port's own zip code. A .zip stored, deflated or LZMA, zip64 too; a
   .7z solid or not, LZMA, LZMA2, PPMd, with its filters (the LZMA SDK's decoder, public domain, in `src/lzma/`). The
