@@ -7,6 +7,7 @@
 #include "text.h"
 
 #include <algorithm>
+#include <chrono>
 #include <cmath>
 #include <cstring>
 
@@ -1317,6 +1318,41 @@ namespace {
             }
             return lines;
         }
+        // Too long for `width`: drawn whole and cut to the room from `x`, moved along as `seconds` (since it was first shown)
+        // go: a second still, then quickly to its end, a second there, back to its start, and so again
+        void Scroll(float x, float y, float dot, Color c, const std::string &s, float width, double seconds) const {
+            const float whole = Width(s, dot), over = whole - width;
+            if (over <= 0) {
+                Draw(x, y, dot, c, s);
+                return;
+            }
+            const double speed = 60.0 * dot; // (a second: 10 of the dot font's letters)
+            const double run = over / speed, cycle = 2.0 + run;
+            const double at = std::fmod(seconds, cycle);
+            const float shift = at < 1.0 ? 0.0f : at < 1.0 + run ? static_cast<float>((at - 1.0) * speed) : over;
+            // (what the letters cover outside the room is put back as it was: the room's two sides kept, drawn, and
+            // copied back)
+            const float from = x - shift;
+            const int left = std::clamp(static_cast<int>(std::floor(from - 2 * dot)), 0, canvas.width);
+            const int right = std::clamp(static_cast<int>(std::ceil(from + whole + 2 * dot)), 0, canvas.width);
+            const int clipL = std::clamp(static_cast<int>(std::floor(x)), left, right);
+            const int clipR = std::clamp(static_cast<int>(std::ceil(x + width)), clipL, right);
+            const int top = std::clamp(static_cast<int>(std::floor(y - 4 * dot)), 0, canvas.height);
+            const int bottom = std::clamp(static_cast<int>(std::ceil(y + 13 * dot)), top, canvas.height);
+            const int span = right - left;
+            std::vector<uint32_t> kept(static_cast<size_t>(span) * static_cast<size_t>(bottom - top));
+            for (int py = top; py < bottom; py++) {
+                std::memcpy(&kept[static_cast<size_t>(py - top) * span], canvas.pixels + static_cast<size_t>(py) * canvas.width + left,
+                            sizeof(uint32_t) * span);
+            }
+            Draw(from, y, dot, c, s);
+            for (int py = top; py < bottom; py++) {
+                uint32_t *row = canvas.pixels + static_cast<size_t>(py) * canvas.width;
+                const uint32_t *was = &kept[static_cast<size_t>(py - top) * span];
+                std::memcpy(row + left, was, sizeof(uint32_t) * (clipL - left));
+                std::memcpy(row + clipR, was + (clipR - left), sizeof(uint32_t) * (right - clipR));
+            }
+        }
         // Cut short with ".." to fit `width`
         std::string Fit(std::string s, float dot, float width) const {
             if (Width(s, dot) <= width) {
@@ -1426,6 +1462,16 @@ void Menu::DrawTabbed(uint32_t *pixels, int width, int height) const {
     const Canvas canvas{pixels, width, height};
     const Look look = m_compact ? CrtLook(width, height) : WindowLook(width, height);
     const Type type{canvas, m_compact ? nullptr : m_font};
+    // (the seconds the row chosen has been shown with this text, for a title or value too long for its room to scroll:
+    // Type::Scroll; another row or another value starts it again)
+    const double now = std::chrono::duration<double>(std::chrono::steady_clock::now().time_since_epoch()).count();
+    const auto scrolled = [&](const std::string &key) {
+        if (key != m_scrollKey) {
+            m_scrollKey = key;
+            m_scrollFrom = now;
+        }
+        return now - m_scrollFrom;
+    };
     const float u = look.u;
     const bool crt = look.crt;
     const auto words = [crt](std::string s) { return crt ? Capitals(std::move(s)) : s; };
@@ -1860,8 +1906,13 @@ void Menu::DrawTabbed(uint32_t *pixels, int width, int height) const {
             const float arrowWidth = type.Width(">", look.dot);
             const float boxWidth = crt ? 0 : 150 * u;
             const float room = std::max(listWidth * 0.55f, 40 * u);
-            said = type.Fit(said, look.dot, room - 2 * arrowWidth - (crt ? 8 * u : 24 * u));
-            const float vw = type.Width(said, look.dot);
+            const float valueRoom = room - 2 * arrowWidth - (crt ? 8 * u : 24 * u);
+            // (the row chosen's, too long: all of it, scrolled in its room; another's cut short)
+            const bool scrolls = focused && row.kind != kRowPage && type.Width(said, look.dot) > valueRoom;
+            if (!scrolls) {
+                said = type.Fit(said, look.dot, valueRoom);
+            }
+            const float vw = scrolls ? valueRoom : type.Width(said, look.dot);
             Color valueInk = focused && crt ? look.onAccent : (changed || kind == kValueOn) ? look.value : look.textColor;
             if (row.kind == kRowPage) {
                 type.Draw(right - arrowWidth, ty, look.dot, focused && crt ? look.onAccent : look.dim, ">");
@@ -1882,7 +1933,11 @@ void Menu::DrawTabbed(uint32_t *pixels, int width, int height) const {
                 // (the CRT look's arrows only on the row chosen: the others' values at the edge, as a switch's are)
                 const float nextX = right - arrowWidth, valueX = arrows ? nextX - (crt ? 4 * u : 10 * u) - inner : right - inner;
                 const float prevX = valueX - (crt ? 4 * u : 10 * u) - arrowWidth;
-                type.Draw(valueX + (inner - vw) / 2, ty, look.dot, valueInk, said);
+                if (scrolls) {
+                    type.Scroll(valueX + (inner - vw) / 2, ty, look.dot, valueInk, said, vw, scrolled(rowTitle + "\n" + rowValue));
+                } else {
+                    type.Draw(valueX + (inner - vw) / 2, ty, look.dot, valueInk, said);
+                }
                 if (arrows) {
                     const Color arrowInk = focused ? (crt ? look.onAccent : look.accent) : look.dim;
                     type.Draw(prevX, ty, look.dot, arrowInk, "<");
@@ -1912,7 +1967,11 @@ void Menu::DrawTabbed(uint32_t *pixels, int width, int height) const {
                 valueLeft = kx;
             }
         }
-        type.Draw(tx, ty, look.dot, ink, type.Fit(rowTitle, look.dot, valueLeft - tx - 8 * u));
+        if (focused && type.Width(rowTitle, look.dot) > valueLeft - tx - 8 * u) {
+            type.Scroll(tx, ty, look.dot, ink, rowTitle, valueLeft - tx - 8 * u, scrolled(rowTitle + "\n" + rowValue));
+        } else {
+            type.Draw(tx, ty, look.dot, ink, type.Fit(rowTitle, look.dot, valueLeft - tx - 8 * u));
+        }
         y += h;
     }
     // (rows above or below those shown: a bar at the side, as long as the part shown)

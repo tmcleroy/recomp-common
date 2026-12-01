@@ -5,6 +5,9 @@ a minor version. A port's copy only changes when it runs `tools/sync-common.sh`.
 
 ## Unreleased
 
+- **Long text scrolls in the tabbed menu** (`Menu`, its window and CRT looks): the row chosen's title or value, too
+  long for its room, is no longer cut short with "..": after a second it scrolls quickly to its end, waits a second
+  there, and starts again. The other rows' are still cut short.
 - **The frame delay on macOS and Linux, and in a window** (`RefreshClock`): the screen's refreshes are now followed on
   macOS (a CVDisplayLink of the window's display, CoreVideo opened as the program runs) and on Linux and the Steam Deck
   (the DRM device's vertical blank, which needs no DRM master), as on Windows. So with VSync on, each frame's controls
