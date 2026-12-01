@@ -347,6 +347,10 @@ private:
     };
     mutable std::vector<Shown> m_shown;
     mutable float m_panelLeft = 0, m_panelRight = 0;
+    // (the row chosen's title or value too long for its room, tabbed: which row and text, and since when it is the one
+    // shown, for its scroll: Draw)
+    mutable std::string m_scrollKey;
+    mutable double m_scrollFrom = 0;
     // (Reset all options asked about: the page of No and Yes is shown in place of the one it was chosen on, and the row
     // it was on, to go back to)
     bool m_confirm = false;
