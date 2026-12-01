@@ -530,13 +530,12 @@ namespace {
     }
     // (the window's screen's refresh rate, to tell its CRTC from another screen's)
     double WindowRate(SDL_Window *window) {
-#if SDL_MAJOR_VERSION >= 3
-        const SDL_DisplayMode *mode = SDL_GetCurrentDisplayMode(SDL_GetDisplayForWindow(window));
-        return mode ? mode->refresh_rate : 0;
+#ifdef SDL_DisplayMode // (SDL 2 under src/sdl2's SDL 3 calls: the desktop's mode only)
+        const SDL_DisplayMode *mode = SDL_GetDesktopDisplayMode(SDL_GetDisplayForWindow(window));
 #else
-        SDL_DisplayMode mode;
-        return SDL_GetCurrentDisplayMode(SDL_GetWindowDisplayIndex(window), &mode) == 0 ? mode.refresh_rate : 0;
+        const SDL_DisplayMode *mode = SDL_GetCurrentDisplayMode(SDL_GetDisplayForWindow(window));
 #endif
+        return mode ? mode->refresh_rate : 0;
     }
 } // namespace
 
