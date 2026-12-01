@@ -513,23 +513,49 @@ struct ZipFile : ArchiveFile {
     }
 };
 
-// Any other: unpacked whole at the first read
+// Any other: unpacked whole at the first read (a 7z's: its block, taken from the archive rather than copied, so a
+// file of a GB needs a GB, not two)
 struct WholeFile : ArchiveFile {
     Archive archive;
     Archive::Entry entry;
-    std::vector<uint8_t> data;
+    std::vector<uint8_t> data; // (a zip's)
+    Byte *block = nullptr;     // (a 7z's: its block, the file at `offset` in it)
+    size_t offset = 0;
     bool tried = false, ok = false;
 
+    ~WholeFile() override {
+        if (block) {
+            ISzAlloc_Free(&kAlloc, block);
+        }
+    }
+    bool Load() {
+        if (archive.kind != Archive::Kind::SevenZip) {
+            return archive.Read(entry, data) && data.size() == size;
+        }
+        Archive::State &s = *archive.state;
+        std::lock_guard<std::mutex> hold(s.lock);
+        size_t got = 0;
+        if (SzArEx_Extract(&s.db, &s.look.vt, static_cast<UInt32>(entry.index), &s.block, &s.unpacked, &s.unpackedSize, &offset, &got,
+                           &kAlloc, &kAlloc) != SZ_OK || got != size) {
+            return false;
+        }
+        block = s.unpacked;
+        s.unpacked = nullptr;
+        s.unpackedSize = 0;
+        s.block = 0xFFFFFFFF;
+        return true;
+    }
     bool ReadAt(uint64_t where, uint8_t *out, size_t count) override {
         if (!tried) {
             tried = true;
-            ok = archive.Read(entry, data);
-            archive.Forget();
+            ok = Load();
         }
-        if (!ok || where > data.size() || count > data.size() - where) {
+        if (!ok || where > size || count > size - where) {
             return false;
         }
-        memcpy(out, data.data() + where, count);
+        if (count) {
+            memcpy(out, block ? block + offset + where : data.data() + where, count);
+        }
         return true;
     }
 };
