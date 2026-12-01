@@ -7802,7 +7802,7 @@ void App::library_pane(size_t which, float width, float height) {
     }
     if (!one.mod_url.empty()) {
         ui::gap(4);
-        if (noted(ui::link("##mod-url", Tr("Get the patch").c_str())) && interactive_) {
+        if (noted(ui::link("##mod-url", Tr("Get the patch"))) && interactive_) {
             SDL_OpenURL(one.mod_url.c_str());
         }
     }
