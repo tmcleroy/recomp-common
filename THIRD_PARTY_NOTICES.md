@@ -6,7 +6,14 @@ recomp-common is licensed under the GNU General Public License v3.0 (see `LICENS
 
 `src/` (the in-game menu, its text, the settings rules) has none from other projects: every file was
 written for this project and the ports it came out of, and its only dependencies are the C and C++
-standard libraries (and SDL 3, for `menu_sdl.h`, `arcade_sdl.h` and `arcade_screen.cpp`).
+standard libraries (and SDL 3, for `menu_sdl.h`, `arcade_sdl.h` and `arcade_screen.cpp`), except `src/lzma/`.
+
+### LZMA SDK (the 7z decoder, `archive.h`)
+
+`src/lzma/` holds files of the **LZMA SDK 26.06** by **Igor Pavlov** (https://www.7-zip.org/sdk.html),
+unchanged, which `src/archive.cpp` uses to read a ROM set kept as a .7z. The LZMA SDK is in the
+**public domain** ("LZMA SDK is written and placed in the public domain by Igor Pavlov"). `src/lzma/README.md`
+says which release and its checksum. Deflate (`.zip`) is the system's zlib, linked, not copied.
 
 ### Switchres (an arcade monitor's modes, downloaded)
 

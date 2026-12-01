@@ -7,7 +7,7 @@ CXXFLAGS := -std=c++17 -O2 -Wall -Wextra -Wpedantic -Isrc
 B := build
 
 .PHONY: test example launcher launcher-shots audit clean
-test: $(B)/menu_test $(B)/menu_tabs_test $(B)/i18n_test $(B)/c_test $(B)/settings_test $(B)/settings_c_test $(B)/folders_test $(B)/proxy_test $(B)/update_test $(B)/online_test $(B)/layout_test $(B)/curl_args_test $(B)/menu_buttons_test $(B)/menu_buttons_port_test $(B)/own_shaders_test $(B)/own_shaders_test20 $(B)/menu_turn_test $(B)/frame_delay_test $(B)/report_test
+test: $(B)/menu_test $(B)/menu_tabs_test $(B)/i18n_test $(B)/c_test $(B)/settings_test $(B)/settings_c_test $(B)/folders_test $(B)/proxy_test $(B)/update_test $(B)/online_test $(B)/layout_test $(B)/curl_args_test $(B)/menu_buttons_test $(B)/menu_buttons_port_test $(B)/own_shaders_test $(B)/own_shaders_test20 $(B)/menu_turn_test $(B)/frame_delay_test $(B)/report_test $(B)/archive_test
 	@$(B)/menu_test
 	@$(B)/menu_tabs_test
 	@$(B)/i18n_test
@@ -28,6 +28,7 @@ test: $(B)/menu_test $(B)/menu_tabs_test $(B)/i18n_test $(B)/c_test $(B)/setting
 	@$(B)/menu_turn_test
 	@$(B)/frame_delay_test
 	@$(B)/report_test
+	@$(B)/archive_test tests/archives
 	@if pkg-config --exists sdl3 2> /dev/null; then $(MAKE) -s $(B)/menu_sdl_test && $(B)/menu_sdl_test; else echo "menu_sdl_test: skipped (no SDL 3)"; fi
 	@if pkg-config --exists sdl3 2> /dev/null; then $(MAKE) -s $(B)/arcade_sdl_test && $(B)/arcade_sdl_test; else echo "arcade_sdl_test: skipped (no SDL 3)"; fi
 	@if pkg-config --exists sdl2 2> /dev/null; then $(MAKE) -s $(B)/arcade_sdl2_test && $(B)/arcade_sdl2_test; else echo "arcade_sdl2_test: skipped (no SDL 2)"; fi
@@ -56,6 +57,12 @@ $(B)/video_keys_test: tests/video_keys_test.cpp launcher/src/video_keys.h launch
 $(B)/chime_test: tests/chime_test.cpp launcher/src/chime.cpp launcher/src/chime.h
 	@mkdir -p $(B)
 	$(CXX) $(CXXFLAGS) -fsanitize=address,undefined $$(pkg-config --cflags sdl3) tests/chime_test.cpp launcher/src/chime.cpp $$(pkg-config --libs sdl3) -o $@
+# ROM sets' archives, .zip and .7z (src/archive.h; the 7z decoder: src/lzma, the LZMA SDK, as C)
+LZMA_C := $(wildcard src/lzma/*.c)
+$(B)/archive_test: tests/archive_test.cpp src/archive.cpp src/archive.h $(LZMA_C) $(wildcard tests/archives/*)
+	@mkdir -p $(B)/lzma
+	for f in $(LZMA_C); do $(CC) -O2 -DZ7_PPMD_SUPPORT -DZ7_EXTRACT_ONLY -fsanitize=address,undefined -fno-sanitize=alignment -c $$f -o $(B)/lzma/$$(basename $$f .c).o || exit 1; done
+	$(CXX) $(CXXFLAGS) -fsanitize=address,undefined tests/archive_test.cpp src/archive.cpp $(B)/lzma/*.o -lz -o $@
 # The frame delay on the board's clock (frame_delay.h; no screen)
 $(B)/frame_delay_test: tests/frame_delay_test.cpp src/frame_delay.h
 	@mkdir -p $(B)
