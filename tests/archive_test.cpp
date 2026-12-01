@@ -6,7 +6,9 @@
 #include "archive.h"
 
 #include <cstdio>
+#include <algorithm>
 #include <map>
+#include <memory>
 #include <random>
 #include <string>
 #include <vector>
@@ -105,6 +107,31 @@ int main(int argc, char **argv) {
         }
         archive.Forget();
         CHECK(!copy.entries.empty() && copy.Read(copy.entries[0], one));
+    }
+    // A file read a piece at a time is what Read gives, pieces taken forward, back and at the end
+    for (const char *name : {"stored.zip", "deflate.zip", "lzma.zip", "zip64.zip", "solid.7z", "ppmd.7z"}) {
+        recomp::Archive archive;
+        CHECK(archive.Open(at + "/" + name));
+        for (const recomp::Archive::Entry &e : archive.entries) {
+            std::vector<uint8_t> whole;
+            CHECK(archive.Read(e, whole));
+            std::unique_ptr<recomp::ArchiveFile> file = archive.OpenFile(e);
+            CHECK(file && file->size == e.size);
+            if (!file || whole.size() < 100) {
+                continue;
+            }
+            const size_t pieces[][2] = {{0, 10}, {50, 40}, {whole.size() - 30, 30}, {5, 60}, {whole.size() / 2, 7}, {0, whole.size()}};
+            for (const auto &piece : pieces) {
+                std::vector<uint8_t> part(piece[1]);
+                const bool read = file->ReadAt(piece[0], part.data(), part.size());
+                CHECK(read && std::equal(part.begin(), part.end(), whole.begin() + static_cast<long>(piece[0])));
+                if (!read) {
+                    fprintf(stderr, "  %s: %s at %zu\n", name, e.name.c_str(), piece[0]);
+                }
+            }
+            uint8_t past[2];
+            CHECK(!file->ReadAt(whole.size() - 1, past, 2));
+        }
     }
     // The endings
     CHECK(recomp::HasArchiveEnding("mvsc.zip") && recomp::HasArchiveEnding("MVSC.7Z") && !recomp::HasArchiveEnding("mvsc"));

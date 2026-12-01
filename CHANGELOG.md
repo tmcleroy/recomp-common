@@ -9,7 +9,7 @@ a minor version. A port's copy only changes when it runs `tools/sync-common.sh`.
   set's archive for every port, instead of each port's own zip code. A .zip stored, deflated or LZMA, zip64 too; a
   .7z solid or not, LZMA, LZMA2, PPMd, with its filters (the LZMA SDK's decoder, public domain, in `src/lzma/`). The
   kind comes from the file's first bytes; entries carry their CRC32, so a set's files are found by checksum without
-  unpacking; `ArchivePaths` gives `<name>.zip` and `<name>.7z` to look for beside a set. Tested on archives of both
+  unpacking; `OpenFile` reads one a piece at a time (a disc's track in a zip, never held whole); `ArchivePaths` gives `<name>.zip` and `<name>.7z` to look for beside a set. Tested on archives of both
   kinds made by Python's zipfile and 7-Zip (`tests/archives/`).
 - **An arcade monitor for a picture sent interlaced** (`ArcadeBoard::interlaced`, `SwitchresMake`'s `interlaced`): a
   board or console whose picture is 480i on a television (an Xbox's 640 x 480) has Switchres make an interlaced mode
