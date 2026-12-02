@@ -7077,6 +7077,12 @@ SDL_Texture* App::tile_picture(size_t which, int& w, int& h) {
                             small = half;
                         }
                         if (small) {
+                            // (and back up, for a renderer that does not smooth what it stretches)
+                            SDL_Surface* smooth = SDL_ScaleSurface(small, 240, 140, SDL_SCALEMODE_LINEAR);
+                            if (smooth) {
+                                SDL_DestroySurface(small);
+                                small = smooth;
+                            }
                             picture.behind = SDL_CreateTextureFromSurface(SDL_GetRenderer(window_), small);
                             SDL_DestroySurface(small);
                             if (picture.behind) {
