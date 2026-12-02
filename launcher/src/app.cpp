@@ -854,6 +854,9 @@ App::~App() {
         if (picture.texture) {
             SDL_DestroyTexture(picture.texture);
         }
+        if (picture.behind) {
+            SDL_DestroyTexture(picture.behind);
+        }
     }
     stopping_ = true;  // (a look in the folder the download was unpacked to ends after the game it is on)
     for (auto& one : slots_) {
@@ -7052,6 +7055,10 @@ SDL_Texture* App::tile_picture(size_t which, int& w, int& h) {
                 SDL_DestroyTexture(picture.texture);
                 picture.texture = nullptr;
             }
+            if (picture.behind) {
+                SDL_DestroyTexture(picture.behind);
+                picture.behind = nullptr;
+            }
             picture.path = best;
             picture.time = best_time;
             picture.title = title;
@@ -7061,6 +7068,22 @@ SDL_Texture* App::tile_picture(size_t which, int& w, int& h) {
                     picture.texture = SDL_CreateTextureFromSurface(SDL_GetRenderer(window_), surface);
                     picture.w = std::max(1, static_cast<int>(std::lround(surface->w * aspect)));
                     picture.h = surface->h;
+                    if (title) {
+                        // (what is behind a title narrower or lower than its tile: itself, blurred, by halving it to a few pixels)
+                        SDL_Surface* small = SDL_ConvertSurface(surface, SDL_PIXELFORMAT_RGBA32);
+                        while (small && (small->w > 16 || small->h > 16)) {
+                            SDL_Surface* half = SDL_ScaleSurface(small, std::max(1, small->w / 2), std::max(1, small->h / 2), SDL_SCALEMODE_LINEAR);
+                            SDL_DestroySurface(small);
+                            small = half;
+                        }
+                        if (small) {
+                            picture.behind = SDL_CreateTextureFromSurface(SDL_GetRenderer(window_), small);
+                            SDL_DestroySurface(small);
+                            if (picture.behind) {
+                                SDL_SetTextureScaleMode(picture.behind, SDL_SCALEMODE_LINEAR);
+                            }
+                        }
+                    }
                     SDL_DestroySurface(surface);
                     if (picture.texture) {
                         SDL_SetTextureScaleMode(picture.texture, SDL_SCALEMODE_NEAREST);  // (the board's pixels, sharp)
@@ -7715,8 +7738,9 @@ void App::library_grid(float width) {
             SDL_Texture* texture = tile_picture(chosen, pw, ph);
             const ImVec2 pic_min = at, pic_max = at + ImVec2(tile_w, picture_h);
             if (texture && pw > 0 && ph > 0) {
-                // (cut to the tile's shape, from the middle; a title's: whole, over that, dimmed)
-                const bool title = pictures_[slots_[chosen]->id].title;
+                // (cut to the tile's shape, from the middle; a title's: whole, over that, blurred and dimmed)
+                const Picture& picture = pictures_[slots_[chosen]->id];
+                const bool title = picture.title;
                 const ImTextureRef image(static_cast<ImTextureID>(reinterpret_cast<intptr_t>(texture)));
                 const float want = tile_w / picture_h, have = static_cast<float>(pw) / static_cast<float>(ph);
                 ImVec2 uv0(0, 0), uv1(1, 1);
@@ -7730,7 +7754,8 @@ void App::library_grid(float width) {
                     uv1.y = 1 - uv0.y;
                 }
                 const ImU32 tint = usable ? IM_COL32_WHITE : IM_COL32(255, 255, 255, 110);
-                draw->AddImageRounded(image, pic_min, pic_max, uv0, uv1, title ? IM_COL32(70, 70, 70, usable ? 255 : 110) : tint, px(12),
+                const ImTextureRef ground(static_cast<ImTextureID>(reinterpret_cast<intptr_t>(picture.behind ? picture.behind : texture)));
+                draw->AddImageRounded(ground, pic_min, pic_max, uv0, uv1, title ? IM_COL32(110, 110, 110, usable ? 255 : 110) : tint, px(12),
                                       ImDrawFlags_RoundCornersTop);
                 if (title) {
                     const float scale = std::min(tile_w / static_cast<float>(pw), picture_h / static_cast<float>(ph));

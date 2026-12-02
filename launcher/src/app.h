@@ -475,6 +475,7 @@ private:
         std::filesystem::path path;
         std::filesystem::file_time_type time{};
         SDL_Texture* texture = nullptr;
+        SDL_Texture* behind = nullptr;  // (a title's: it blurred, for the rest of the tile)
         int w = 0, h = 0;
         bool title = false;  // (the game's title, Collection::title_picture: shown whole)
         Uint64 looked = 0;
