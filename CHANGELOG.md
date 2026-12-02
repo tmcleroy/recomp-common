@@ -5,6 +5,8 @@ a minor version. A port's copy only changes when it runs `tools/sync-common.sh`.
 
 ## Unreleased
 
+- **Filter & Sort: Hardware in a row of its own, and Reset filters**: the boards' pills are under the search, above Series,
+  not beside it; Reset filters turns every filter off and empties the search (the sort and Versions as tiles stay).
 - **A game's versions and mods folded into its Library tile** (#140): `CollectionGame::version_of` names the game an
   official revision or region is another version of (listed with it as a mod is); `mod_author` and `mod_url` name a
   mod's maker and the page its patch is had from. In the Library tab a game's versions and mods no longer have tiles
