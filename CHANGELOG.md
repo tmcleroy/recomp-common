@@ -5,6 +5,9 @@ a minor version. A port's copy only changes when it runs `tools/sync-common.sh`.
 
 ## Unreleased
 
+- **Title screens as the Library's pictures**: with `Collection::title_picture` (a picture each game makes in its saves
+  folder, "side-art/title.png") Filter & Sort has Pictures: Last screen (as before) or Title screen, which shows a game's
+  title on its tile in place of its last screen or screenshot, whole, where it has been made. Nothing is overwritten.
 - **Filter & Sort: Hardware in a row of its own, and Reset filters**: the boards' pills are under the search, above Series,
   not beside it; Reset filters turns every filter off and empties the search (the sort and Versions as tiles stay).
 - **A game's versions and mods folded into its Library tile** (#140): `CollectionGame::version_of` names the game an

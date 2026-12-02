@@ -6975,6 +6975,25 @@ void App::open_details(size_t which) {
     }
 }
 
+// Filter & Sort > Pictures (launcher.ini's [games] pictures=title): the games' titles on their tiles
+bool App::title_pictures() const {
+    return collection_ && collection_->title_picture && prefs_.get("games", "pictures") == "title";
+}
+
+// A title picture's pixel's width over its height: the folder's side-art.txt, a line for each picture ("title.png 0.7778")
+static double title_aspect(const std::filesystem::path& picture) {
+    std::ifstream in(picture.parent_path() / "side-art.txt");
+    for (std::string line; std::getline(in, line);) {
+        std::istringstream words(line);
+        std::string file;
+        double aspect = 1;
+        if (words >> file >> aspect && file == picture.filename().string() && aspect > 0.2 && aspect < 5) {
+            return aspect;
+        }
+    }
+    return 1;
+}
+
 // A game's picture for its tile: picture.png in its saves folder (or its folder) (the game leaves its last screen there), else its newest
 // screenshot; none: the tile draws its name. Looked for again every few seconds, and loaded again when it changed.
 SDL_Texture* App::tile_picture(size_t which, int& w, int& h) {
@@ -6997,10 +7016,23 @@ SDL_Texture* App::tile_picture(size_t which, int& w, int& h) {
             }
         };
         std::error_code error;
+        // (Pictures: Title screen: the title the game's side art was made with, in place of the others where it is there)
+        double aspect = 1;
+        bool title = false;
+        if (title_pictures()) {
+            for (const std::filesystem::path& in : {one.folder / "saves", one.folder}) {
+                consider(in / collection_->title_picture);
+                if (!best.empty()) {
+                    title = true;
+                    aspect = title_aspect(best);
+                    break;
+                }
+            }
+        }
         // (where the game keeps them: the saves folder the launcher gives it, --saves; the game's folder itself too,
         // for a port that writes them there)
         for (const std::filesystem::path& in : {one.folder / "saves", one.folder}) {
-            if (std::filesystem::exists(in / "picture.png", error)) {
+            if (best.empty() && std::filesystem::exists(in / "picture.png", error)) {
                 consider(in / "picture.png");
                 break;
             }
@@ -7022,11 +7054,12 @@ SDL_Texture* App::tile_picture(size_t which, int& w, int& h) {
             }
             picture.path = best;
             picture.time = best_time;
+            picture.title = title;
             if (!best.empty()) {
                 const auto name = best.u8string();  // (UTF-8, as SDL takes paths)
                 if (SDL_Surface* surface = SDL_LoadPNG(reinterpret_cast<const char*>(name.c_str()))) {
                     picture.texture = SDL_CreateTextureFromSurface(SDL_GetRenderer(window_), surface);
-                    picture.w = surface->w;
+                    picture.w = std::max(1, static_cast<int>(std::lround(surface->w * aspect)));
                     picture.h = surface->h;
                     SDL_DestroySurface(surface);
                     if (picture.texture) {
@@ -7476,6 +7509,20 @@ void App::library_grid(float width) {
                 }
                 ImGui::PopID();
             }
+            // Pictures: what a game's tile shows, where the ports make the games' titles (Collection::title_picture)
+            if (collection_ && collection_->title_picture) {
+                const bool titles = title_pictures();
+                heading("PICTURES");
+                for (const bool title : {false, true}) {
+                    if (pill(title ? "##titles" : "##last-screens", Tr(title ? "Title screen" : "Last screen"), titles == title) && titles != title) {
+                        prefs_.set("games", "pictures", title ? "title" : "");
+                        prefs_.save();
+                        for (auto& picture : pictures_) {
+                            picture.second.looked = 0;  // (looked for again now)
+                        }
+                    }
+                }
+            }
             line_y += px(48);
         }
         ImGui::SetCursorScreenPos(ImVec2(start.x, start.y + line_y + px(6)));
@@ -7668,7 +7715,9 @@ void App::library_grid(float width) {
             SDL_Texture* texture = tile_picture(chosen, pw, ph);
             const ImVec2 pic_min = at, pic_max = at + ImVec2(tile_w, picture_h);
             if (texture && pw > 0 && ph > 0) {
-                // (cut to the tile's shape, from the middle)
+                // (cut to the tile's shape, from the middle; a title's: whole, over that, dimmed)
+                const bool title = pictures_[slots_[chosen]->id].title;
+                const ImTextureRef image(static_cast<ImTextureID>(reinterpret_cast<intptr_t>(texture)));
                 const float want = tile_w / picture_h, have = static_cast<float>(pw) / static_cast<float>(ph);
                 ImVec2 uv0(0, 0), uv1(1, 1);
                 if (have > want) {
@@ -7680,8 +7729,17 @@ void App::library_grid(float width) {
                     uv0.y = (1 - keep) / 2;
                     uv1.y = 1 - uv0.y;
                 }
-                draw->AddImageRounded(ImTextureRef(static_cast<ImTextureID>(reinterpret_cast<intptr_t>(texture))), pic_min, pic_max, uv0, uv1,
-                                      usable ? IM_COL32_WHITE : IM_COL32(255, 255, 255, 110), px(12), ImDrawFlags_RoundCornersTop);
+                const ImU32 tint = usable ? IM_COL32_WHITE : IM_COL32(255, 255, 255, 110);
+                draw->AddImageRounded(image, pic_min, pic_max, uv0, uv1, title ? IM_COL32(70, 70, 70, usable ? 255 : 110) : tint, px(12),
+                                      ImDrawFlags_RoundCornersTop);
+                if (title) {
+                    const float scale = std::min(tile_w / static_cast<float>(pw), picture_h / static_cast<float>(ph));
+                    const ImVec2 size(std::round(pw * scale), std::round(ph * scale));
+                    const ImVec2 from(at.x + std::round((tile_w - size.x) / 2), at.y + std::round((picture_h - size.y) / 2));
+                    const bool whole = size.y >= picture_h - px(12);  // (as tall as the tile: its corners at the tile's)
+                    draw->AddImageRounded(image, from, from + size, ImVec2(0, 0), ImVec2(1, 1), tint, whole && size.x >= tile_w - px(12) ? px(12) : 0,
+                                          ImDrawFlags_RoundCornersTop);
+                }
             } else {
                 // (a ground of its own colour, from its name, and the name large on it)
                 unsigned hash = 2166136261u;
