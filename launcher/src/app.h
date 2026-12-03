@@ -331,6 +331,11 @@ private:
     void feature_list(float width, const std::vector<FeatureRow>& rows, const char* none, Set set, Offered offered, SetOffered set_offered,
                       bool whole = true);
     void file_card(size_t which, float width);
+    // The versions of a game's file to choose from (FileCheck::versions): the one chosen, and choosing one ("": none)
+    static std::string file_version_key(const Slot& one) { return std::string(one.about->file_key) + "_version"; }
+    size_t file_version(const Slot& one, const launcher::FileCheck& file) const;
+    std::string file_message(const Slot& one, const launcher::FileCheck& file) const;
+    void set_file_version(Slot& one, const std::string& id);
     void display_cards(size_t which, float width);
     // Play, under the page's heading, and why the game didn't start; whether it can be played now (online_card's `ready`)
     bool play_button(size_t which, float width);

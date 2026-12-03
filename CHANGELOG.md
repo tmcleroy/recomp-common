@@ -6,6 +6,10 @@ a minor version. A port's copy only changes when it runs `tools/sync-common.sh`.
 ## Unreleased
 
 - **A mod's "Get the patch" link has a line of its own** in its game's pane: the Version list's title was drawn over it.
+- **Launcher: a game file's versions to choose from**: a port's check may say which versions of the game the file can be
+  played as (`FileCheck::versions`: the regions of an arcade set found with it, say). With two or more, the game's pane and
+  its file card have a list of them (`Description::file_versions` heads it); the one chosen is kept in launcher.ini beside
+  the file (`<file_key>_version`) and given to the port as `Launch::file_version`. Choosing another file forgets it.
 - **Launcher (Tabs): a new version in a banner under the tabs**: a pink strip on every page, with Update and What's new, the
   download's progress, and why an update failed. It takes the place of the Library's Update drawer opening by itself and
   of the cards on the Online and Features pages, which players didn't notice. The Sidebar layout is as before.
