@@ -5,7 +5,13 @@ a minor version. A port's copy only changes when it runs `tools/sync-common.sh`.
 
 ## Unreleased
 
+<<<<<<< HEAD
 - **A mod's "Get the patch" link has a line of its own** in its game's pane: the Version list's title was drawn over it.
+=======
+- **Launcher (Tabs): a new version in a banner under the tabs**: a pink strip on every page, with Update and What's new, the
+  download's progress, and why an update failed. It takes the place of the Library's Update drawer opening by itself and
+  of the cards on the Online and Features pages, which players didn't notice. The Sidebar layout is as before.
+>>>>>>> origin/main
 - **Title screens as the Library's pictures**: with `Collection::title_picture` (a picture each game makes in its saves
   folder, "side-art/title.png") Filter & Sort has Pictures: Last screen (as before) or Title screen, which shows a game's
   title on its tile in place of its last screen or screenshot, whole, where it has been made. Nothing is overwritten.

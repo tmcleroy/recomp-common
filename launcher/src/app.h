@@ -441,6 +441,11 @@ private:
     // Updates (update.h): the card on the first page, where it is drawn when there is a new version (`top`) or
     // at the page's end when there is not (`always`: at the top either way)
     void update_card(float width, bool top, bool always = false, bool titled = true);  // (titled: its heading above it)
+    // The Tabs layout: a new version said in a strip under the tabs, on every page, with its Update button (and the
+    // download's progress, and why it failed). Returns the height it takes, 0 with nothing to say.
+    float update_banner(float width);
+    bool update_tried_ = false;  // (an install was begun: if it fails, the banner stays to say so)
+    void show_update();          // (to the first page, where the update card is)
 #endif
     // A newer version is out (or being installed): the Games row's dot, and the Online page's prompt
     bool update_news() const;
@@ -456,8 +461,8 @@ private:
     bool focus_pane_ = false, focus_tile_ = false, pane_focused_ = false, pane_focused_now_ = false;
     // The Library tab's filters (kept while the launcher is open): the text searched for and the series chosen
     char library_search_[96] = {};
-    // The Library's drawers: closed when the launcher opens; Update opens by itself once, when a new version is found
-    bool update_open_ = false, update_opened_ = false, filter_open_ = false, tools_open_ = false;
+    // The Library's drawers: closed when the launcher opens (a new version is said by update_banner)
+    bool update_open_ = false, filter_open_ = false, tools_open_ = false;
     bool has_tools() const;
     float library_links_width() const;
     void library_sort(std::vector<size_t>& games);
