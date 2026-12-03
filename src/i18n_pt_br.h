@@ -274,6 +274,7 @@ inline constexpr Entry kPortuguese[] = {
     {" Quit the games that are running first.", "Primeiro feche os jogos que estão rodando."},
     {"Releases", "Lançamentos"},
     {"What's new", "Novidades"},
+    {"The update didn't work", "A atualização não funcionou"},
     {"Download", "Baixar"},
     {"Install", "Instalar"},
     {"Update", "Atualizar"},

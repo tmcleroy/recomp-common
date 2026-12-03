@@ -278,6 +278,7 @@ inline constexpr Entry kSpanish[] = {
     {" Quit the games that are running first.", "Primero cierra los juegos en ejecución."},
     {"Releases", "Versiones"},
     {"What's new", "Novedades"},
+    {"The update didn't work", "La actualización no funcionó"},
     {"Download", "Descargar"},
     {"Install", "Instalar"},
     {"Update", "Actualizar"},

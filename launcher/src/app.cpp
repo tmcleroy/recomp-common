@@ -2311,8 +2311,13 @@ void App::frame() {
         constexpr float kBar = 64.0f;
         ImGui::GetWindowDrawList()->AddRectFilled(viewport->Pos, viewport->Pos + viewport->Size, p.background);
         top_bar(viewport->Size.x);
-        ImGui::SetCursorScreenPos(viewport->Pos + ImVec2(0, px(kBar)));
-        page(viewport->Size.x, height - px(kBar));
+        float top = px(kBar);
+#ifdef LAUNCHER_UPDATE_REPO
+        ImGui::SetCursorScreenPos(viewport->Pos + ImVec2(0, top));
+        top += update_banner(viewport->Size.x);
+#endif
+        ImGui::SetCursorScreenPos(viewport->Pos + ImVec2(0, top));
+        page(viewport->Size.x, height - top);
         ImGui::End();
         popup_was_open_ = ImGui::IsPopupOpen("", ImGuiPopupFlags_AnyPopupId | ImGuiPopupFlags_AnyPopupLevel);
         return;
@@ -3606,8 +3611,9 @@ void App::online_page(float width) {
         }
     }
 #ifdef LAUNCHER_UPDATE_REPO
-    // A new version: said first, as both players of a match need the same one (the Games page has the update)
-    if (update_news()) {
+    // A new version: said first, as both players of a match need the same one (the Games page has the update; in the
+    // Tabs layout the banner above says it)
+    if (update_news() && !tabbed()) {
         const launcher::Updater::Status status = updater_->status();
         ui::text("NEW VERSION", Font::Semibold, ui::size::kDetail, p.accent);
         ui::gap(10);
@@ -3616,7 +3622,7 @@ void App::online_page(float width) {
         row(width, title.c_str(), "Both players of a match need the same version. Update to play the players who have the new one.", 130.0f,
             36.0f, [&] {
                 if (ui::button("Update…", Kind::Primary, 130.0f)) {
-                    page_ = 0;  // (the Games page: the update card)
+                    show_update();  // (the Games page: the update card)
                 }
             });
         news.end();
@@ -3727,7 +3733,7 @@ void App::online_page(float width) {
             [&] {
 #ifdef LAUNCHER_UPDATE_REPO
                 if (ui::button("Update…", Kind::Secondary, 130.0f)) {
-                    page_ = 0;  // (the Games page: the update card)
+                    show_update();  // (the Games page: the update card)
                 }
 #endif
             },
@@ -5084,6 +5090,9 @@ void App::update_card(float width, bool top, bool always, bool titled) {
     if (news != top && !always) {
         return;
     }
+    if (news && titled && tabbed()) {
+        return;  // (the banner under the tabs says it, on this page too: update_banner)
+    }
     if (!top) {
         ui::gap(36);
     }
@@ -5152,6 +5161,92 @@ void App::update_card(float width, bool top, bool always, bool titled) {
     if (top) {
         ui::gap(24);
     }
+}
+
+// The Tabs layout's word of a new version: in a drawer of the Library's, or a card, players didn't notice it
+float App::update_banner(float width) {
+    using State = launcher::Updater::State;
+    const launcher::Updater::Status status = updater_->status();
+    if (status.state == State::Installing) {
+        update_tried_ = true;
+    } else if (status.state != State::Failed) {
+        update_tried_ = false;
+    }
+    const bool failed = status.state == State::Failed && update_tried_;
+    const bool shown = update_news() || failed;
+    const ImGuiID slide = ImHashStr("update-banner");
+    if (!shown) {
+        ui::set_value(slide, 0.0f);
+        return 0.0f;
+    }
+    const float open = ui::animate(slide, 1.0f, 10.0f);
+    const bool running = any_running();
+    const bool working = status.state == State::Installing || status.state == State::Installed;
+    const bool roomy = width >= px(760);
+    const std::string title = failed                             ? std::string(Tr("The update didn't work"))
+                              : status.state == State::Installed ? TrFormat("Version {}, installed", {status.version})
+                                                                 : TrFormat("Version {} is out", {status.version});
+    std::string detail = Tr(status.message);
+    if ((status.state == State::Available || status.state == State::Downloaded) && running) {
+        detail += Tr(" Quit the games that are running first.");
+    } else if (status.state == State::Available && collection_ && own_page(std::clamp(page_, 0, page_count() - 1)) == Page::Online) {
+        detail = Tr("Both players of a match need the same version. Update to play the players who have the new one.");
+    }
+    // (the buttons at the right, or under the words where there's no room beside them)
+    const float side = roomy ? px(24) : px(16);
+    const float controls = px(working ? 250 : failed ? 130 : 250);
+    const float words = roomy ? width - side * 2 - controls - px(24) : width - side * 2;
+    const ImVec2 title_size = ui::text_size(title.c_str(), Font::Semibold, 16.0f, words);
+    const ImVec2 detail_size = ui::text_size(detail.c_str(), Font::Regular, ui::size::kDetail, words);
+    const float text_height = title_size.y + px(2) + detail_size.y;
+    const float control_height = working ? px(6) : px(36);
+    const float height = std::round(roomy ? std::max(text_height, px(36)) + px(22) : text_height + px(10) + control_height + px(22));
+    const float visible = std::round(height * open);
+    const ImVec2 origin = ImGui::GetCursorScreenPos();
+    const ImVec2 at = origin - ImVec2(0, height - visible);  // (it comes down from behind the tabs)
+    ImGui::PushClipRect(origin, origin + ImVec2(width, visible), true);
+    ImGui::GetWindowDrawList()->AddRectFilled(at, at + ImVec2(width, height), ui::notice_color());
+    ImGui::SetCursorScreenPos(at + ImVec2(side, roomy ? std::round((height - text_height) / 2) : px(11)));
+    ui::text(title.c_str(), Font::Semibold, 16.0f, ui::notice_ink(), words);
+    ImGui::SetCursorScreenPos(at + ImVec2(side, (roomy ? std::round((height - text_height) / 2) : px(11)) + title_size.y + px(2)));
+    ui::text(detail.c_str(), Font::Regular, ui::size::kDetail, ui::notice_ink(), words);
+    const ImVec2 control = at + (roomy ? ImVec2(width - side - controls, std::round((height - control_height) / 2)) : ImVec2(side, px(11) + text_height + px(10)));
+    ImGui::SetCursorScreenPos(control);
+    ImGui::PushID("update-banner");
+    if (working) {
+        const float filled = std::clamp(static_cast<float>(status.fraction), 0.0f, 1.0f) * controls;
+        ImDrawList* list = ImGui::GetWindowDrawList();
+        list->AddRectFilled(control, control + ImVec2(controls, control_height), ui::fade(ui::notice_ink(), 0.25f), control_height / 2);
+        if (filled > 0.0f) {
+            list->AddRectFilled(control, control + ImVec2(std::max(filled, control_height), control_height), ui::notice_ink(), control_height / 2);
+        }
+    } else if (failed) {
+        if (ui::button("Check now", Kind::Notice, 130.0f, !updater_->busy())) {
+            updater_->check();
+        }
+    } else {
+        const bool releases = status.state == State::NotInstalled;
+        if (ui::button(releases ? "Releases" : "What's new", Kind::NoticeQuiet, 120.0f, !status.notes_url.empty()) && interactive_) {
+            SDL_OpenURL(status.notes_url.c_str());  // (pictures for a test open nothing)
+        }
+        ImGui::SameLine(0.0f, px(10));
+        if (releases) {
+            // (Android, a release without checksums: the new APK, for the browser to download)
+            if (!status.download_url.empty() && ui::button("Download", Kind::Notice, 120.0f) && interactive_) {
+                SDL_OpenURL(status.download_url.c_str());
+            }
+        } else if (ui::button(status.state == State::Downloaded ? "Install" : "Update", Kind::Notice, 120.0f, !running)) {
+            updater_->install();
+        }
+    }
+    ImGui::PopID();
+    ImGui::PopClipRect();
+    return visible;
+}
+
+void App::show_update() {
+    page_ = 0;
+    update_open_ = true;  // (the Tabs layout's Library: its Update drawer)
 }
 #endif
 
@@ -7311,8 +7406,7 @@ void App::library_sort(std::vector<size_t>& games) {
 void App::library_grid(float width) {
     const ui::Palette& p = ui::palette();
     ImDrawList* list = ImGui::GetWindowDrawList();
-    // Above the grid: the links, then two drawers, closed until opened: Update (the update card; it opens by itself
-    // when a new version is found) and Filter (search; every board's games or one's; only those set up; a series,
+    // Above the grid: the links, then two drawers, closed until opened: Update (the update card) and Filter (search; every board's games or one's; only those set up; a series,
     // or Other: the games in none of those)
     {
         const ImVec2 start = ImGui::GetCursorScreenPos();
@@ -7383,9 +7477,6 @@ void App::library_grid(float width) {
             drawer_x += size.x + px(8);
         };
 #ifdef LAUNCHER_UPDATE_REPO
-        if (update_news() && !update_opened_) {
-            update_open_ = update_opened_ = true;  // (once: closed again, it stays closed)
-        }
         drawer("##update-drawer", Tr("Update"), update_open_, update_news());
 #endif
         const bool filtering = library_search_[0] != 0 || !library_series_.empty() || !hardware_chosen().empty() || library_mods_;
