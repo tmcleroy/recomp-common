@@ -7903,9 +7903,11 @@ void App::library_pane(size_t which, float width, float height) {
     }
     if (!one.mod_url.empty()) {
         ui::gap(4);
+        const ImVec2 line = ImGui::GetCursorScreenPos();
         if (noted(ui::link("##mod-url", Tr("Get the patch"))) && interactive_) {
             SDL_OpenURL(one.mod_url.c_str());
         }
+        ImGui::SetCursorScreenPos(ImVec2(line.x, line.y + px(22)));  // (a link leaves the cursor beside it)
     }
     if (const size_t game = base == std::string::npos ? which : base; fold && !mods_in_library(game).empty()) {
         // (the tile's Version list: the game, then its versions, then its mods; the one chosen is what the tile plays)

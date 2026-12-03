@@ -5,6 +5,7 @@ a minor version. A port's copy only changes when it runs `tools/sync-common.sh`.
 
 ## Unreleased
 
+- **A mod's "Get the patch" link has a line of its own** in its game's pane: the Version list's title was drawn over it.
 - **Title screens as the Library's pictures**: with `Collection::title_picture` (a picture each game makes in its saves
   folder, "side-art/title.png") Filter & Sort has Pictures: Last screen (as before) or Title screen, which shows a game's
   title on its tile in place of its last screen or screenshot, whole, where it has been made. Nothing is overwritten.
