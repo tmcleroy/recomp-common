@@ -5,6 +5,8 @@ a minor version. A port's copy only changes when it runs `tools/sync-common.sh`.
 
 ## Unreleased
 
+- **The waiting room shows each player's version**, and the players on another version too, last, with Invite off and why.
+  They were not shown at all. The service says them apart (`others`), so an older launcher still shows only its own version's.
 - **Title screens as the Library's pictures**: with `Collection::title_picture` (a picture each game makes in its saves
   folder, "side-art/title.png") Filter & Sort has Pictures: Last screen (as before) or Title screen, which shows a game's
   title on its tile in place of its last screen or screenshot, whole, where it has been made. Nothing is overwritten.
