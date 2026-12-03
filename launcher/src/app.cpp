@@ -268,6 +268,7 @@ std::vector<std::string> arguments_for(const recomp::Ini& prefs, const Target& t
     const launcher::Description& about = *target.about;
     launcher::Launch launch;
     launch.file = prefs.get(target.file_section, about.file_key);
+    launch.file_version = prefs.get(target.file_section, std::string(about.file_key) + "_version");
     launch.folder = target.folder;
     launch.on = [&](const char* key) {
         for (const launcher::Toggle& toggle : about.display) {
@@ -1669,6 +1670,9 @@ void App::use_game_file(size_t which, const std::string& path, bool starting) {
     if (one.checker.joinable()) {
         one.checker.join();
     }
+    if (path != prefs_.get(one.file_section, one.about->file_key)) {
+        set_file_version(one, "");  // (another file: the version is the one it is)
+    }
     one.file_path = path;
     // Remember where it is; the file itself is only ever read.
     prefs_.set(one.file_section, one.about->file_key, path);
@@ -1719,6 +1723,7 @@ void App::clear_game_file(size_t which) {
         one.file = FileCheck{};
     }
     prefs_.set(one.file_section, one.about->file_key, "");
+    set_file_version(one, "");
     prefs_.save();
 }
 
@@ -1738,6 +1743,7 @@ void App::adopt_file(size_t which, const std::string& path, const launcher::File
         one.file_path = path;
         one.file = file;
     }
+    set_file_version(one, "");
     // Remember where it is; the file itself is only ever read.
     prefs_.set(one.file_section, one.about->file_key, path);
     prefs_.save();
@@ -2921,6 +2927,31 @@ void App::page(float width, float height) {
 
 // ---- Game --------------------------------------------------------------------------------
 
+// Which of the file's versions is played: the one chosen, if it is still there, else the file's own
+size_t App::file_version(const Slot& one, const FileCheck& file) const {
+    const std::string chosen = prefs_.get(one.file_section, file_version_key(one));
+    for (size_t n = 0; !chosen.empty() && n < file.versions.size(); n++) {
+        if (file.versions[n].id == chosen) {
+            return n;
+        }
+    }
+    return file.version;
+}
+
+// What the check said of the file, as the version chosen
+std::string App::file_message(const Slot& one, const FileCheck& file) const {
+    const size_t now = file_version(one, file);
+    return now != file.version && now < file.versions.size() && !file.versions[now].full.empty() ? file.versions[now].full : file.message;
+}
+
+void App::set_file_version(Slot& one, const std::string& id) {
+    const std::string key = file_version_key(one);
+    if (prefs_.get(one.file_section, key) != id) {
+        prefs_.set(one.file_section, key, id);
+        prefs_.save();
+    }
+}
+
 // The card with the game's file in it, and the button that chooses it
 void App::file_card(size_t which, float width) {
     const ui::Palette& p = ui::palette();
@@ -2939,7 +2970,7 @@ void App::file_card(size_t which, float width) {
     if (one.checking) {
         status = "Checking…";
     } else if (!one.file_path.empty()) {
-        status = file.message;
+        status = file_message(one, file);
     }
     ImVec2 row_top = ImGui::GetCursorScreenPos();
     const bool clearable = !one.file_path.empty() && !one.checking && !one.game.running();
@@ -2969,6 +3000,19 @@ void App::file_card(size_t which, float width) {
         } else {
             ui::cross_mark(center, px(12), p.danger);
         }
+    }
+    if (!one.checking && file.usable() && file.versions.size() > 1) {
+        inset_separator(width);
+        std::vector<std::string> labels;
+        for (const launcher::FileVersion& version : file.versions) {
+            labels.push_back(version.name);
+        }
+        int now = static_cast<int>(file_version(one, file));
+        row(width, one.about->file_versions, "Which of those found is played.", 230.0f, 36.0f, [&] {
+            if (ui::dropdown("##file-version", labels, now, 230.0f)) {
+                set_file_version(one, file.versions[static_cast<size_t>(now)].id);
+            }
+        });
     }
     card.end();
 }
@@ -4670,7 +4714,7 @@ void App::library_page(float width) {
             file = one.file;
         }
         bool usable = !one.checking && !one.file_path.empty() && file.usable();
-        std::string status = one.checking ? std::string("Checking…") : one.file_path.empty() ? std::string(one.about->file_empty) : file.message;
+        std::string status = one.checking ? std::string("Checking…") : one.file_path.empty() ? std::string(one.about->file_empty) : file_message(one, file);
         if (!one.program_note.empty()) {
             status += "  ·  " + one.program_note; // (what the program says of itself: its row shows it)
         }
@@ -8039,9 +8083,23 @@ void App::library_pane(size_t which, float width, float height) {
             ImGui::SetCursorScreenPos(ImVec2(line.x, line.y + px(22)));
         }
     }
+    if (usable && file.versions.size() > 1) {
+        // (the file's own versions: its regions, say)
+        std::vector<std::string> labels;
+        for (const launcher::FileVersion& version : file.versions) {
+            labels.push_back(version.name);
+        }
+        int now = static_cast<int>(file_version(one, file));
+        ui::gap(12);
+        ui::text(one.about->file_versions, Font::Semibold, ui::size::kSmall, p.secondary);
+        ui::gap(4);
+        if (noted(ui::dropdown("##file-version", labels, now, inner / ui::scale()))) {
+            set_file_version(one, file.versions[static_cast<size_t>(now)].id);
+        }
+    }
     ui::gap(12);
     {
-        const std::string status = one.checking ? std::string(Tr("Checking…")) : one.file_path.empty() ? std::string(one.about->file_empty) : file.message;
+        const std::string status = one.checking ? std::string(Tr("Checking…")) : one.file_path.empty() ? std::string(one.about->file_empty) : file_message(one, file);
         const ImVec2 dot = ImGui::GetCursorScreenPos() + ImVec2(px(4), px(8));
         list->AddCircleFilled(dot, px(4), usable ? p.success : one.file_path.empty() ? p.tertiary : p.danger);
         ImGui::SetCursorScreenPos(ImGui::GetCursorScreenPos() + ImVec2(px(16), 0));
