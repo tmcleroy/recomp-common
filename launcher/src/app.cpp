@@ -4028,6 +4028,13 @@ void App::join_code_card(float width) {
     join.end();
 }
 
+void App::minimized() {
+    // (the page isn't drawn, and it is what follows the room: without this the others stop seeing the player)
+    if (room_in_) {
+        follow_room(!any_running());
+    }
+}
+
 void App::follow_room(bool here) {
     const std::string url = room_url();
     if (room_fetch_.valid() && room_fetch_.wait_for(std::chrono::seconds(0)) == std::future_status::ready) {
@@ -4093,7 +4100,9 @@ void App::follow_room(bool here) {
         return;
     }
     room_in_ = true;
-    if (room_fetch_.valid() || (room_at_ != 0 && SDL_GetTicks() - room_at_ < online_every())) {
+    // (a check-in that failed is tried again soon, focused or not: the service lets go of a player it doesn't hear from)
+    const Uint64 every = room_.ok ? online_every() : 3000;
+    if (room_fetch_.valid() || (room_at_ != 0 && SDL_GetTicks() - room_at_ < every)) {
         return;
     }
     // (who this player is: a secret of their own, kept, from which the service makes their id)
@@ -4101,6 +4110,7 @@ void App::follow_room(bool here) {
         prefs_.set("online", "room", launcher::new_room_secret());
         prefs_.save();
     }
+    load_online(); // (the page, which loads the player's name, is drawn after this: the first check-in had none)
     launcher::RoomCheckIn me;
     me.secret = prefs_.get("online", "room");
     me.name = online_name_;
