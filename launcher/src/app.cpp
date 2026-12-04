@@ -859,6 +859,11 @@ App::~App() {
             SDL_DestroyTexture(picture.behind);
         }
     }
+    for (auto& [path, texture] : scene_pictures_) {
+        if (texture) {
+            SDL_DestroyTexture(texture);
+        }
+    }
     stopping_ = true;  // (a look in the folder the download was unpacked to ends after the game it is on)
     for (auto& one : slots_) {
         if (one->checker.joinable()) {
@@ -987,7 +992,7 @@ bool App::shown(size_t which) const {
 }
 
 int App::fixed_pages() const {
-    return collection_ ? 3 + (collection_->multi.empty() ? 0 : 1) + (collection_->lobby ? 1 : 0) : 0;
+    return collection_ ? 3 + (collection_->multi.empty() ? 0 : 1) + (collection_->lobby ? 1 : 0) + (tabbed() ? 1 : 0) : 0;
 }
 
 int App::page_count() const {
@@ -1041,6 +1046,9 @@ int App::place_of(Page kind) const {
 
 void App::set_page(const std::string& id) {
     if (id == "multi" && !collection_->multi.empty()) {
+        page_ = fixed_pages() - (tabbed() ? 2 : 1);
+    }
+    if (id == "tools" && collection_ && tabbed()) {
         page_ = fixed_pages() - 1;
     }
     if (id == "online" && collection_ && collection_->lobby) {
@@ -1372,12 +1380,13 @@ Page App::own_page(int index, size_t* which) const {
     if (collection_) {
         int fixed = fixed_pages();
         if (index < fixed) {
-            // (Games, then Online where there is one: the pages played from; then the settings, then Multi game)
+            // (Games, then Online where there is one: the pages played from; then the settings, then Multi game and, as tabs, Tools)
             int online = collection_->lobby ? 1 : 0;
             return index == 0          ? Page::Library
                    : index < 1 + online ? Page::Online
                    : index == 1 + online ? Page::Features
                    : index == 2 + online ? Page::Controllers
+                   : tabbed() && index == fixed - 1 ? Page::Tools
                                          : Page::Multi;
         }
         std::vector<Row> list = rows();
@@ -2188,6 +2197,7 @@ bool App::consume(const SDL_Event& event) {
 }
 
 void App::frame() {
+    saved_step();
     tool_step();  // (a Tool's job for every game, whichever page shows: tools_card)
     forget_filters();  // (a game set up or left, or launcher.ini changed, since the last frame)
     std::string picked;
@@ -2593,7 +2603,7 @@ void App::sidebar(float height) {
     ImGui::SetCursorScreenPos(ImVec2(origin.x + px(24), ImGui::GetCursorScreenPos().y));
     ui::text(TrFormat("Version {}", {LAUNCHER_VERSION}).c_str(), Font::Regular, ui::size::kSmall, p.tertiary);
 #endif
-    const char* own[] = {"Game", about_.features_name, "Controllers", "Games", "", "Multi game", "Online", "", ""};
+    const char* own[] = {"Game", about_.features_name, "Controllers", "Games", "", "Multi game", "Online", "", "Tools", ""};
     float fixed = static_cast<float>(fixed_pages());
     float top = std::max(collection_ ? px(108) : px(100), ImGui::GetCursorScreenPos().y - origin.y + px(24));
     float step = px(38);
@@ -2888,8 +2898,8 @@ void App::page(float width, float height) {
         break;
     case Page::Features:
         features_page(content);
-        // (the Tabs layout: what a collection's Games page has below its games in the Sidebar layout, the tools,
-        // the language and the files, is in the Library's drawers: library_grid)
+        // (the Tabs layout: what a collection's Games page has below its games in the Sidebar layout, the tools
+        // and the files, is on the Tools tab: tools_page)
         break;
     case Page::Controllers:
         controllers_page(content);
@@ -2912,6 +2922,9 @@ void App::page(float width, float height) {
         break;
     case Page::Multi:
         multi_page(content);
+        break;
+    case Page::Tools:
+        tools_page(content);
         break;
     case Page::Count:
         break;
@@ -4772,22 +4785,6 @@ void App::library_page(float width) {
     files_card(width);
 }
 
-// Whether any of the collection's tools is beside the programs (tools_card shows them)
-bool App::has_tools() const {
-#ifdef __ANDROID__
-    return false;
-#else
-    for (const launcher::Tool& tool : collection_->tools) {
-        std::error_code error;
-        if (!tool.each_game.empty() || std::filesystem::is_regular_file(program_folder_ / tool.file, error) ||
-            std::filesystem::is_regular_file(program_folder_ / ".." / "Resources" / tool.file, error)) {
-            return true;
-        }
-    }
-    return false;
-#endif
-}
-
 // A Tool's job for every game (Tool::each_game): the games whose file is set up and whose program is there, queued
 void App::tool_start(const launcher::Tool& tool) {
     tool_run_ = ToolRun{};
@@ -4927,6 +4924,296 @@ void App::tools_card(float width) {
 #else
     (void)width;
 #endif
+}
+
+// ---- The Tools tab -------------------------------------------------------------------------------
+
+// Every game's saved scenes and replays, looked for again every few seconds while the tab shows
+void App::saved_look() {
+    const Uint64 now = SDL_GetTicks();
+    if (saved_looking_.valid() || (saved_looked_ && now - saved_looked_ < 5000)) {
+        return;
+    }
+    saved_looked_ = now ? now : 1;
+    // (a game keeps them in the saves folder the launcher gives it, --saves, or in its own folder: tile_picture)
+    std::vector<std::pair<size_t, std::filesystem::path>> folders;
+    std::set<std::filesystem::path> seen;
+    for (size_t which = 0; which < slots_.size(); which++) {
+        if (!slots_[which]->has_program() || !seen.insert(slots_[which]->folder).second) {
+            continue;
+        }
+        folders.push_back({which, slots_[which]->folder / "saves"});
+        folders.push_back({which, slots_[which]->folder});
+    }
+    const bool scenes = collection_->scene_viewer != nullptr;
+    const auto replays = collection_->replay_argument ? collection_->replays : nullptr;
+    saved_looking_ = std::async(std::launch::async, [folders = std::move(folders), scenes, replays] {
+        SavedThings found;
+        for (const auto& [which, folder] : folders) {
+            if (scenes) {
+                for (recomp::scenes::Saved& one : recomp::scenes::List(folder / "exports")) {
+                    found.scenes.push_back({which, std::move(one)});
+                }
+            }
+            if (replays) {
+                for (launcher::SavedReplay& one : replays(folder)) {
+                    found.replays.push_back({which, std::move(one)});
+                }
+            }
+        }
+        std::stable_sort(found.scenes.begin(), found.scenes.end(),
+                         [](const SavedScene& a, const SavedScene& b) { return a.scene.when > b.scene.when; });
+        std::stable_sort(found.replays.begin(), found.replays.end(),
+                         [](const SavedReplay& a, const SavedReplay& b) { return a.replay.when > b.replay.when; });
+        wake();
+        return found;
+    });
+}
+
+// Each frame: what the threads have done (a scene opened goes on to the browser whichever tab shows)
+void App::saved_step() {
+    const auto ready = [](const auto& future) {
+        return future.valid() && future.wait_for(std::chrono::seconds(0)) == std::future_status::ready;
+    };
+    if (ready(saved_looking_)) {
+        saved_ = saved_looking_.get();
+        saved_known_ = true;
+    } else if (saved_looking_.valid() || scene_opening_.valid()) {
+        ui::request_frames(2);
+    }
+    if (ready(scene_opening_)) {
+        const Opened opened = scene_opening_.get();
+        scene_opened_.clear();
+        scene_error_ = opened.why;
+        if (opened.why.empty()) {
+            if (!interactive_) {  // (pictures for a test open nothing)
+                std::fprintf(stderr, "scene viewer: %s\n", opened.page.u8string().c_str());
+            } else if (!SDL_OpenURL(file_url(opened.page).c_str())) {
+                scene_error_ = SDL_GetError();
+            }
+        }
+    }
+}
+
+void App::open_scene(const recomp::scenes::Saved& scene) {
+    if (scene_opening_.valid()) {
+        return;
+    }
+    scene_error_.clear();
+    scene_opened_ = scene.folder;
+    scene_opening_ = std::async(std::launch::async, [viewer = recomp::scenes::Shipped(program_folder_, collection_->scene_viewer), folder = scene.folder] {
+        Opened opened;
+        opened.page = folder.parent_path().parent_path() / recomp::scenes::kPageFile;  // (beside scenes/ and stages/)
+        recomp::scenes::WritePage(viewer, folder, opened.page, opened.why);
+        wake();
+        return opened;
+    });
+}
+
+SDL_Texture* App::scene_picture(const std::filesystem::path& path) {
+    const auto known = scene_pictures_.find(path);
+    if (known != scene_pictures_.end()) {
+        return known->second;
+    }
+    SDL_Texture* texture = nullptr;
+    const auto name = path.u8string();
+    if (SDL_Surface* surface = path.empty() ? nullptr : SDL_LoadPNG(reinterpret_cast<const char*>(name.c_str()))) {
+        texture = SDL_CreateTextureFromSurface(SDL_GetRenderer(window_), surface);
+        SDL_DestroySurface(surface);
+    }
+    scene_pictures_[path] = texture;
+    return texture;
+}
+
+// How many rows of each list show before Show all
+static constexpr size_t kSavedRows = 6;
+
+// "2026-12-03 21:40", in the player's time
+static std::string saved_when(std::time_t when) {
+    char text[32] = "";
+    if (const std::tm* local = std::localtime(&when)) {
+        std::strftime(text, sizeof text, "%Y-%m-%d %H:%M", local);
+    }
+    return text;
+}
+
+void App::scenes_card(float width) {
+    const ui::Palette& p = ui::palette();
+    ui::text("SAVED SCENES", Font::Semibold, ui::size::kDetail, p.secondary);
+    ui::gap(10);
+    Card card(width);
+    std::vector<const SavedScene*> list;
+    for (const SavedScene& one : saved_.scenes) {
+        if (saved_shown(one.slot)) {
+            list.push_back(&one);
+        }
+    }
+    if (list.empty()) {
+        row(width, saved_known_ ? "No scenes saved yet" : "Looking…", saved_known_ ? collection_->scenes_hint : "", 0.0f, 0.0f, [] {});
+    }
+    const size_t shown = all_scenes_ ? list.size() : std::min(list.size(), kSavedRows);
+    const ImVec2 size(px(80), px(60));
+    for (size_t n = 0; n < shown; n++) {
+        const SavedScene& one = *list[n];
+        if (n) {
+            inset_separator(width);
+        }
+        ImGui::PushID(one.scene.folder.u8string().c_str());
+        // (its picture at the left, as on a 4:3 screen: the middle of one wider than the board's, a whole stage say)
+        const ImVec2 top = ImGui::GetCursorScreenPos();
+        const ImVec2 at = top + ImVec2(px(18), px(10));
+        const float across = size.x + px(18);
+        ImDrawList* draw = ImGui::GetWindowDrawList();
+        draw->AddRectFilled(at, at + size, p.control, px(6));
+        if (ImGui::IsRectVisible(at, at + size)) {
+            float w = 0, h = 0;
+            SDL_Texture* texture = scene_picture(one.scene.picture);
+            if (texture && SDL_GetTextureSize(texture, &w, &h) && w > 0 && h > 0) {
+                constexpr float kBoard = 384.0f / 224.0f;
+                const float shape = w / h;
+                const float cut = shape > kBoard ? (1.0f - kBoard / shape) / 2 : 0.0f;
+                const float inset = shape < 1.0f ? (size.x - size.y * shape) / 2 : 0.0f;  // (an upright board's)
+                draw->AddImageRounded(reinterpret_cast<ImTextureID>(texture), at + ImVec2(inset, 0), at + ImVec2(size.x - inset, size.y),
+                                      ImVec2(cut, 0), ImVec2(1 - cut, 1), IM_COL32_WHITE, px(6));
+            }
+        }
+        std::string what = Tr("Scene");
+        if (one.scene.kind == recomp::scenes::Saved::Clip) {
+            char seconds[16];
+            std::snprintf(seconds, sizeof seconds, "%.1f", one.scene.seconds);
+            what = TrFormat("Clip, {} seconds", {seconds});
+        } else if (one.scene.kind == recomp::scenes::Saved::Stage) {
+            what = one.scene.stage.empty() ? Tr("Whole stage") : TrFormat("Whole stage: {}", {one.scene.stage});
+        }
+        what += " · " + saved_when(one.scene.when);
+        ImGui::SetCursorScreenPos(top + ImVec2(across, px(8)));  // (its two lines beside the picture's middle)
+        const bool opening = scene_opened_ == one.scene.folder;
+        row(width - across, slots_[one.slot]->name.c_str(), what.c_str(), 110.0f, 36.0f, [&] {
+            if (ui::button(opening ? "Opening…" : "Open", Kind::Secondary, 110.0f, !scene_opening_.valid())) {
+                open_scene(one.scene);
+            }
+        });
+        const float bottom = std::max(ImGui::GetItemRectMax().y, at.y + size.y + px(10));
+        ImGui::SetCursorScreenPos(top);
+        ImGui::Dummy(ImVec2(width, bottom - top.y));
+        ImGui::PopID();
+    }
+    if (list.size() > kSavedRows) {
+        inset_separator(width);
+        row(width, TrFormat("{} of {} shown", {std::to_string(shown), std::to_string(list.size())}).c_str(), "", 110.0f, 28.0f, [&] {
+            if (ui::button(all_scenes_ ? "Show fewer##scenes" : "Show all##scenes", Kind::Secondary, 110.0f, true, 28.0f)) {
+                all_scenes_ = !all_scenes_;
+            }
+        });
+    }
+    card.end();
+    if (!scene_error_.empty()) {
+        ui::gap(10);
+        ui::text(scene_error_.c_str(), Font::Regular, ui::size::kDetail, p.danger, width);
+    }
+    ui::gap(24);
+}
+
+void App::replays_card(float width) {
+    const ui::Palette& p = ui::palette();
+    ui::text("REPLAYS", Font::Semibold, ui::size::kDetail, p.secondary);
+    ui::gap(10);
+    Card card(width);
+    std::vector<const SavedReplay*> list;
+    for (const SavedReplay& one : saved_.replays) {
+        if (saved_shown(one.slot)) {
+            list.push_back(&one);
+        }
+    }
+    if (list.empty()) {
+        row(width, saved_known_ ? "No matches kept yet" : "Looking…", saved_known_ ? collection_->replays_hint : "", 0.0f, 0.0f, [] {});
+    }
+    const size_t shown = all_replays_ ? list.size() : std::min(list.size(), kSavedRows);
+    for (size_t n = 0; n < shown; n++) {
+        const SavedReplay& one = *list[n];
+        Slot& game = *slots_[one.slot];
+        if (n) {
+            inset_separator(width);
+        }
+        ImGui::PushID(one.replay.path.u8string().c_str());
+        std::string detail = one.replay.detail;
+        const bool running = game.game.running();
+        const bool playable = one.replay.playable && (running || can_play(one.slot));
+        if (one.replay.playable && !playable) {
+            detail += "\n" + std::string(Tr("This game isn't set up: choose its file first."));
+        }
+        row(
+            width, game.name.c_str(), detail.c_str(), playable ? 110.0f : 0.0f, 36.0f,
+            [&] {
+                if (playable && ui::button(running ? "Running" : "Watch", Kind::Secondary, 110.0f, !running)) {
+                    replay_slot_ = one.slot;
+                    play(one.slot, {collection_->replay_argument, one.replay.path.u8string()});
+                }
+            },
+            !playable);
+        ImGui::PopID();
+    }
+    if (list.size() > kSavedRows) {
+        inset_separator(width);
+        row(width, TrFormat("{} of {} shown", {std::to_string(shown), std::to_string(list.size())}).c_str(), "", 110.0f, 28.0f, [&] {
+            if (ui::button(all_replays_ ? "Show fewer##replays" : "Show all##replays", Kind::Secondary, 110.0f, true, 28.0f)) {
+                all_replays_ = !all_replays_;
+            }
+        });
+    }
+    card.end();
+    if (replay_slot_ < slots_.size()) {
+        Slot& game = *slots_[replay_slot_];
+        if (!game.play_error.empty()) {
+            ui::gap(10);
+            ui::text((game.name + ": " + game.play_error).c_str(), Font::Regular, ui::size::kDetail, p.danger, width);
+        } else if (!game.game.running() && game.game.exit_code() != 0) {
+            stopped_note(game, width);
+        }
+    }
+    ui::gap(24);
+}
+
+void App::tools_page(float width) {
+    const bool scenes = collection_->scene_viewer && !recomp::scenes::Shipped(program_folder_, collection_->scene_viewer).empty();
+    const bool replays = collection_->replays && collection_->replay_argument;
+    if (scenes || replays) {
+        saved_look();
+        // (one game's, or every game's: those that have any)
+        std::set<size_t> have;
+        for (const SavedScene& one : saved_.scenes) {
+            have.insert(one.slot);
+        }
+        for (const SavedReplay& one : saved_.replays) {
+            have.insert(one.slot);
+        }
+        std::vector<std::string> labels = {Tr("All games")}, ids = {""};
+        for (size_t which : order_) {
+            if (have.count(which)) {
+                labels.push_back(slots_[which]->name);
+                ids.push_back(slots_[which]->id);
+            }
+        }
+        const auto chosen = std::find(ids.begin(), ids.end(), saved_game_);
+        int index = chosen == ids.end() ? 0 : static_cast<int>(chosen - ids.begin());
+        saved_game_ = ids[static_cast<size_t>(index)];
+        if (ids.size() > 2) {
+            if (ui::dropdown("##saved-game", labels, index, 300.0f)) {
+                saved_game_ = ids[static_cast<size_t>(index)];
+                all_scenes_ = all_replays_ = false;
+            }
+            ui::gap(20);
+        }
+    }
+    if (scenes) {
+        scenes_card(width);
+    }
+    if (replays) {
+        replays_card(width);
+    }
+    find_card(width);
+    tools_card(width);
+    files_card(width);
 }
 
 // Where the player's things are, and portable mode (folders.h)
@@ -6979,7 +7266,7 @@ void App::controllers_page(float width) {
 
 // ---- The Tabs layout (Description::layout) ------------------------------------------------------------
 
-// The tabs: a collection's fixed pages (Games, Online, Settings, Controllers, Multi game), a port's every page
+// The tabs: a collection's fixed pages (Games, Online, Settings, Controllers, Multi game, Tools), a port's every page
 int App::tab_count() const {
     return collection_ ? fixed_pages() : page_count();
 }
@@ -7033,7 +7320,7 @@ void App::top_bar(float width) {
     if (named) {
         ui::text(under.c_str(), Font::Regular, ui::size::kSmall, p.secondary);
     }
-    const char* own[] = {"Game", about_.features_name, "Controllers", "Library", "", "Multi game", "Online", "", ""};
+    const char* own[] = {"Game", about_.features_name, "Controllers", "Library", "", "Multi game", "Online", "", "Tools", ""};
     float x = origin.x + (named ? std::max(left + px(198), left + ui::text_size(LAUNCHER_GAME_NAME, Font::Semibold, 16.0f).x + px(34)) : px(8));
     // (a chip naming the shoulder button, where a gamepad is in use)
     const bool pad = ui::gamepad_in_use();
@@ -7525,23 +7812,7 @@ void App::library_grid(float width) {
 #endif
         const bool filtering = library_search_[0] != 0 || !library_series_.empty() || !hardware_chosen().empty() || library_mods_;
         drawer("##filter-drawer", Tr("Filter & Sort"), filter_open_, filtering && !filter_open_);
-        drawer("##tools-drawer", Tr("Tools"), tools_open_, false);
         line_y += px(28 + 10);
-        // (a card drawn in an open drawer, below the line of drawers: `lead` its own gap above, left out)
-        const auto in_drawer = [&](float lead, const auto& draw) {
-            ImGui::SetCursorScreenPos(start + ImVec2(0, line_y - px(lead)));
-            const float top = ImGui::GetCursorScreenPos().y;
-            draw(std::min(width, px(kContentMaxWidth)));
-            line_y += ImGui::GetCursorScreenPos().y - top - px(lead) + px(12);
-        };
-        if (tools_open_) {
-            // (where the ROM sets are looked for, the player's folder, then the collection's tools: the scene diorama)
-            in_drawer(0, [&](float w) { find_card(w); });
-            in_drawer(36 - 12, [&](float w) { files_card(w); });
-            if (has_tools()) {
-                in_drawer(24 - 12, [&](float w) { tools_card(w); });
-            }
-        }
 #ifdef LAUNCHER_UPDATE_REPO
         if (update_open_) {
             ImGui::SetCursorScreenPos(start + ImVec2(0, line_y));

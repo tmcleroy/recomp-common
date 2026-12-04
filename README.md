@@ -158,6 +158,7 @@ expected to follow (what opens the menu, what "Quit game" means, the order of th
 | `src/menu_c.h`, `menu_c.cpp` | The same menu for hosts written in C. |
 | `src/settings.h`, `settings.cpp` | The settings file and the rules for features: presets, values, choices. |
 | `src/settings_c.h`, `settings_c.cpp` | The same rules for hosts written in C. |
+| `src/scene_page.h` | A game's saved scenes, listed, and one opened in the scene viewer: its page written with the scene inside. |
 | `src/folders.h` | Where the player's things are: the folder a download was unpacked to, and portable mode. |
 | `src/own_shaders.h` | The player's own shader presets: one shared folder for every game, the presets found in it, the choice kept by name. |
 | `src/gamepads.h` | Mappings for controllers SDL doesn't know, from a `gamecontrollerdb.txt` (needs SDL). |
