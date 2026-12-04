@@ -411,6 +411,14 @@ struct Tool {
     int none_code = 2;
 };
 
+// A match the player's game kept, for the Tools tab's Replays (Collection::replays)
+struct SavedReplay {
+    std::filesystem::path path;
+    std::string detail;       // what the row says under the game's name (when, how long, whom against)
+    long long when = 0;       // (the newest first, all the games' together)
+    bool playable = true;     // false: greyed, with no button; `detail` says why
+};
+
 struct Collection {
     const char *subtitle = "";
     const char *intro = "";       // the Games page's first lines
@@ -445,8 +453,17 @@ struct Collection {
     const char *room = nullptr;
     int room_protocol = 0;
     const char *file_name = "game file"; // what a game's file is called, as the Online page says it ("ROM set")
-    // The Games page's Tools card, after the games (none: no card)
+    // The Tools card: on the Tools tab (Layout::Tabs), or on the Games page after the games (none: no card)
     std::vector<Tool> tools;
+    // The Tools tab's Saved scenes (Layout::Tabs; scene_page.h): every game's saved scenes, clips and whole stages, each
+    // opened in the viewer in the browser. The viewer's file, shipped as a Tool's; nullptr (or not there): no such card.
+    const char *scene_viewer = nullptr;
+    const char *scenes_hint = "";  // (what its card says while there are none: how to save one)
+    // The Tools tab's Replays: the matches kept in a game's saves folder (called on a thread of its own), and the argument
+    // before the path of the one its game is started with. None: no such card.
+    std::function<std::vector<SavedReplay>(const std::filesystem::path &saves)> replays;
+    const char *replay_argument = nullptr; // "--match-replay"
+    const char *replays_hint = "";
     // The category of the features the Online page shows too, as the Features page does (what a match shows: the
     // ping...), or nullptr
     const char *online_features = nullptr;

@@ -5,6 +5,13 @@ a minor version. A port's copy only changes when it runs `tools/sync-common.sh`.
 
 ## Unreleased
 
+- **A Tools tab** (the Tabs layout, a collection): what was in the Library's Tools drawer (the tools, Find your games, Your
+  files), which is gone, and two lists over every game, or the one chosen. **Saved scenes** (`Collection::scene_viewer`):
+  each scene, clip and whole stage with its picture, opened in the viewer in the browser. **Replays**
+  (`Collection::replays`, `replay_argument`): each match kept, its game started with it. A port that gives neither has the
+  tab with the rest.
+- **`src/scene_page.h`**: the scenes a game saved, listed, and the viewer's page written with one inside it (a page opened
+  from the disk can read no other file). For the launcher, and a game's own menu.
 - **Set up buttons: arcade sticks whose directions stopped working**: a lever said to rest at its far end until it is first
   moved had its directions missed or saved wrong (only the buttons worked); and the saved layout keeps both the d-pad and
   the left stick, whichever the directions were pressed on, so a stick whose lever goes back to its other mode still moves.
