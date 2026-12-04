@@ -5,6 +5,9 @@ a minor version. A port's copy only changes when it runs `tools/sync-common.sh`.
 
 ## Unreleased
 
+- **Akishop PS360+ arcade sticks on Windows**: SDL's own layout for the board has no left stick (with the lever set to it,
+  only the buttons worked) and gives Down as Down and Right. `AddGamepadMappings` adds a corrected one; a layout the
+  player set up is used before it, so one saved wrong before needs Reset to default.
 - **Waiting room: a player whose launcher is minimized stays in it**, and hears invitations: the check-ins stopped with the
   drawing, and the others no longer saw them. A check-in that fails is tried again after 3 seconds, not 10.
   A player's first check-in has their name: without it they weren't shown until the next, 3 to 10 seconds later.
