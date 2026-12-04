@@ -7,7 +7,7 @@ CXXFLAGS := -std=c++17 -O2 -Wall -Wextra -Wpedantic -Isrc
 B := build
 
 .PHONY: test example launcher launcher-shots audit clean
-test: $(B)/menu_test $(B)/menu_tabs_test $(B)/i18n_test $(B)/c_test $(B)/settings_test $(B)/settings_c_test $(B)/folders_test $(B)/proxy_test $(B)/update_test $(B)/online_test $(B)/layout_test $(B)/curl_args_test $(B)/menu_buttons_test $(B)/menu_buttons_port_test $(B)/own_shaders_test $(B)/own_shaders_test20 $(B)/menu_turn_test $(B)/frame_delay_test $(B)/report_test $(B)/archive_test
+test: $(B)/menu_test $(B)/menu_tabs_test $(B)/i18n_test $(B)/c_test $(B)/settings_test $(B)/settings_c_test $(B)/folders_test $(B)/proxy_test $(B)/update_test $(B)/online_test $(B)/layout_test $(B)/curl_args_test $(B)/menu_buttons_test $(B)/menu_buttons_port_test $(B)/own_shaders_test $(B)/own_shaders_test20 $(B)/menu_turn_test $(B)/frame_delay_test $(B)/report_test $(B)/archive_test $(B)/scene_page_test $(B)/scene_page_test20
 	@$(B)/menu_test
 	@$(B)/menu_tabs_test
 	@$(B)/i18n_test
@@ -28,6 +28,8 @@ test: $(B)/menu_test $(B)/menu_tabs_test $(B)/i18n_test $(B)/c_test $(B)/setting
 	@$(B)/menu_turn_test
 	@$(B)/frame_delay_test
 	@$(B)/report_test
+	@$(B)/scene_page_test
+	@$(B)/scene_page_test20
 	@$(B)/archive_test tests/archives
 	@if pkg-config --exists sdl3 2> /dev/null; then $(MAKE) -s $(B)/menu_sdl_test && $(B)/menu_sdl_test; else echo "menu_sdl_test: skipped (no SDL 3)"; fi
 	@if pkg-config --exists sdl3 2> /dev/null; then $(MAKE) -s $(B)/arcade_sdl_test && $(B)/arcade_sdl_test; else echo "arcade_sdl_test: skipped (no SDL 3)"; fi
@@ -141,6 +143,14 @@ $(B)/settings_c_test: tests/settings_c_test.c src/settings.cpp src/settings_c.cp
 $(B)/proxy_test: tests/proxy_test.cpp src/proxy.h
 	@mkdir -p $(B)
 	$(CXX) $(CXXFLAGS) -fsanitize=address,undefined tests/proxy_test.cpp -o $@
+
+# The saved scenes, and the viewer's page with one in it (scene_page.h; as C++20 too, where u8string is another type)
+$(B)/scene_page_test: tests/scene_page_test.cpp src/scene_page.h
+	@mkdir -p $(B)
+	$(CXX) $(CXXFLAGS) -fsanitize=address,undefined tests/scene_page_test.cpp -o $@
+$(B)/scene_page_test20: tests/scene_page_test.cpp src/scene_page.h
+	@mkdir -p $(B)
+	$(CXX) $(CXXFLAGS) -std=c++20 -fsanitize=address,undefined tests/scene_page_test.cpp -o $@
 
 # Where the player's things are, and portable mode (folders.h)
 $(B)/folders_test: tests/folders_test.cpp src/folders.h

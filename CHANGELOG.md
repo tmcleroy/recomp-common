@@ -8,6 +8,18 @@ a minor version. A port's copy only changes when it runs `tools/sync-common.sh`.
 - **Akishop PS360+ arcade sticks on Windows**: SDL's own layout for the board has no left stick (with the lever set to it,
   only the buttons worked) and gives Down as Down and Right. `AddGamepadMappings` adds a corrected one; a layout the
   player set up is used before it, so one saved wrong before needs Reset to default.
+- **Waiting room: a player whose launcher is minimized stays in it**, and hears invitations: the check-ins stopped with the
+  drawing, and the others no longer saw them. A check-in that fails is tried again after 3 seconds, not 10.
+  A player's first check-in has their name: without it they weren't shown until the next, 3 to 10 seconds later.
+- **The waiting room shows each player's version**, and the players on another version too, last, with Invite off and why.
+  They were not shown at all. The service says them apart (`others`), so an older launcher still shows only its own version's.
+- **A Tools tab** (the Tabs layout, a collection): what was in the Library's Tools drawer (the tools, Find your games, Your
+  files), which is gone, and two lists over every game, or the one chosen. **Saved scenes** (`Collection::scene_viewer`):
+  each scene, clip and whole stage with its picture, opened in the viewer in the browser. **Replays**
+  (`Collection::replays`, `replay_argument`): each match kept, its game started with it. A port that gives neither has the
+  tab with the rest.
+- **`src/scene_page.h`**: the scenes a game saved, listed, and the viewer's page written with one inside it (a page opened
+  from the disk can read no other file). For the launcher, and a game's own menu.
 - **Set up buttons: arcade sticks whose directions stopped working**: a lever said to rest at its far end until it is first
   moved had its directions missed or saved wrong (only the buttons worked); and the saved layout keeps both the d-pad and
   the left stick, whichever the directions were pressed on, so a stick whose lever goes back to its other mode still moves.
