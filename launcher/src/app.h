@@ -69,6 +69,8 @@ public:
     void set_page(const std::string& id);
     bool busy() const;
     bool any_running() const;
+    // Called in place of a frame while the window is minimized: a player in the waiting room stays in it
+    void minimized();
     // --press: the next key may be pressed (a port's launcher: nothing is busy; a collection's: nothing but its
     // games, so that a second can be started while one runs)
     bool ready_for_keys() const;

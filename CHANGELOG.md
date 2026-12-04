@@ -5,6 +5,9 @@ a minor version. A port's copy only changes when it runs `tools/sync-common.sh`.
 
 ## Unreleased
 
+- **Waiting room: a player whose launcher is minimized stays in it**, and hears invitations: the check-ins stopped with the
+  drawing, and the others no longer saw them. A check-in that fails is tried again after 3 seconds, not 10.
+  A player's first check-in has their name: without it they weren't shown until the next, 3 to 10 seconds later.
 - **Set up buttons: arcade sticks whose directions stopped working**: a lever said to rest at its far end until it is first
   moved had its directions missed or saved wrong (only the buttons worked); and the saved layout keeps both the d-pad and
   the left stick, whichever the directions were pressed on, so a stick whose lever goes back to its other mode still moves.
