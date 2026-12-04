@@ -8,6 +8,8 @@ a minor version. A port's copy only changes when it runs `tools/sync-common.sh`.
 - **Waiting room: a player whose launcher is minimized stays in it**, and hears invitations: the check-ins stopped with the
   drawing, and the others no longer saw them. A check-in that fails is tried again after 3 seconds, not 10.
   A player's first check-in has their name: without it they weren't shown until the next, 3 to 10 seconds later.
+- **The waiting room shows each player's version**, and the players on another version too, last, with Invite off and why.
+  They were not shown at all. The service says them apart (`others`), so an older launcher still shows only its own version's.
 - **A Tools tab** (the Tabs layout, a collection): what was in the Library's Tools drawer (the tools, Find your games, Your
   files), which is gone, and two lists over every game, or the one chosen. **Saved scenes** (`Collection::scene_viewer`):
   each scene, clip and whole stage with its picture, opened in the viewer in the browser. **Replays**

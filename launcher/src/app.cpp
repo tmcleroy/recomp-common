@@ -4183,8 +4183,9 @@ void App::block(const std::string& id) {
     prefs_.set("online", "blocked", blocked.empty() ? id : blocked + "," + id);
     prefs_.save();
     // (gone from here at once; the service's next answer leaves them out too)
-    room_.players.erase(std::remove_if(room_.players.begin(), room_.players.end(), [&](const launcher::RoomPlayer& player) { return player.id == id; }),
-                        room_.players.end());
+    for (std::vector<launcher::RoomPlayer>* list : {&room_.players, &room_.others}) {
+        list->erase(std::remove_if(list->begin(), list->end(), [&](const launcher::RoomPlayer& player) { return player.id == id; }), list->end());
+    }
     for (const launcher::Invitation& invitation : room_.invitations) {
         if (invitation.from == id) {
             launcher::room_decline(room_url(), prefs_.get("online", "room"), invitation.code);
@@ -4327,7 +4328,7 @@ void App::room_card(float width, const std::vector<size_t>& playable) {
         });
         inset_separator(width);
     }
-    if (room_.players.empty()) {
+    if (room_.players.empty() && room_.others.empty()) {
         const char* empty = room_at_ == 0 ? "Looking…"
                             : !room_.ok   ? "Couldn't reach the online service."
                             : collection_ ? "Nobody else is here right now. Players show here while their Online page is open, a few seconds "
@@ -4336,20 +4337,29 @@ void App::room_card(float width, const std::vector<size_t>& playable) {
                                             "few seconds after they open it.";
         empty_row(width, empty, room_at_ == 0);
     }
-    for (size_t n = 0; n < room_.players.size(); n++) {
-        const launcher::RoomPlayer& player = room_.players[n];
+    // (those on another version last: they can't be invited until both have the same)
+    std::vector<launcher::RoomPlayer> everyone = room_.players;
+    everyone.insert(everyone.end(), room_.others.begin(), room_.others.end());
+    for (size_t n = 0; n < everyone.size(); n++) {
+        const launcher::RoomPlayer& player = everyone[n];
+        const bool other = n >= room_.players.size();
         if (n > 0) {
             inset_separator(width);
         }
         std::string detail;
-        if (which < slots_.size()) {
+        if (!other && which < slots_.size()) {
             const std::string& game = slots_[which]->name;
             detail = std::find(player.games.begin(), player.games.end(), room_game(which)) != player.games.end()
                          ? TrFormat("Has {}.", {game})
                          : TrFormat("Hasn't added {} yet: they can when invited.", {game});
         }
-        if (!named) {
+        if (!other && !named) {
             detail += std::string(detail.empty() ? "" : " ") + Tr("Give yourself a name to invite.");
+        }
+        const std::string version = player.version.empty() && !other ? own_version() : player.version;
+        if (!version.empty()) {
+            detail = TrFormat("Version {}", {version}) +
+                     (other ? TrFormat(" (you have {}): both need the same version.", {own_version()}) : detail.empty() ? "" : " · " + detail);
         }
         const int country = launcher::flags::find(player.country);
         if (country >= 0) {
@@ -4419,7 +4429,7 @@ void App::room_card(float width, const std::vector<size_t>& playable) {
             ImGui::SetCursorScreenPos(ImVec2(at.x, at.y + px(7)));
             launcher::flags::draw(SDL_GetRenderer(window_), player.country, 22.0f);
             ImGui::SetCursorScreenPos(ImVec2(at.x + px(44), at.y));
-            if (ui::button("Invite", Kind::Secondary, 130.0f, named && online && online->invite_argument && !room_.id.empty() && can_play(which))) {
+            if (ui::button("Invite", Kind::Secondary, 130.0f, !other && named && online && online->invite_argument && !room_.id.empty() && can_play(which))) {
                 play(which, invite_arguments(*online, player));
             }
             ImGui::SameLine(0.0f, px(10));
