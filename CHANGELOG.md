@@ -5,6 +5,9 @@ a minor version. A port's copy only changes when it runs `tools/sync-common.sh`.
 
 ## Unreleased
 
+- **Akishop PS360+ arcade sticks on Windows**: SDL's own layout for the board has no left stick (with the lever set to it,
+  only the buttons worked) and gives Down as Down and Right. `AddGamepadMappings` adds a corrected one; a layout the
+  player set up is used before it, so one saved wrong before needs Reset to default.
 - **Set up buttons: arcade sticks whose directions stopped working**: a lever said to rest at its far end until it is first
   moved had its directions missed or saved wrong (only the buttons worked); and the saved layout keeps both the d-pad and
   the left stick, whichever the directions were pressed on, so a stick whose lever goes back to its other mode still moves.
