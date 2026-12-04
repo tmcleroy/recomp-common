@@ -129,6 +129,79 @@ static void TestCapture() {
     CHECK(!cap.any() && cap.step() == 0);
 }
 
+static void TestOther() {
+    // (the lever pressed as a stick: the hat stays the d-pad; pressed as a hat: the stick stays the left stick)
+    recomp::RawPadInput in[recomp::kPadStepCount];
+    const recomp::PadOther both = {true, true};
+    for (int i = 0; i < 4; i++) {
+        in[i] = {recomp::RawPadInput::Axis, i < 2 ? 1 : 0, i % 2 ? 1 : -1, false};
+    }
+    const std::string hat = ",dpup:h0.1,dpright:h0.2,dpdown:h0.4,dpleft:h0.8", stick = ",leftx:a0,lefty:a1";
+    CHECK(recomp::BuildPadMapping("03", "S", "Windows", in, both) == "03,S,lefty:a1,leftx:a0" + hat + ",platform:Windows,");
+    CHECK(recomp::BuildPadMapping("03", "S", "Windows", in) == "03,S,lefty:a1,leftx:a0,platform:Windows,");
+    const int way[] = {1, 4, 8, 2};
+    for (int i = 0; i < 4; i++) {
+        in[i] = {recomp::RawPadInput::Hat, 0, way[i], false};
+    }
+    CHECK(recomp::BuildPadMapping("03", "S", "Windows", in, both) ==
+          "03,S,dpup:h0.1,dpdown:h0.4,dpleft:h0.8,dpright:h0.2" + stick + ",platform:Windows,");
+    // (an axis pressed for something else is not the stick's)
+    in[10] = {recomp::RawPadInput::Axis, 1, 1, true};
+    CHECK(recomp::BuildPadMapping("03", "S", "Windows", in, both).find("leftx") == std::string::npos);
+}
+
+static void TestFalseRest() {
+    // (a lever said to rest at its far end, either way round)
+    for (const int up : {-32768, 32767}) {
+        const SDL_JoystickID id = 7;
+        const int down = up < 0 ? 32767 : -32768;
+        recomp::PadCapture cap;
+        cap.Begin(id, {down, down});
+        CHECK(cap.Feed(Axis(id, 1, 0)) && cap.step() == 0);
+        CHECK(cap.Feed(Axis(id, 1, up)) && cap.step() == 1);
+        CHECK(cap.Feed(Axis(id, 1, 0)));
+        CHECK(cap.Feed(Axis(id, 1, down)) && cap.step() == 2);
+        CHECK(cap.Feed(Axis(id, 1, 0)));
+        CHECK(cap.Feed(Axis(id, 0, up)) && cap.step() == 3);
+        CHECK(cap.Feed(Axis(id, 0, 0)));
+        CHECK(cap.Feed(Axis(id, 0, down)) && cap.step() == 4);
+        CHECK(recomp::BuildPadMapping("03", "S", "Windows", cap.inputs()) ==
+              std::string("03,S,lefty:a1") + (up < 0 ? "" : "~") + ",leftx:a0" + (up < 0 ? "" : "~") + ",platform:Windows,");
+    }
+}
+
+static void TestRestPutRight() {
+    // (the same through SDL, whose own idea of the rest is the middle: Up is the end it was said to rest at)
+    SDL_SetHint(SDL_HINT_JOYSTICK_HIDAPI, "0");
+    CHECK(SDL_Init(SDL_INIT_GAMEPAD));
+    SDL_VirtualJoystickDesc desc;
+    SDL_INIT_INTERFACE(&desc);
+    desc.vendor_id = 0x1234;
+    desc.product_id = 0x5698;
+    desc.naxes = 2;
+    desc.nbuttons = 8;
+    desc.nhats = 1;
+    desc.name = "Lever";
+    const SDL_JoystickID id = SDL_AttachVirtualJoystick(&desc);
+    SDL_Joystick *joy = SDL_OpenJoystick(id);
+    CHECK(joy);
+    SDL_SetJoystickVirtualAxis(joy, 0, 0);
+    SDL_SetJoystickVirtualAxis(joy, 1, 0);
+    SDL_UpdateJoysticks();
+    Sint16 first = 1;
+    CHECK(SDL_GetJoystickAxisInitialState(joy, 1, &first) && first == 0);
+    recomp::PadCapture cap;
+    cap.Begin(id, {-32768, -32768});
+    CHECK(cap.Feed(Axis(id, 1, 0)) && cap.step() == 0);
+    CHECK(cap.Feed(Axis(id, 1, -32768)) && cap.step() == 1 && cap.inputs()[0].Text() == "-a1");
+    CHECK(cap.Feed(Axis(id, 1, 0)));
+    CHECK(cap.Feed(Axis(id, 1, 32767)) && cap.step() == 2 && cap.inputs()[1].Text() == "+a1");
+    cap.Begin(joy);
+    CHECK(cap.other().hat && cap.other().stick);
+    SDL_CloseJoystick(joy);
+    SDL_Quit();
+}
+
 static void TestVirtual() {
     // (a real SDL joystick: Begin reads the axes' rest, and the file's mapping makes it a gamepad that presses as asked)
     SDL_SetHint(SDL_HINT_JOYSTICK_HIDAPI, "0");
@@ -197,6 +270,9 @@ int main() {
     TestLines();
     TestFile();
     TestCapture();
+    TestOther();
+    TestFalseRest();
+    TestRestPutRight();
     TestVirtual();
     printf("pad_setup_test: ok\n");
     return 0;

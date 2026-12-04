@@ -2438,7 +2438,7 @@ void App::end_pad_setup(bool save) {
         return;
     }
     const char* name = SDL_GetJoystickNameForID(id);
-    const std::string line = recomp::BuildPadMapping(pad_guid(id), name ? name : "", SDL_GetPlatform(), pad_setup_.inputs());
+    const std::string line = recomp::BuildPadMapping(pad_guid(id), name ? name : "", SDL_GetPlatform(), pad_setup_.inputs(), pad_setup_.other());
     if (SDL_AddGamepadMapping(line.c_str()) < 0) {
         pad_setup_note_ = "That layout could not be used.";
         return;
