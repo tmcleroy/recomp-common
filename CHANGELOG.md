@@ -7,6 +7,25 @@ a minor version. A port's copy only changes when it runs `tools/sync-common.sh`.
 
 - **The waiting room shows each player's version**, and the players on another version too, last, with Invite off and why.
   They were not shown at all. The service says them apart (`others`), so an older launcher still shows only its own version's.
+- **A Tools tab** (the Tabs layout, a collection): what was in the Library's Tools drawer (the tools, Find your games, Your
+  files), which is gone, and two lists over every game, or the one chosen. **Saved scenes** (`Collection::scene_viewer`):
+  each scene, clip and whole stage with its picture, opened in the viewer in the browser. **Replays**
+  (`Collection::replays`, `replay_argument`): each match kept, its game started with it. A port that gives neither has the
+  tab with the rest.
+- **`src/scene_page.h`**: the scenes a game saved, listed, and the viewer's page written with one inside it (a page opened
+  from the disk can read no other file). For the launcher, and a game's own menu.
+- **Set up buttons: arcade sticks whose directions stopped working**: a lever said to rest at its far end until it is first
+  moved had its directions missed or saved wrong (only the buttons worked); and the saved layout keeps both the d-pad and
+  the left stick, whichever the directions were pressed on, so a stick whose lever goes back to its other mode still moves.
+  A layout saved before needs Set up once more.
+- **A mod's "Get the patch" link has a line of its own** in its game's pane: the Version list's title was drawn over it.
+- **Launcher: a game file's versions to choose from**: a port's check may say which versions of the game the file can be
+  played as (`FileCheck::versions`: the regions of an arcade set found with it, say). With two or more, the game's pane and
+  its file card have a list of them (`Description::file_versions` heads it); the one chosen is kept in launcher.ini beside
+  the file (`<file_key>_version`) and given to the port as `Launch::file_version`. Choosing another file forgets it.
+- **Launcher (Tabs): a new version in a banner under the tabs**: a pink strip on every page, with Update and What's new, the
+  download's progress, and why an update failed. It takes the place of the Library's Update drawer opening by itself and
+  of the cards on the Online and Features pages, which players didn't notice. The Sidebar layout is as before.
 - **Title screens as the Library's pictures**: with `Collection::title_picture` (a picture each game makes in its saves
   folder, "side-art/title.png") Filter & Sort has Pictures: Last screen (as before) or Title screen, which shows a game's
   title on its tile in place of its last screen or screenshot, whole, where it has been made. Nothing is overwritten.
