@@ -35,20 +35,23 @@ static SDL_JoystickID Attach(const char *name, int buttons, int axes, int hats) 
 // The PS360+ (gamepads.h, kCorrectedWindowsMappings): the corrected layout is used on Windows only, a player's own before
 // it, and its lever works as the d-pad (Down is Down alone) and as the left stick
 static void TestCorrected() {
-    auto mapping = [](const char *guid) {
-        char *text = SDL_GetGamepadMappingForGUID(SDL_StringToGUID(guid));
+    auto mapping = [](const std::string &guid) {
+        char *text = SDL_GetGamepadMappingForGUID(SDL_StringToGUID(guid.c_str()));
         const std::string out = text ? text : "";
         SDL_free(text);
         return out;
     };
     // (as Windows names it: with its name's CRC and a version)
-    const char *board = "0300abcd100000008200000066010000";
+    const std::string board = recomp::UsbPadGuid(0x0010, 0x0082, 0xCDAB, 0x0166);
+    Uint16 vendor = 0, product = 0, version = 0, crc = 0;
+    SDL_GetJoystickGUIDInfo(SDL_StringToGUID(board.c_str()), &vendor, &product, &version, &crc);
+    CHECK(vendor == 0x0010 && product == 0x0082 && version == 0x0166 && crc == 0xCDAB);
     const std::string before = mapping(board);
     recomp::AddCorrectedMappings("Linux");
     CHECK(mapping(board) == before);
     recomp::AddCorrectedMappings("Windows");
     CHECK(mapping(board).find("leftx:a0") != std::string::npos && mapping(board).find("leftx:h0.4") == std::string::npos);
-    CHECK(SDL_AddGamepadMapping((std::string(board) + ",Mine,a:b7,").c_str()) >= 0);
+    CHECK(SDL_AddGamepadMapping((board + ",Mine,a:b7,").c_str()) >= 0);
     recomp::AddCorrectedMappings("Windows");
     CHECK(mapping(board).find("a:b7") != std::string::npos);
 
@@ -56,8 +59,7 @@ static void TestCorrected() {
     CHECK(id);
     char guid[33];
     SDL_GUIDToString(SDL_GetJoystickGUIDForID(id), guid, sizeof(guid));
-    const std::string line = recomp::kCorrectedWindowsMappings[0];
-    CHECK(SDL_AddGamepadMapping((guid + line.substr(line.find(','))).c_str()) >= 0);
+    CHECK(SDL_AddGamepadMapping((std::string(guid) + "," + recomp::kCorrectedWindowsMappings[0].layout).c_str()) >= 0);
     SDL_Gamepad *pad = SDL_OpenGamepad(id);
     CHECK(pad);
     SDL_Joystick *joy = SDL_GetGamepadJoystick(pad);
