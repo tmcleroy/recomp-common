@@ -5,6 +5,10 @@ a minor version. A port's copy only changes when it runs `tools/sync-common.sh`.
 
 ## Unreleased
 
+- **Launcher: a close button while full screen** (the window has none of its own then): an × at the right end of the Tabs
+  layout's top bar, reached from the tabs with a gamepad, and Close the launcher at the foot of the Sidebar layout.
+- **The games' menu: Restart and Shut down the computer in red words**, as Quit game and Reset all options are, with no
+  red fill.
 - **Full screen as a borderless window** (`borderless.h`, sf3comp's made shared): the Display page's **Full screen as**
   (`display_borderless`: Full screen, Borderless window). `BorderlessWindow` covers the screen with an edgeless window
   for what needs the game in a window (NVIDIA RTX HDR, overlays, recorders, switching windows at once) and puts the
