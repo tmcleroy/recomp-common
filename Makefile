@@ -6,7 +6,7 @@ CC ?= cc
 CXXFLAGS := -std=c++17 -O2 -Wall -Wextra -Wpedantic -Isrc
 B := build
 
-.PHONY: test example launcher launcher-shots audit clean
+.PHONY: test example launcher launcher-no-updates launcher-shots audit clean
 test: $(B)/menu_test $(B)/menu_tabs_test $(B)/i18n_test $(B)/c_test $(B)/settings_test $(B)/settings_c_test $(B)/folders_test $(B)/proxy_test $(B)/update_test $(B)/online_test $(B)/layout_test $(B)/curl_args_test $(B)/menu_buttons_test $(B)/menu_buttons_port_test $(B)/own_shaders_test $(B)/own_shaders_test20 $(B)/menu_turn_test $(B)/frame_delay_test $(B)/report_test $(B)/archive_test $(B)/scene_page_test $(B)/scene_page_test20
 	@$(B)/menu_test
 	@$(B)/menu_tabs_test
@@ -34,6 +34,8 @@ test: $(B)/menu_test $(B)/menu_tabs_test $(B)/i18n_test $(B)/c_test $(B)/setting
 	@if pkg-config --exists sdl3 2> /dev/null; then $(MAKE) -s $(B)/menu_sdl_test && $(B)/menu_sdl_test; else echo "menu_sdl_test: skipped (no SDL 3)"; fi
 	@if pkg-config --exists sdl3 2> /dev/null; then $(MAKE) -s $(B)/arcade_sdl_test && $(B)/arcade_sdl_test; else echo "arcade_sdl_test: skipped (no SDL 3)"; fi
 	@if pkg-config --exists sdl2 2> /dev/null; then $(MAKE) -s $(B)/arcade_sdl2_test && $(B)/arcade_sdl2_test; else echo "arcade_sdl2_test: skipped (no SDL 2)"; fi
+	@if pkg-config --exists sdl3 2> /dev/null; then $(MAKE) -s $(B)/borderless_test && $(B)/borderless_test; else echo "borderless_test: skipped (no SDL 3)"; fi
+	@if pkg-config --exists sdl2 2> /dev/null; then $(MAKE) -s $(B)/borderless_sdl2_test && $(B)/borderless_sdl2_test; else echo "borderless_sdl2_test: skipped (no SDL 2)"; fi
 	@if pkg-config --exists sdl3 2> /dev/null; then $(MAKE) -s $(B)/pad_players_test && $(B)/pad_players_test; else echo "pad_players_test: skipped (no SDL 3)"; fi
 	@if pkg-config --exists sdl3 2> /dev/null; then $(MAKE) -s $(B)/chime_test && $(B)/chime_test; else echo "chime_test: skipped (no SDL 3)"; fi
 	@if pkg-config --exists sdl3 2> /dev/null; then $(MAKE) -s $(B)/gamepads_test && $(B)/gamepads_test; else echo "gamepads_test: skipped (no SDL 3)"; fi
@@ -78,6 +80,14 @@ $(B)/arcade_sdl_test: tests/arcade_sdl_test.cpp src/arcade_sdl.h src/arcade_scre
 $(B)/arcade_sdl2_test: tests/arcade_sdl_test.cpp src/arcade_sdl.h src/arcade_screen.h src/arcade_screen.cpp src/crt_picture.h src/frame_delay.h src/text.h src/sdl2/sdl3_on_sdl2.h
 	@mkdir -p $(B)
 	$(CXX) $(CXXFLAGS) -Isrc/sdl2 $$(pkg-config --cflags sdl2) tests/arcade_sdl_test.cpp src/arcade_screen.cpp $$(pkg-config --libs sdl2) -o $@
+
+# Full screen as a borderless window (src/borderless.h; SDL's dummy video driver), on SDL 3 and on SDL 2 (src/sdl2)
+$(B)/borderless_test: tests/borderless_test.cpp src/borderless.h
+	@mkdir -p $(B)
+	$(CXX) $(CXXFLAGS) $$(pkg-config --cflags sdl3) tests/borderless_test.cpp $$(pkg-config --libs sdl3) -o $@
+$(B)/borderless_sdl2_test: tests/borderless_test.cpp src/borderless.h src/sdl2/sdl3_on_sdl2.h
+	@mkdir -p $(B)
+	$(CXX) $(CXXFLAGS) -Isrc/sdl2 $$(pkg-config --cflags sdl2) tests/borderless_test.cpp $$(pkg-config --libs sdl2) -o $@
 
 $(B)/menu_test: tests/menu_test.cpp src/menu.cpp src/menu.h src/text.h src/i18n.h src/i18n_pt_br.h src/i18n_es.h
 	@mkdir -p $(B)
@@ -182,6 +192,10 @@ $(B)/shot: examples/shot.cpp src/menu.cpp src/menu.h src/menu_layout.h src/text.
 launcher:
 	@cmake -S launcher/example -B $(B)/launcher > /dev/null
 	@cmake --build $(B)/launcher
+# The same with no updates (no LAUNCHER_UPDATE_REPO), as some ports build it: only that it compiles
+launcher-no-updates:
+	@cmake -S launcher/example -B $(B)/launcher-no-updates -DEXAMPLE_NO_UPDATES=ON > /dev/null
+	@cmake --build $(B)/launcher-no-updates --target launcher
 # Its pages as pictures, $(B)/launcher-shots/page0.png.., with no window and no display needed
 launcher-shots: launcher
 	@mkdir -p $(B)/launcher-shots/home

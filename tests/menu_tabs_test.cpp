@@ -8,6 +8,7 @@
 
 #include <cstdio>
 #include <cstdlib>
+#include <fstream>
 #include <map>
 #include <string>
 #include <vector>
@@ -71,7 +72,7 @@ namespace {
 
 int main() {
     const MenuConfig config = Config();
-    CHECK(config.tabs.size() == 9);
+    CHECK(config.tabs.size() == 10); // (System only shown when the launcher offers it: below)
     CHECK(config.bar.size() == 5); // Save, Load, Slot, Reset, Quit
     {
         // The tabs with something on them, around; opened on the first tab's first row
@@ -279,6 +280,50 @@ int main() {
         menu.Configure(with);
         g_values[2] = 0;
         CHECK(menu.Step(2, 1) == "Shader: CRT");
+    }
+    {
+        // Restart and Shut down the computer: no System tab until the launcher names its file (RECOMP_POWER_FILE); then
+        // the last tab, each row wanting a second press (any other press in between puts it down), which writes the
+        // request there and quits the game
+        const std::string file = "build/power-request-test.txt";
+        std::remove(file.c_str());
+        Menu menu;
+        menu.Configure(Config());
+        menu.Open();
+        Press(menu, {kMenuTabPrev});
+        CHECK(TabName(menu, config) == "Cheats");
+        setenv("RECOMP_POWER_FILE", file.c_str(), 1);
+        menu.Configure(Config());
+        menu.Open();
+        Press(menu, {kMenuTabNext});
+        CHECK(TabName(menu, config) == "System");
+        CHECK(Press(menu, {kMenuConfirm}).kind == Menu::Chosen::None); // (Restart: once)
+        CHECK(Press(menu, {kMenuDown, kMenuUp}).kind == Menu::Chosen::None);
+        CHECK(Press(menu, {kMenuConfirm}).kind == Menu::Chosen::None); // (put down in between: once again)
+        CHECK(!std::ifstream(file).good());
+        Press(menu, {kMenuDown});
+        CHECK(Press(menu, {kMenuConfirm}).kind == Menu::Chosen::None); // (Shut down: once)
+        std::vector<uint32_t> pixels(1152 * 672);
+        menu.Draw(pixels.data(), 1152, 672);
+        menu.SetCompact(true);
+        menu.Draw(pixels.data(), 320, 240);
+        CHECK(Press(menu, {kMenuConfirm}).kind == Menu::Chosen::Quit);
+        std::string word;
+        std::ifstream(file) >> word;
+        CHECK(word == "shutdown");
+        Press(menu, {kMenuUp});
+        menu.Open();
+        CHECK(Press(menu, {kMenuConfirm}).kind == Menu::Chosen::None);
+        CHECK(Press(menu, {kMenuConfirm}).kind == Menu::Chosen::Quit);
+        std::ifstream(file) >> word;
+        CHECK(word == "restart");
+        std::remove(file.c_str());
+        unsetenv("RECOMP_POWER_FILE");
+        menu.Configure(Config());
+        menu.Open();
+        Press(menu, {kMenuTabNext});
+        CHECK(TabName(menu, config) == "Game"); // (gone again: past Cheats, around)
+        puts("menu_tabs_test: power rows as they should be");
     }
     return 0;
 }

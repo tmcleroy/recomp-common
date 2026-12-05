@@ -7,6 +7,25 @@ a minor version. A port's copy only changes when it runs `tools/sync-common.sh`.
 
 - **Launcher, Tabs layout: a mod's or a version's own page opens** (its file, its custom soundtrack's folder, its board's
   settings): with its game set up too, the pane's button to it did nothing.
+- **Launcher: a close button while full screen** (the window has none of its own then): an × at the right end of the Tabs
+  layout's top bar, reached from the tabs with a gamepad, and Close the launcher at the foot of the Sidebar layout.
+- **The games' menu: Restart and Shut down the computer in red words**, as Quit game and Reset all options are, with no
+  red fill.
+- **Full screen as a borderless window** (`borderless.h`, sf3comp's made shared): the Display page's **Full screen as**
+  (`display_borderless`: Full screen, Borderless window). `BorderlessWindow` covers the screen with an edgeless window
+  for what needs the game in a window (NVIDIA RTX HDR, overlays, recorders, switching windows at once) and puts the
+  window back where it was; `IsFullScreen` knows either way; `Go` goes full screen and back the way chosen, with an
+  `exclusive` hook for an arcade monitor's mode. Works on SDL 3 and on SDL 2 (src/sdl2). Each port wires it in.
+- **Launcher: a Start up card**, for a computer that does nothing but play, from a pad alone (startup.h): **Open with the
+  computer** (Windows' Run key, a macOS LaunchAgent, a Linux autostart entry; made again with the program's path when it
+  moves), **Launcher full screen**, **Start a game** (one of a collection's, or a port's one game) full screen as soon as
+  the launcher opens, quitting it back to the launcher; and **Restart and shut down**: red Restart and Shut down buttons
+  there, and the same rows on a new last tab of the games' menu, **System** (`MenuRow::Restart`, `MenuRow::Shutdown`,
+  `layout::kTabSystem`), each wanting a second press. The menu shows them only when the launcher names the file to ask in
+  (`RECOMP_POWER_FILE`); a second press writes the request and quits the game the usual way, and the launcher then restarts
+  or shuts down the computer. No port needs any change of its own: a re-sync is all.
+- **Launcher: Card size** (the Tabs layout's game grid, Filter & Sort): Small (the tiles as they were), Medium or Large
+  (`[games] card_size`); a Large tile takes a column alone where two would not fit.
 - **Akishop PS360+ arcade sticks on Windows**: SDL's own layout for the board has no left stick (with the lever set to it,
   only the buttons worked) and gives Down as Down and Right. `AddGamepadMappings` adds a corrected one; a layout the
   player set up is used before it, so one saved wrong before needs Reset to default.

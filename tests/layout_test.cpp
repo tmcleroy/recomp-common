@@ -37,7 +37,8 @@ int main() {
     rows.heads = {layout::kStage};
     rows.actions = {{MenuRow::Action, 1, layout::kInsertCoin, "A coin."}};
     layout::Standard(c, rows);
-    CHECK(c.groups.size() == 5);
+    CHECK(c.groups.size() == 6); // (the last: Restart and Shut down the computer, shown when the launcher offers them)
+    CHECK(c.groups[5].size() == 2 && c.groups[5][0].kind == MenuRow::Restart && c.groups[5][1].kind == MenuRow::Shutdown);
     CHECK(c.groups[0].size() == 4 && c.groups[0][1].title == layout::kDisplay && c.groups[0][3].title == layout::kStage);
     CHECK(c.groups[1][0].title == layout::kModes);
     CHECK(c.groups[2][0].kind == MenuRow::Save);
@@ -48,11 +49,11 @@ int main() {
     CHECK(Find(c, layout::kTraining)->parent == layout::kModes && Find(c, layout::kTraining)->description == "My training.");
     CHECK(Find(c, layout::kDummy)->parent == layout::kTraining);
     CHECK(Find(c, layout::kGame)->rows.size() == 2);
-    // (no states: three groups of rows and the head)
+    // (no states: three groups of rows, the head and the computer's)
     layout::Rows none;
     none.states = false;
     layout::Standard(c, none);
-    CHECK(c.groups.size() == 4);
+    CHECK(c.groups.size() == 5);
     // The speeds: full in the middle, the menu starting there; none faster when the port can't
     layout::Speeds(c);
     CHECK(c.speeds.size() == 13 && c.speeds[static_cast<size_t>(c.normalSpeed)] == "Full");
