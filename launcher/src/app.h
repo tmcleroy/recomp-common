@@ -257,7 +257,8 @@ private:
     void adopt_file(size_t which, const std::string& path, const launcher::FileCheck& file);
     // That folder looked in, once, for the games that have no usable file (on a thread; frame() takes what it found)
     void look_beside();
-    void play(size_t which, const std::vector<std::string>& extra = {});
+    // (full_screen: the game full screen whatever its Display switch says: the Start up card's game)
+    void play(size_t which, const std::vector<std::string>& extra = {}, bool full_screen = false);
     // A collection's: every game's file looked for in a folder (on a thread), or a file or folder given to
     // whichever game takes it
     void find_in(const std::string& path);
@@ -458,6 +459,11 @@ private:
     size_t replay_slot_ = std::string::npos;             // (the game last started with a replay: why it did not start)
     std::map<std::filesystem::path, SDL_Texture*> scene_pictures_;  // (nullptr: can't be read)
     void language_card(float width);
+    // Start up (startup.h): open with the computer, full screen, straight into a game; the computer restarted or shut
+    // down from the games' menu and from here
+    void startup_card(float width);
+    void start_game_step();      // (the Start up card's game, started once its file is checked)
+    void power_after_game();     // (a game's menu asked for the computer to restart or shut down: done)
 
     // The Multi game page (a collection's MultiModes): a mode's choices and games, and the run of one
     void multi_page(float width);
@@ -617,6 +623,9 @@ private:
 #ifdef LAUNCHER_UPDATE_REPO
     std::unique_ptr<launcher::Updater> updater_;
     bool relaunched_ = false;  // (the new version has been started: this one quits)
+    bool start_game_pending_ = false;  // (the Start up card's game, to start when the launcher opens)
+    int power_armed_ = 0;              // (the Start up card's Restart (1) or Shut down (2) pressed once: they want a second)
+    std::string startup_error_;        // (why the Start up card's last change did not take)
 #endif
     int selected_pad_ = 0;
     SDL_JoystickID testing_pad_ = 0;  // (testing_pad())

@@ -5,6 +5,14 @@ a minor version. A port's copy only changes when it runs `tools/sync-common.sh`.
 
 ## Unreleased
 
+- **Launcher: a Start up card**, for a computer that does nothing but play, from a pad alone (startup.h): **Open with the
+  computer** (Windows' Run key, a macOS LaunchAgent, a Linux autostart entry; made again with the program's path when it
+  moves), **Launcher full screen**, **Start a game** (one of a collection's, or a port's one game) full screen as soon as
+  the launcher opens, quitting it back to the launcher; and **Restart and shut down**: red Restart and Shut down buttons
+  there, and the same rows on a new last tab of the games' menu, **System** (`MenuRow::Restart`, `MenuRow::Shutdown`,
+  `layout::kTabSystem`), each wanting a second press. The menu shows them only when the launcher names the file to ask in
+  (`RECOMP_POWER_FILE`); a second press writes the request and quits the game the usual way, and the launcher then restarts
+  or shuts down the computer. No port needs any change of its own: a re-sync is all.
 - **Akishop PS360+ arcade sticks on Windows**: SDL's own layout for the board has no left stick (with the lever set to it,
   only the buttons worked) and gives Down as Down and Right. `AddGamepadMappings` adds a corrected one; a layout the
   player set up is used before it, so one saved wrong before needs Reset to default.
