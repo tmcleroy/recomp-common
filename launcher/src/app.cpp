@@ -1044,6 +1044,18 @@ int App::place_of(Page kind) const {
     return 0;
 }
 
+// A game's row is in the list (and so has a page) only with its series open, and a mod's or a version's only with its
+// game's mods open too
+void App::open_to(size_t which) {
+    if (!slots_[which]->series.empty() && !series_open(slots_[which]->series)) {
+        open_series(slots_[which]->series, true);
+    }
+    const size_t parent = mod_parent(which);
+    if (parent != std::string::npos && !mods_open(slots_[parent]->id)) {
+        open_mods(slots_[parent]->id, true);
+    }
+}
+
 void App::set_page(const std::string& id) {
     if (id == "multi" && !collection_->multi.empty()) {
         page_ = fixed_pages() - (tabbed() ? 2 : 1);
@@ -1054,17 +1066,9 @@ void App::set_page(const std::string& id) {
     if (id == "online" && collection_ && collection_->lobby) {
         page_ = 1;
     }
-    // (a game in a closed series: the series opened; a mod: its game's mods too)
     for (size_t which : titled()) {
-        if (slots_[which]->id != id) {
-            continue;
-        }
-        if (!slots_[which]->series.empty() && !series_open(slots_[which]->series)) {
-            open_series(slots_[which]->series, true);
-        }
-        size_t parent = mod_parent(which);
-        if (parent != std::string::npos && !mods_open(slots_[parent]->id)) {
-            open_mods(slots_[parent]->id, true);
+        if (slots_[which]->id == id) {
+            open_to(which);
         }
     }
     std::vector<Row> list = rows();
@@ -7411,9 +7415,7 @@ void App::top_bar(float width) {
 
 // A game's own page (its file, its board's settings, its place in the list): from the grid's pane
 void App::open_details(size_t which) {
-    if (!slots_[which]->series.empty()) {
-        open_series(slots_[which]->series, true);  // (its row is in the list only with its series open)
-    }
+    open_to(which);
     for (int i = fixed_pages(); i < page_count(); i++) {
         size_t at = 0;
         if (own_page(i, &at) == Page::Title && at == which) {
