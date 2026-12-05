@@ -5,6 +5,8 @@ a minor version. A port's copy only changes when it runs `tools/sync-common.sh`.
 
 ## Unreleased
 
+- **Launcher, Tabs layout: a mod's or a version's own page opens** (its file, its custom soundtrack's folder, its board's
+  settings): with its game set up too, the pane's button to it did nothing.
 - **Launcher: a close button while full screen** (the window has none of its own then): an × at the right end of the Tabs
   layout's top bar, reached from the tabs with a gamepad, and Close the launcher at the foot of the Sidebar layout.
 - **The games' menu: Restart and Shut down the computer in red words**, as Quit game and Reset all options are, with no

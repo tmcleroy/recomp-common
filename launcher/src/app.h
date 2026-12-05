@@ -240,6 +240,7 @@ private:
     std::vector<size_t> with_mods(const std::vector<size_t>& list) const;
     bool mods_open(const std::string& id) const;
     void open_mods(const std::string& id, bool open);
+    void open_to(size_t which);  // (its series and its game's mods opened, so that its row and its page are there)
     // A change to the sidebar's rows (a series opened or closed, a game moved), the page shown staying the one it was
     // (a game's in a series that closes: the series')
     void keep_page(const std::function<void()>& change);
