@@ -6,7 +6,7 @@ CC ?= cc
 CXXFLAGS := -std=c++17 -O2 -Wall -Wextra -Wpedantic -Isrc
 B := build
 
-.PHONY: test example launcher launcher-shots audit clean
+.PHONY: test example launcher launcher-no-updates launcher-shots audit clean
 test: $(B)/menu_test $(B)/menu_tabs_test $(B)/i18n_test $(B)/c_test $(B)/settings_test $(B)/settings_c_test $(B)/folders_test $(B)/proxy_test $(B)/update_test $(B)/online_test $(B)/layout_test $(B)/curl_args_test $(B)/menu_buttons_test $(B)/menu_buttons_port_test $(B)/own_shaders_test $(B)/own_shaders_test20 $(B)/menu_turn_test $(B)/frame_delay_test $(B)/report_test $(B)/archive_test $(B)/scene_page_test $(B)/scene_page_test20
 	@$(B)/menu_test
 	@$(B)/menu_tabs_test
@@ -182,6 +182,10 @@ $(B)/shot: examples/shot.cpp src/menu.cpp src/menu.h src/menu_layout.h src/text.
 launcher:
 	@cmake -S launcher/example -B $(B)/launcher > /dev/null
 	@cmake --build $(B)/launcher
+# The same with no updates (no LAUNCHER_UPDATE_REPO), as some ports build it: only that it compiles
+launcher-no-updates:
+	@cmake -S launcher/example -B $(B)/launcher-no-updates -DEXAMPLE_NO_UPDATES=ON > /dev/null
+	@cmake --build $(B)/launcher-no-updates --target launcher
 # Its pages as pictures, $(B)/launcher-shots/page0.png.., with no window and no display needed
 launcher-shots: launcher
 	@mkdir -p $(B)/launcher-shots/home
