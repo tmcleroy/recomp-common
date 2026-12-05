@@ -5,6 +5,11 @@ a minor version. A port's copy only changes when it runs `tools/sync-common.sh`.
 
 ## Unreleased
 
+- **Full screen as a borderless window** (`borderless.h`, sf3comp's made shared): the Display page's **Full screen as**
+  (`display_borderless`: Full screen, Borderless window). `BorderlessWindow` covers the screen with an edgeless window
+  for what needs the game in a window (NVIDIA RTX HDR, overlays, recorders, switching windows at once) and puts the
+  window back where it was; `IsFullScreen` knows either way; `Go` goes full screen and back the way chosen, with an
+  `exclusive` hook for an arcade monitor's mode. Works on SDL 3 and on SDL 2 (src/sdl2). Each port wires it in.
 - **Launcher: a Start up card**, for a computer that does nothing but play, from a pad alone (startup.h): **Open with the
   computer** (Windows' Run key, a macOS LaunchAgent, a Linux autostart entry; made again with the program's path when it
   moves), **Launcher full screen**, **Start a game** (one of a collection's, or a port's one game) full screen as soon as
