@@ -34,6 +34,8 @@ test: $(B)/menu_test $(B)/menu_tabs_test $(B)/i18n_test $(B)/c_test $(B)/setting
 	@if pkg-config --exists sdl3 2> /dev/null; then $(MAKE) -s $(B)/menu_sdl_test && $(B)/menu_sdl_test; else echo "menu_sdl_test: skipped (no SDL 3)"; fi
 	@if pkg-config --exists sdl3 2> /dev/null; then $(MAKE) -s $(B)/arcade_sdl_test && $(B)/arcade_sdl_test; else echo "arcade_sdl_test: skipped (no SDL 3)"; fi
 	@if pkg-config --exists sdl2 2> /dev/null; then $(MAKE) -s $(B)/arcade_sdl2_test && $(B)/arcade_sdl2_test; else echo "arcade_sdl2_test: skipped (no SDL 2)"; fi
+	@if pkg-config --exists sdl3 2> /dev/null; then $(MAKE) -s $(B)/borderless_test && $(B)/borderless_test; else echo "borderless_test: skipped (no SDL 3)"; fi
+	@if pkg-config --exists sdl2 2> /dev/null; then $(MAKE) -s $(B)/borderless_sdl2_test && $(B)/borderless_sdl2_test; else echo "borderless_sdl2_test: skipped (no SDL 2)"; fi
 	@if pkg-config --exists sdl3 2> /dev/null; then $(MAKE) -s $(B)/pad_players_test && $(B)/pad_players_test; else echo "pad_players_test: skipped (no SDL 3)"; fi
 	@if pkg-config --exists sdl3 2> /dev/null; then $(MAKE) -s $(B)/chime_test && $(B)/chime_test; else echo "chime_test: skipped (no SDL 3)"; fi
 	@if pkg-config --exists sdl3 2> /dev/null; then $(MAKE) -s $(B)/gamepads_test && $(B)/gamepads_test; else echo "gamepads_test: skipped (no SDL 3)"; fi
@@ -78,6 +80,14 @@ $(B)/arcade_sdl_test: tests/arcade_sdl_test.cpp src/arcade_sdl.h src/arcade_scre
 $(B)/arcade_sdl2_test: tests/arcade_sdl_test.cpp src/arcade_sdl.h src/arcade_screen.h src/arcade_screen.cpp src/crt_picture.h src/frame_delay.h src/text.h src/sdl2/sdl3_on_sdl2.h
 	@mkdir -p $(B)
 	$(CXX) $(CXXFLAGS) -Isrc/sdl2 $$(pkg-config --cflags sdl2) tests/arcade_sdl_test.cpp src/arcade_screen.cpp $$(pkg-config --libs sdl2) -o $@
+
+# Full screen as a borderless window (src/borderless.h; SDL's dummy video driver), on SDL 3 and on SDL 2 (src/sdl2)
+$(B)/borderless_test: tests/borderless_test.cpp src/borderless.h
+	@mkdir -p $(B)
+	$(CXX) $(CXXFLAGS) $$(pkg-config --cflags sdl3) tests/borderless_test.cpp $$(pkg-config --libs sdl3) -o $@
+$(B)/borderless_sdl2_test: tests/borderless_test.cpp src/borderless.h src/sdl2/sdl3_on_sdl2.h
+	@mkdir -p $(B)
+	$(CXX) $(CXXFLAGS) -Isrc/sdl2 $$(pkg-config --cflags sdl2) tests/borderless_test.cpp $$(pkg-config --libs sdl2) -o $@
 
 $(B)/menu_test: tests/menu_test.cpp src/menu.cpp src/menu.h src/text.h src/i18n.h src/i18n_pt_br.h src/i18n_es.h
 	@mkdir -p $(B)
