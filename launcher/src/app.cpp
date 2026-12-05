@@ -8150,6 +8150,20 @@ void App::library_grid(float width) {
                     }
                 }
             }
+            // Card size: the games' tiles small (as they always were), medium or large ([games] card_size)
+            {
+                static const char* const kSizes[][2] = {{"", "Small"}, {"medium", "Medium"}, {"large", "Large"}};
+                const std::string size = prefs_.get("games", "card_size");
+                heading("CARD SIZE");
+                for (const auto& one : kSizes) {
+                    ImGui::PushID(one[0]);
+                    if (pill("##card-size", Tr(one[1]), size == one[0]) && size != one[0]) {
+                        prefs_.set("games", "card_size", one[0]);
+                        prefs_.save();
+                    }
+                    ImGui::PopID();
+                }
+            }
             line_y += px(48);
         }
         ImGui::SetCursorScreenPos(ImVec2(start.x, start.y + line_y + px(6)));
@@ -8285,7 +8299,11 @@ void App::library_grid(float width) {
     ImGui::BeginChild("##grid", ImVec2(grid, beside ? avail : avail - pane_h - px(16)), ImGuiChildFlags_NavFlattened);
     {
         const float gap = px(14);
-        const int columns = std::max(2, static_cast<int>((grid - px(12) + gap) / (px(230) + gap)));
+        // (the narrowest a tile may be: Small, as tiles always were, then Medium and Large ([games] card_size); a Large tile
+        // fills a column alone where two would not fit)
+        const std::string card_size = prefs_.get("games", "card_size");
+        const float least = card_size == "large" ? px(440) : card_size == "medium" ? px(320) : px(230);
+        const int columns = std::max(card_size.empty() ? 2 : 1, static_cast<int>((grid - px(12) + gap) / (least + gap)));
         const float tile_w = std::floor((grid - px(12) - gap * (columns - 1)) / columns);
         const float picture_h = std::round(tile_w * 0.58f);
         const float tile_h = picture_h + px(58);

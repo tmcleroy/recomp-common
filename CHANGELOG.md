@@ -13,6 +13,8 @@ a minor version. A port's copy only changes when it runs `tools/sync-common.sh`.
   `layout::kTabSystem`), each wanting a second press. The menu shows them only when the launcher names the file to ask in
   (`RECOMP_POWER_FILE`); a second press writes the request and quits the game the usual way, and the launcher then restarts
   or shuts down the computer. No port needs any change of its own: a re-sync is all.
+- **Launcher: Card size** (the Tabs layout's game grid, Filter & Sort): Small (the tiles as they were), Medium or Large
+  (`[games] card_size`); a Large tile takes a column alone where two would not fit.
 - **Akishop PS360+ arcade sticks on Windows**: SDL's own layout for the board has no left stick (with the lever set to it,
   only the buttons worked) and gives Down as Down and Right. `AddGamepadMappings` adds a corrected one; a layout the
   player set up is used before it, so one saved wrong before needs Reset to default.

@@ -608,6 +608,10 @@ inline constexpr Entry kPortuguese[] = {
     {"Press again: shut down", "De novo: desligar"},
     {"Restart", "Reiniciar"},
     {"None", "Nenhum"},
+    {"CARD SIZE", "TAMANHO DOS CARTÕES"},
+    {"Small", "Pequeno"},
+    {"Medium", "Médio"},
+    {"Large", "Grande"},
 };
 
 } // namespace recomp::i18n
