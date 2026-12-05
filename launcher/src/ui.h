@@ -35,7 +35,7 @@ struct Palette {
 };
 
 // (Notice, NoticeQuiet: buttons on a strip of notice_color(), the first filled, the second only outlined)
-enum class Kind { Primary, Secondary, Ghost, Notice, NoticeQuiet };
+enum class Kind { Primary, Secondary, Ghost, Notice, NoticeQuiet, Danger };
 enum class Font { Regular, Semibold };
 
 namespace size {

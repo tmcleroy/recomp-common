@@ -38,6 +38,7 @@
 #include "run_program.h"
 #include "countries.h"
 #include "flags.h"
+#include "startup.h"
 #include "steam.h"
 #include "ui.h"
 
@@ -199,6 +200,7 @@ struct Target {
     bool version = false;
     std::string mod_author, mod_url;
     std::filesystem::path folder;
+    bool full_screen = false;  // (the game full screen, its Display switch as it is: the Start up card's game)
 };
 
 std::vector<Target> targets() {
@@ -271,6 +273,9 @@ std::vector<std::string> arguments_for(const recomp::Ini& prefs, const Target& t
     launch.file_version = prefs.get(target.file_section, std::string(about.file_key) + "_version");
     launch.folder = target.folder;
     launch.on = [&](const char* key) {
+        if (target.full_screen && std::strcmp(key, "fullscreen") == 0) {
+            return true;
+        }
         for (const launcher::Toggle& toggle : about.display) {
             if (std::strcmp(toggle.key, key) == 0) {
                 // (a switch that needs another is only on with it)
@@ -298,6 +303,9 @@ std::vector<std::string> arguments_for(const recomp::Ini& prefs, const Target& t
     set_variable("RECOMP_LAUNCHER_INI", prefs.path().u8string());
     set_variable("RECOMP_LAUNCHER_VIDEO", target.video_section);
     set_variable("RECOMP_LAUNCHER_GLOBAL", global);
+    // (the games' menu offers Restart and Shut down the computer, writing the request here: the Start up card's)
+    set_variable("RECOMP_POWER_FILE",
+                 prefs.get("launcher", "power_menu") == "1" ? launcher::power_request_file(prefs.path().parent_path()).u8string() : std::string());
     if (about.mute_argument && prefs.get("audio", "muted") == "1") {
         arguments.push_back(about.mute_argument);
     }
@@ -638,12 +646,21 @@ int play_directly(const std::string& id, const std::vector<std::string>& extra) 
     launcher::rotate_logs(target->folder / "logs");  // (the runs before kept: report.h)
     std::vector<std::string> arguments = arguments_for(prefs, *target);
     arguments.insert(arguments.end(), extra.begin(), extra.end());
+    launcher::take_power_request(prefs.path().parent_path());  // (one left from before: not this game's)
     if (!game.start(program_path(target->exe), arguments, target->folder, message, target->folder / "logs" / "game.log")) {
         say(SDL_MESSAGEBOX_ERROR, target->name, message);
         return 1;
     }
     while (game.running()) {
         SDL_Delay(100);
+    }
+    // (its menu's Restart or Shut down the computer: the game has quit as it always does, and now the computer)
+    if (const launcher::Power asked = launcher::take_power_request(prefs.path().parent_path()); asked != launcher::Power::None) {
+        std::string why;
+        if (!launcher::power(asked, why)) {
+            say(SDL_MESSAGEBOX_ERROR, LAUNCHER_GAME_NAME, why);
+        }
+        return 0;
     }
     // (stopped with an error: no launcher window is open to say so, so a box says what to send and where)
     const int code = game.exit_code();
@@ -1865,7 +1882,7 @@ void App::look_beside() {
     });
 }
 
-void App::play(size_t which, const std::vector<std::string>& extra) {
+void App::play(size_t which, const std::vector<std::string>& extra, bool full_screen) {
     Slot& one = *slots_[which];
     if (one.game.running()) {
         return;  // (one of each game at a time: a second would share its settings and saves)
@@ -1891,8 +1908,10 @@ void App::play(size_t which, const std::vector<std::string>& extra) {
     target.file_section = one.file_section;
     target.video_section = one.video_section;
     target.folder = one.folder;
+    target.full_screen = full_screen;
     std::vector<std::string> arguments = arguments_for(prefs_, target);
     arguments.insert(arguments.end(), extra.begin(), extra.end());
+    launcher::take_power_request(folder_);  // (one left from before: not this game's)
     one.stopped_log.clear();
     one.stopped_reason.clear();
     // (seen as running from here: a game that stops before the next frame still has its end noticed, and its log kept)
@@ -2301,9 +2320,11 @@ void App::frame() {
             if (multi_.mode >= 0 && multi_.at < multi_.games.size() && multi_.games[multi_.at] == which) {
                 multi_after(one.game.exit_code() == collection_->multi[static_cast<size_t>(multi_.mode)].next_code);
             }
+            power_after_game();
         }
         one.was_running = one.game.running();
     }
+    start_game_step();
 #ifdef LAUNCHER_UPDATE_REPO
     // The new version installed: it is started, and this one quits (not for pictures, which start nothing)
     if (interactive_ && !relaunched_ && updater_->status().state == launcher::Updater::State::Installed && updater_->relaunch()) {
@@ -2361,6 +2382,13 @@ bool App::scroll_sidebar(float x, float by) {
 void App::set_interactive() {
     interactive_ = true;
     show_focus_ = SDL_HasGamepad();
+    // The Start up card's: the launcher full screen, its sign-in entry made again for wherever it now is, and its game
+    if (prefs_.get("launcher", "fullscreen") == "1") {
+        SDL_SetWindowFullscreen(window_, true);
+    }
+    launcher::refresh_starts_with_computer();
+    launcher::take_power_request(folder_);  // (one left from before: not for now)
+    start_game_pending_ = !prefs_.get("launcher", "start_game").empty();
 #ifdef LAUNCHER_UPDATE_REPO
     if (prefs_.get("update", "check") != "0" && updater_->status().state == launcher::Updater::State::Idle) {
         updater_->check();
@@ -4536,6 +4564,7 @@ void App::game_page(float width) {
     board_card(0, width);
     play_cards(0, width, ready);
     language_card(width);
+    startup_card(width);
     files_card(width);
 }
 
@@ -4566,6 +4595,147 @@ void App::language_card(float width) {
             }
         });
     card.end();
+}
+
+// Start up (startup.h): for a computer that does nothing but play, from a pad alone. The launcher opened when the player
+// signs in, full screen, straight into a game (full screen; quitting it comes back here); the computer restarted or
+// shut down from the games' menu (its System tab) and from here, each asking for a second press.
+void App::startup_card(float width) {
+    const ui::Palette& p = ui::palette();
+    ui::gap(36);
+    ui::text("START UP", Font::Semibold, ui::size::kDetail, p.secondary);
+    ui::gap(10);
+    Card card(width);
+    if (launcher::can_start_with_computer()) {
+        bool on = launcher::starts_with_computer();
+        row(width, "Open with the computer", "Opens the launcher when you sign in to the computer.", 42.0f, 24.0f, [&] {
+            if (ui::toggle("##startup_with_computer", on) && interactive_) {
+                startup_error_.clear();
+                launcher::set_starts_with_computer(!on, startup_error_);
+            }
+        });
+        inset_separator(width);
+    }
+    {
+        bool on = prefs_.get("launcher", "fullscreen") == "1";
+        row(width, "Launcher full screen", "Opens the launcher filling the screen.", 42.0f, 24.0f, [&] {
+            if (ui::toggle("##startup_fullscreen", on)) {
+                prefs_.set("launcher", "fullscreen", on ? "0" : "1");
+                prefs_.save();
+                if (interactive_) {
+                    SDL_SetWindowFullscreen(window_, !on);
+                }
+            }
+        });
+    }
+    inset_separator(width);
+    {
+        // (a port's one game is "1"; a collection's, its id)
+        std::vector<std::string> names = {Tr("None")};
+        std::vector<std::string> ids = {""};
+        for (const auto& one : slots_) {
+            if (!collection_ || one->has_program()) {
+                names.push_back(collection_ ? one->name : std::string(Tr("Play")));
+                ids.push_back(collection_ ? one->id : std::string("1"));
+            }
+        }
+        const std::string chosen = prefs_.get("launcher", "start_game");
+        int index = 0;
+        for (size_t i = 0; i < ids.size(); i++) {
+            index = ids[i] == chosen ? static_cast<int>(i) : index;
+        }
+        row(width, collection_ ? "Start a game" : "Start the game",
+            "Starts it full screen as soon as the launcher opens. Quitting it comes back to the launcher.", 220.0f, 36.0f, [&] {
+                if (ui::dropdown("##startup_game", names, index, 220.0f)) {
+                    prefs_.set("launcher", "start_game", ids[static_cast<size_t>(index)]);
+                    prefs_.save();
+                }
+            });
+    }
+    inset_separator(width);
+    const bool power_menu = prefs_.get("launcher", "power_menu") == "1";
+    row(width, "Restart and shut down", "Restart and Shut down the computer in the game's menu (its System tab) and here, each asking for a second press.",
+        42.0f, 24.0f, [&] {
+            if (ui::toggle("##startup_power", power_menu)) {
+                prefs_.set("launcher", "power_menu", power_menu ? "0" : "1");
+                prefs_.save();
+                power_armed_ = 0;
+            }
+        });
+    if (power_menu) {
+        inset_separator(width);
+        row(width, "The computer", power_armed_ ? "Press again to go on, or anything else to stay." : "Quits the launcher too.", 352.0f, 36.0f,
+            [&] {
+                // (the ids after ###: the same button, its words changed, so that the ring stays on it)
+                const int was = power_armed_;
+                bool near = false;  // (the one pressed once still has the ring or the mouse: else it is put down)
+                if (ui::button(was == 1 ? "Press again: restart###power_restart" : "Restart###power_restart", Kind::Danger, 170.0f)) {
+                    power_armed_ = was == 1 ? 0 : 1;
+                    if (was == 1 && interactive_) {
+                        startup_error_.clear();
+                        launcher::power(launcher::Power::Restart, startup_error_);
+                    }
+                }
+                near = near || (was == 1 && (ImGui::IsItemFocused() || ImGui::IsItemHovered()));
+                ImGui::SameLine(0, px(12));
+                if (ui::button(was == 2 ? "Press again: shut down###power_shutdown" : "Shut down###power_shutdown", Kind::Danger, 170.0f)) {
+                    power_armed_ = was == 2 ? 0 : 2;
+                    if (was == 2 && interactive_) {
+                        startup_error_.clear();
+                        launcher::power(launcher::Power::Shutdown, startup_error_);
+                    }
+                }
+                near = near || (was == 2 && (ImGui::IsItemFocused() || ImGui::IsItemHovered()));
+                if (was && power_armed_ == was && !near) {
+                    power_armed_ = 0;
+                }
+            });
+    }
+    card.end();
+    if (!startup_error_.empty()) {
+        ui::gap(10);
+        ui::text(startup_error_.c_str(), Font::Regular, ui::size::kDetail, p.danger, width);
+    }
+}
+
+// The Start up card's game, once, when the launcher opens: started as soon as its file is checked and usable (given up
+// after a while without one, so that the launcher is left as it is)
+void App::start_game_step() {
+    if (!start_game_pending_ || !interactive_) {
+        return;
+    }
+    static const Uint64 opened = SDL_GetTicks();
+    const std::string id = prefs_.get("launcher", "start_game");
+    size_t which = slots_.size();
+    for (size_t i = 0; i < slots_.size(); i++) {
+        if (collection_ ? slots_[i]->id == id : id == "1") {
+            which = i;
+        }
+    }
+    if (which == slots_.size() || SDL_GetTicks() - opened > 15000) {
+        start_game_pending_ = false;
+        return;
+    }
+    Slot& one = *slots_[which];
+    bool usable;
+    {
+        std::lock_guard<std::mutex> lock(mutex_);
+        usable = !one.checking && one.file.usable();
+    }
+    if (!usable || !one.has_program() || any_running()) {
+        return;
+    }
+    start_game_pending_ = false;
+    play(which, {}, true);
+}
+
+// A game's menu asked for the computer to restart or shut down (startup.h): the game has quit, so now the computer
+void App::power_after_game() {
+    const launcher::Power asked = launcher::take_power_request(folder_);
+    if (asked != launcher::Power::None && interactive_) {
+        startup_error_.clear();
+        launcher::power(asked, startup_error_);
+    }
 }
 
 // The port's notice (Description::notice), highlighted as an invitation is, its button opening the port's page
@@ -4802,6 +4972,7 @@ void App::library_page(float width) {
     tools_card(width);
     global_display_card(width);
     language_card(width);
+    startup_card(width);
     files_card(width);
 }
 
@@ -6303,6 +6474,7 @@ void App::features_page(float width) {
         update_card(width, true, true);  // (first, new version or not: below the features nobody saw it)
 #endif
         language_card(width);  // (every game's: at the top, not below the features)
+        startup_card(width);
         ui::gap(24);
     }
 
@@ -7978,6 +8150,20 @@ void App::library_grid(float width) {
                     }
                 }
             }
+            // Card size: the games' tiles small (as they always were), medium or large ([games] card_size)
+            {
+                static const char* const kSizes[][2] = {{"", "Small"}, {"medium", "Medium"}, {"large", "Large"}};
+                const std::string size = prefs_.get("games", "card_size");
+                heading("CARD SIZE");
+                for (const auto& one : kSizes) {
+                    ImGui::PushID(one[0]);
+                    if (pill("##card-size", Tr(one[1]), size == one[0]) && size != one[0]) {
+                        prefs_.set("games", "card_size", one[0]);
+                        prefs_.save();
+                    }
+                    ImGui::PopID();
+                }
+            }
             line_y += px(48);
         }
         ImGui::SetCursorScreenPos(ImVec2(start.x, start.y + line_y + px(6)));
@@ -8113,7 +8299,11 @@ void App::library_grid(float width) {
     ImGui::BeginChild("##grid", ImVec2(grid, beside ? avail : avail - pane_h - px(16)), ImGuiChildFlags_NavFlattened);
     {
         const float gap = px(14);
-        const int columns = std::max(2, static_cast<int>((grid - px(12) + gap) / (px(230) + gap)));
+        // (the narrowest a tile may be: Small, as tiles always were, then Medium and Large ([games] card_size); a Large tile
+        // fills a column alone where two would not fit)
+        const std::string card_size = prefs_.get("games", "card_size");
+        const float least = card_size == "large" ? px(440) : card_size == "medium" ? px(320) : px(230);
+        const int columns = std::max(card_size.empty() ? 2 : 1, static_cast<int>((grid - px(12) + gap) / (least + gap)));
         const float tile_w = std::floor((grid - px(12) - gap * (columns - 1)) / columns);
         const float picture_h = std::round(tile_w * 0.58f);
         const float tile_h = picture_h + px(58);

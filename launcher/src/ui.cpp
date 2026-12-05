@@ -403,6 +403,10 @@ bool button(const char* label, Kind kind, float width, bool enabled, float heigh
         fill = fade(notice_ink(), 0.16f * hover);
         ink = notice_ink();
         break;
+    case Kind::Danger:  // (red, white words: the computer's Restart and Shut down)
+        fill = mix(IM_COL32(196, 40, 32, 255), IM_COL32(222, 56, 44, 255), hover);
+        ink = IM_COL32(255, 255, 255, 255);
+        break;
     }
     const bool on_notice = kind == Kind::Notice || kind == Kind::NoticeQuiet;
     float alpha = enabled ? 1.0f : 0.4f;
