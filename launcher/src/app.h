@@ -459,6 +459,17 @@ private:
     std::filesystem::path scene_opened_;                 // (the scene being opened)
     std::string scene_error_;
     size_t replay_slot_ = std::string::npos;             // (the game last started with a replay: why it did not start)
+    // A replay being made into a video (Collection::export_argument), by its game's program with no window: one at a time
+    struct Exporting {
+        size_t slot = std::string::npos;  // (npos: none)
+        std::filesystem::path replay, video;
+        int percent = 0;
+        Uint64 read = 0;                  // (when its log was last read for how far it is)
+    };
+    Exporting exporting_;
+    std::map<std::filesystem::path, bool> videos_made_;  // (a replay's video there or not, as last looked: forgotten when lists change)
+    static std::filesystem::path replay_video(const std::filesystem::path& replay);
+    void export_button(const SavedReplay& one, bool running);
     std::map<std::filesystem::path, SDL_Texture*> scene_pictures_;  // (nullptr: can't be read)
     void language_card(float width);
     // Start up (startup.h): open with the computer, full screen, straight into a game; the computer restarted or shut
