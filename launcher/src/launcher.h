@@ -354,6 +354,9 @@ struct CollectionGame {
     // has the patched set's checksums, not the patch), or nullptr. Shown with it in the Library's pane.
     const char *mod_author = nullptr;
     const char *mod_url = nullptr;
+    // What its cover is looked for by on SteamGridDB (covers.h), when that is not `name` ("Darkstalkers 3" for a game
+    // listed there under another name); nullptr: `name`. A mod or a version shows its game's cover and is not looked for.
+    const char *cover_name = nullptr;
 };
 
 // A choice of a multi-game mode's: a row of its card on the Multi game page, kept in launcher.ini under
