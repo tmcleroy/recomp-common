@@ -5,6 +5,9 @@ a minor version. A port's copy only changes when it runs `tools/sync-common.sh`.
 
 ## Unreleased
 
+- **Launcher: a cover from another repository**: a cover's name may be its whole address (`https://…/Named_Boxarts/Dolphin
+  Blue`), for a game whose art is in another thumbnail repository than the rest of its collection's (naomicomp's
+  Atomiswave games); the file's name is encoded as any other's.
 - **Launcher: a choice of covers** (a player's ask, 2026-12-07): a game's `CollectionGame::cover_name` may name several
   covers apart by `||`; each is downloaded (`covers/downloaded/<id>.png`, `<id>-2.png`..), and the game's pane in the
   Library has **Cover** with < and > through them while Pictures > Cover shows (`[covers] <id>`, from 1). The player's

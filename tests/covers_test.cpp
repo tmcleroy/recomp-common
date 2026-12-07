@@ -9,6 +9,9 @@ int main() {
     assert(launcher::url_encoded("Street Fighter Alpha 3: Max/x") == "Street%20Fighter%20Alpha%203%3A%20Max%2Fx");
     assert(launcher::cover_url("https://x/Named_Boxarts/", "Ghouls'n Ghosts (World)") == "https://x/Named_Boxarts/Ghouls%27n%20Ghosts%20%28World%29.png");
     assert(launcher::cover_url("https://x/Named_Boxarts", "1944_ The Loop Master") == "https://x/Named_Boxarts/1944_%20The%20Loop%20Master.png");
+    // (a cover named by its whole address, in another repository: its own folder, the file's name encoded, .png or not)
+    assert(launcher::cover_url("https://x/A/", "https://y/Atomiswave/master/Named_Boxarts/Dolphin Blue") == "https://y/Atomiswave/master/Named_Boxarts/Dolphin%20Blue.png");
+    assert(launcher::cover_url("https://x/A/", "https://y/B/Fist Of The North Star.png") == "https://y/B/Fist%20Of%20The%20North%20Star.png");
     std::cout << "ok: a cover's address\n";
     // (the player's own first, else the one downloaded)
     const std::filesystem::path dir = std::filesystem::temp_directory_path() / "covers_test";
