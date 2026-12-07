@@ -572,20 +572,20 @@ private:
         bool title = false;  // (the game's title, Collection::title_picture: shown whole)
         bool whole = false;  // (shown whole on it blurred: a title, or a game's picture with Pictures > Cover and no cover)
         bool cover = false;  // (the game's cover, covers.h)
+        bool wide = false;   // (a cover far wider than 2:3: shown whole as well)
         Uint64 looked = 0;
     };
     std::map<std::string, Picture> pictures_;
     bool title_pictures() const;
     bool cover_pictures() const;  // (Filter & Sort > Pictures > Cover: tall tiles, covers.h)
-    // Covers (covers.h): the Tools tab's card, and the fetch from SteamGridDB on a thread of its own, a game at a time
+    // Covers (covers.h): the Tools tab's card, and the download of the others (Collection::covers_url) on a thread of its own, a game at a time
     void covers_card(float width);
     void start_covers(bool again);
     void covers_step();
-    char covers_key_[80] = {};
     std::thread covers_thread_;
+    bool covers_asked_ = false;  // (downloaded once a run by itself, the first time the Library shows covers)
     std::atomic<bool> covers_running_{false}, covers_stop_{false};
-    int covers_seen_ = -1;          // (covers_done_ when the tiles last looked again)
-    bool covers_key_read_ = false;  // (covers_key_ from launcher.ini, when the card first shows)
+    int covers_seen_ = -1;  // (covers_done_ when the tiles last looked again)
     std::atomic<int> covers_done_{0}, covers_got_{0}, covers_missing_{0}, covers_total_{0};
     std::string covers_note_;  // (under mutex_: how the last fetch ended, or why it stopped)
     std::filesystem::path folder_;          // the player's (a collection's: its own, with its launcher.ini)

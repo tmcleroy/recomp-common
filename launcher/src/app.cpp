@@ -5385,26 +5385,26 @@ void App::tools_card(float width) {
 
 // ---- Covers (covers.h) ---------------------------------------------------------------------------
 
-// Fetches every game's cover from SteamGridDB that it has none of (`again`: every game's, fetched again), a game at a
-// time, on a thread of its own; the player's own covers are never fetched over
+// Downloads every game's cover from where the collection says (Collection::covers_url) that it has none of (`again`:
+// every downloaded one again), a game at a time, on a thread of its own; the player's own covers are never fetched over
 void App::start_covers(bool again) {
-    if (covers_running_ || !covers_key_[0]) {
+    if (covers_running_ || !collection_ || !collection_->covers_url) {
         return;
     }
     if (covers_thread_.joinable()) {
         covers_thread_.join();
     }
     const std::filesystem::path covers = launcher::covers_folder(folder_);
-    std::vector<std::pair<std::string, std::string>> games;  // (id, what is searched for)
+    std::vector<std::pair<std::string, std::string>> games;  // (id, its cover's address)
     for (const auto& one : slots_) {
-        if (one->id.empty() || !one->mod_of.empty()) {
+        if (one->id.empty() || !one->mod_of.empty() || one->cover_name.empty()) {
             continue;  // (a mod or a version shows its game's)
         }
         const std::filesystem::path have = launcher::find_cover(covers, one->id);
-        if (!have.empty() && (!again || have != launcher::fetched_cover(covers, one->id))) {
+        if (!have.empty() && (!again || have != launcher::downloaded_cover(covers, one->id))) {
             continue;
         }
-        games.emplace_back(one->id, one->cover_name.empty() ? one->name : one->cover_name);
+        games.emplace_back(one->id, launcher::cover_url(collection_->covers_url, one->cover_name));
     }
     {
         std::lock_guard<std::mutex> lock(mutex_);
@@ -5412,23 +5412,25 @@ void App::start_covers(bool again) {
     }
     covers_done_ = covers_got_ = covers_missing_ = 0;
     covers_total_ = static_cast<int>(games.size());
+    if (games.empty()) {
+        return;
+    }
     covers_stop_ = false;
     covers_running_ = true;
-    const std::string key = covers_key_;
-    covers_thread_ = std::thread([this, games, key, covers] {
+    covers_thread_ = std::thread([this, games, covers] {
         std::string stopped;
-        for (const auto& [id, name] : games) {
+        for (const auto& game : games) {
             if (stopping_ || covers_stop_) {
                 break;
             }
             std::string error;
-            const launcher::Fetched got = launcher::fetch_cover(key, name, launcher::fetched_cover(covers, id), error);
-            if (got == launcher::Fetched::Got) {
+            const launcher::Downloaded got = launcher::download_cover(game.second, launcher::downloaded_cover(covers, game.first), error);
+            if (got == launcher::Downloaded::Got) {
                 covers_got_++;
-            } else if (got == launcher::Fetched::NotFound) {
+            } else if (got == launcher::Downloaded::NotFound) {
                 covers_missing_++;
             } else {
-                stopped = error;  // (a key it does not take, or no answer: the rest would be the same)
+                stopped = error;  // (no answer: the rest would be the same)
                 break;
             }
             covers_done_++;
@@ -5441,8 +5443,15 @@ void App::start_covers(bool again) {
     });
 }
 
-// The fetch's thread, ended; the tiles' pictures looked for again while it fetches
+// The download's thread, ended; the tiles' pictures looked for again while it downloads. The first time in a run that
+// the Library shows covers, those missing are downloaded by themselves.
 void App::covers_step() {
+#ifndef __ANDROID__
+    if (!covers_asked_ && cover_pictures() && collection_->covers_url) {
+        covers_asked_ = true;
+        start_covers(false);
+    }
+#endif
     if (covers_done_ != covers_seen_) {
         covers_seen_ = covers_done_;
         for (auto& picture : pictures_) {
@@ -5457,25 +5466,21 @@ void App::covers_step() {
     }
 }
 
-// The Tools tab's Covers card: the folder of the player's own covers, and SteamGridDB's, with their key
+// The Tools tab's Covers card: the folder of the player's own covers, and the download of the others
 void App::covers_card(float width) {
     if (!collection_) {
         return;
     }
     const ui::Palette& p = ui::palette();
     const std::filesystem::path covers = launcher::covers_folder(folder_);
-    if (!covers_key_read_) {
-        covers_key_read_ = true;
-        std::snprintf(covers_key_, sizeof(covers_key_), "%s", prefs_.get("covers", "steamgriddb_key").c_str());
-    }
     ui::gap(24);
     ui::text("COVERS", Font::Semibold, ui::size::kDetail, p.secondary);
     ui::gap(10);
     Card card(width);
 #ifndef __ANDROID__
     row(width, "Your own covers",
-        "A PNG named after a game (the folder's games.txt lists each one's name, as sf2.png) is its cover. Tall ones look best, "
-        "2:3, as 600 x 900. Shown with Filter & Sort > Pictures > Cover.",
+        "A PNG named after a game (the folder's games.txt lists each one's name, as sf2.png) is its cover, in place of any other. "
+        "Tall ones look best, 2:3, as 600 x 900. Shown with Filter & Sort > Pictures > Cover.",
         110.0f, 36.0f, [&] {
             if (ui::button("Show", Kind::Secondary, 110.0f) && interactive_) {
                 std::error_code error;
@@ -5491,56 +5496,46 @@ void App::covers_card(float width) {
                 SDL_OpenURL(file_url(covers).c_str());
             }
         });
-    inset_separator(width);
-    row(width, "SteamGridDB key",
-        "Covers can be fetched from SteamGridDB, a site where players share game art. Nothing is fetched without your own key "
-        "(free, from its Preferences > API page). The art is the site's and its owners', and is not part of this launcher.",
-        190.0f, 36.0f, [&] {
-            if (ui::text_field("##covers_key", covers_key_, sizeof(covers_key_), "API key", 190.0f)) {
-                prefs_.set("covers", "steamgriddb_key", covers_key_);
-                prefs_.save();
-            }
-        });
-    inset_separator(width);
-    std::string detail = "Fetches a cover for each game without one of your own. A game it finds none for shows its other picture.";
-    std::string note;
-    {
-        std::lock_guard<std::mutex> lock(mutex_);
-        note = covers_note_;
-    }
-    if (covers_running_) {
-        detail = TrFormat("{} of {} games", {std::to_string(covers_done_.load()), std::to_string(covers_total_.load())});
-    } else if (covers_total_ > 0 || !note.empty()) {
-        detail = TrFormat("Fetched {} covers; {} games have none there.", {std::to_string(covers_got_.load()), std::to_string(covers_missing_.load())});
-        if (!note.empty()) {
-            detail += " " + TrFormat("Stopped: {}.", {Tr(note)});
+    if (collection_->covers_url) {
+        inset_separator(width);
+        std::string detail = TrFormat("The games' covers are downloaded from {} when the Library first shows covers. They are "
+                                      "not part of this launcher.",
+                                      {Tr(collection_->covers_from)});
+        std::string note;
+        {
+            std::lock_guard<std::mutex> lock(mutex_);
+            note = covers_note_;
         }
+        if (covers_running_) {
+            detail = TrFormat("{} of {} games", {std::to_string(covers_done_.load()), std::to_string(covers_total_.load())});
+        } else if (covers_total_ > 0 || !note.empty()) {
+            detail = TrFormat("Downloaded {} covers; {} games have none there.", {std::to_string(covers_got_.load()), std::to_string(covers_missing_.load())});
+            if (!note.empty()) {
+                detail += " " + TrFormat("Stopped: {}.", {Tr(note)});
+            }
+        }
+        layout::row_more(
+            width, "Download covers", detail.c_str(), 150.0f, 36.0f,
+            [&] {
+                if (covers_running_) {
+                    if (ui::button(covers_stop_ ? "Stopping..." : "Stop", Kind::Secondary, 150.0f)) {
+                        covers_stop_ = true;  // (after the game it is on)
+                    }
+                } else if (ui::button("Download", Kind::Secondary, 150.0f) && interactive_) {
+                    start_covers(ImGui::GetIO().KeyShift);  // (with Shift: every downloaded one again)
+                }
+            },
+            [&](float text_width) {
+                if (covers_running_) {
+                    ui::gap(8);
+                    ui::progress_bar(ImHashStr("covers-progress"),
+                                     covers_total_ ? static_cast<float>(covers_done_) / static_cast<float>(covers_total_) : 0.0f,
+                                     text_width / ui::scale(), 6.0f);
+                }
+            });
     }
-    layout::row_more(
-        width, "Fetch covers", detail.c_str(), 150.0f, 36.0f,
-        [&] {
-            if (!covers_key_[0]) {
-                if (ui::button("Get a key", Kind::Secondary, 150.0f) && interactive_) {
-                    SDL_OpenURL("https://www.steamgriddb.com/profile/preferences/api");
-                }
-            } else if (covers_running_) {
-                if (ui::button(covers_stop_ ? "Stopping..." : "Stop", Kind::Secondary, 150.0f)) {
-                    covers_stop_ = true;  // (after the game it is on)
-                }
-            } else if (ui::button("Fetch", Kind::Secondary, 150.0f) && interactive_) {
-                start_covers(ImGui::GetIO().KeyShift);  // (with Shift: every fetched one again)
-            }
-        },
-        [&](float text_width) {
-            if (covers_running_) {
-                ui::gap(8);
-                ui::progress_bar(ImHashStr("covers-progress"),
-                                 covers_total_ ? static_cast<float>(covers_done_) / static_cast<float>(covers_total_) : 0.0f,
-                                 text_width / ui::scale(), 6.0f);
-            }
-        });
 #else
-    // (no file manager, and the keyboard's typing of a long key: the covers folder, filled from a computer over USB)
+    // (no file manager: the covers folder, filled from a computer over USB)
     std::string shown = ui::fit_start(covers.u8string(), Font::Regular, ui::size::kDetail, width - px(18 * 2));
     row(width, "Your own covers", shown.c_str(), 0.0f, 0.0f, [] {});
 #endif
@@ -8340,13 +8335,16 @@ SDL_Texture* App::tile_picture(size_t which, int& w, int& h) {
             picture.title = title;
             picture.cover = cover;
             picture.whole = whole;
+            picture.wide = false;
             if (!best.empty()) {
                 const auto name = best.u8string();  // (UTF-8, as SDL takes paths)
                 if (SDL_Surface* surface = SDL_LoadPNG(reinterpret_cast<const char*>(name.c_str()))) {
                     picture.texture = SDL_CreateTextureFromSurface(SDL_GetRenderer(window_), surface);
                     picture.w = std::max(1, static_cast<int>(std::lround(surface->w * aspect)));
                     picture.h = surface->h;
-                    if (picture.whole) {
+                    // (a cover far wider than 2:3, a landscape flyer: whole too, not cut)
+                    picture.wide = cover && surface->w * 10 > surface->h * 8;
+                    if (picture.whole || picture.wide) {
                         // (what is behind a title narrower or lower than its tile: itself, blurred, by halving it to a few pixels)
                         SDL_Surface* small = SDL_ConvertSurface(surface, SDL_PIXELFORMAT_RGBA32);
                         while (small && (small->w > 16 || small->h > 16)) {
@@ -9065,7 +9063,7 @@ void App::library_grid(float width) {
             if (texture && pw > 0 && ph > 0) {
                 // (cut to the tile's shape, from the middle; a title's: whole, over that, blurred and dimmed)
                 const Picture& picture = pictures_[slots_[chosen]->id];
-                const bool title = picture.whole;
+                const bool title = picture.whole || picture.wide;
                 const ImTextureRef image(static_cast<ImTextureID>(reinterpret_cast<intptr_t>(texture)));
                 const float want = tile_w / picture_h, have = static_cast<float>(pw) / static_cast<float>(ph);
                 ImVec2 uv0(0, 0), uv1(1, 1);
