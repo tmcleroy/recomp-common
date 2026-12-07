@@ -5,6 +5,8 @@ a minor version. A port's copy only changes when it runs `tools/sync-common.sh`.
 
 ## Unreleased
 
+- **Launcher: each open match's ping in the lobby** (`OpenMatch::ping`): a service that sends `"ping"` with a lobby entry
+  has ". Ping ~N ms" on the match's line, on the Online page and a game's Online card.
 - **Launcher, Tabs layout: a mod's or a version's own page opens** (its file, its custom soundtrack's folder, its board's
   settings): with its game set up too, the pane's button to it did nothing.
 - **Launcher: a close button while full screen** (the window has none of its own then): an × at the right end of the Tabs

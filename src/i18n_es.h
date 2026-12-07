@@ -183,6 +183,7 @@ inline constexpr Entry kSpanish[] = {
     {"waiting for a player", "esperando a un jugador"},
     {"waiting {} min", "esperando {} min"},
     {". Version {}", ". Versión {}"},
+    {". Ping ~{} ms", ". Ping ~{} ms"},
     {" (you have {}): both need the same version to play.", "(tienes {}): ambos necesitan la misma versión para jugar."},
     {". Add your {} {} to join.", ". Añade tu {} {} para unirte."},
     {"Add…", "Añadir…"},

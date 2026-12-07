@@ -538,6 +538,12 @@ static std::string stopped_meaning(int code, const std::string& reason) {
     return std::string();
 }
 
+// A lobby match's ping, to add to its line: the service's guess from how far apart the two players are (its "~"
+// says so), or nothing when it couldn't tell where one of them is
+static std::string ping_text(const launcher::OpenMatch& match) {
+    return match.ping < 0 ? std::string() : TrFormat(". Ping ~{} ms", {std::to_string(match.ping)});
+}
+
 #ifdef LAUNCHER_ISSUES_REPO
 // A new GitHub issue in the port's repository, its title filled in
 static std::string issue_url(const std::string& title) {
@@ -3801,9 +3807,9 @@ void App::online_page(float width) {
     bool first = true;
     int n = 0;
     const auto waited = [](const launcher::OpenMatch& match) {
-        if (match.watching) return std::string(Tr("match in progress"));
+        if (match.watching) return std::string(Tr("match in progress")) + ping_text(match);
         const int minutes = match.waiting / 60;
-        return minutes < 1 ? Tr("waiting for a player") : TrFormat("waiting {} min", {std::to_string(minutes)});
+        return (minutes < 1 ? Tr("waiting for a player") : TrFormat("waiting {} min", {std::to_string(minutes)})) + ping_text(match);
     };
     for (size_t which : order_) {
         const Slot& one = *slots_[which];
@@ -4583,6 +4589,7 @@ void App::lobby_card(size_t which, float width, bool ready) {
         const int minutes = match.waiting / 60;
         std::string waited = minutes < 1 ? Tr("Waiting for a player") : TrFormat("Waiting {} min", {std::to_string(minutes)});
         if (match.watching) waited = Tr("Match in progress");
+        waited += ping_text(match);
         const bool other = !version_matches(match.version);
         if (!match.version.empty()) {
             waited += TrFormat(". Version {}", {match.version}) +
