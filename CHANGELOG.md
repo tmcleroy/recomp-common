@@ -5,6 +5,14 @@ a minor version. A port's copy only changes when it runs `tools/sync-common.sh`.
 
 ## Unreleased
 
+- **Launcher: a choice of covers** (a player's ask, 2026-12-07): a game's `CollectionGame::cover_name` may name several
+  covers apart by `||`; each is downloaded (`covers/downloaded/<id>.png`, `<id>-2.png`..), and the game's pane in the
+  Library has **Cover** with < and > through them while Pictures > Cover shows (`[covers] <id>`, from 1). The player's
+  own cover still wins, with no choice.
+- **Launcher: opens larger on a large screen**: three quarters of the screen's usable room where that is more than its
+  980 x 660 (a 4K screen at 100%, as macOS gives it, had a small window in a corner), its shape kept. `--size` and the
+  pictures for a test are as before.
+
 - **Launcher: covers** (a player's ask, 2026-12-07): **Filter & Sort > Pictures > Cover** (`[games] pictures=cover`)
   makes the Library's tiles tall (2:3) with each game's cover. A cover is the player's own PNG in the `covers` folder
   of the player's folder, named after the game's id (the folder's `games.txt` lists them), or one the launcher downloads

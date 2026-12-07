@@ -355,7 +355,8 @@ struct CollectionGame {
     const char *mod_author = nullptr;
     const char *mod_url = nullptr;
     // Its cover's file name at Collection::covers_url, without ".png" ("Final Fight (World)"; covers.h), or nullptr: none
-    // is downloaded for it. A mod or a version shows its game's cover.
+    // is downloaded for it. Several, apart by "||", are each downloaded, for the player to choose from in the game's pane
+    // (the first is shown until they do). A mod or a version shows its game's cover.
     const char *cover_name = nullptr;
 };
 

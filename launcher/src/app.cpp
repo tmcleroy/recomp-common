@@ -5395,16 +5395,20 @@ void App::start_covers(bool again) {
         covers_thread_.join();
     }
     const std::filesystem::path covers = launcher::covers_folder(folder_);
-    std::vector<std::pair<std::string, std::string>> games;  // (id, its cover's address)
+    std::vector<std::pair<std::filesystem::path, std::string>> games;  // (where it goes, its cover's address)
     for (const auto& one : slots_) {
-        if (one->id.empty() || !one->mod_of.empty() || one->cover_name.empty()) {
-            continue;  // (a mod or a version shows its game's)
+        if (one->id.empty() || !one->mod_of.empty() || one->cover_name.empty() || launcher::own_cover(covers, one->id)) {
+            continue;  // (a mod or a version shows its game's; the player's own is the one shown)
         }
-        const std::filesystem::path have = launcher::find_cover(covers, one->id);
-        if (!have.empty() && (!again || have != launcher::downloaded_cover(covers, one->id))) {
-            continue;
+        // (each of its covers to choose from, those not downloaded yet)
+        const std::vector<std::string> names = launcher::cover_names(one->cover_name);
+        for (size_t n = 0; n < names.size(); n++) {
+            const std::filesystem::path to = launcher::downloaded_cover(covers, one->id, static_cast<int>(n));
+            std::error_code error;
+            if (again || !std::filesystem::is_regular_file(to, error)) {
+                games.emplace_back(to, launcher::cover_url(collection_->covers_url, names[n]));
+            }
         }
-        games.emplace_back(one->id, launcher::cover_url(collection_->covers_url, one->cover_name));
     }
     {
         std::lock_guard<std::mutex> lock(mutex_);
@@ -5417,14 +5421,14 @@ void App::start_covers(bool again) {
     }
     covers_stop_ = false;
     covers_running_ = true;
-    covers_thread_ = std::thread([this, games, covers] {
+    covers_thread_ = std::thread([this, games] {
         std::string stopped;
         for (const auto& game : games) {
             if (stopping_ || covers_stop_) {
                 break;
             }
             std::string error;
-            const launcher::Downloaded got = launcher::download_cover(game.second, launcher::downloaded_cover(covers, game.first), error);
+            const launcher::Downloaded got = launcher::download_cover(game.second, game.first, error);
             if (got == launcher::Downloaded::Got) {
                 covers_got_++;
             } else if (got == launcher::Downloaded::NotFound) {
@@ -8242,6 +8246,32 @@ bool App::cover_pictures() const {
     return collection_ && prefs_.get("games", "pictures") == "cover";
 }
 
+// Which of a game's downloaded covers the player chose (launcher.ini's [covers] <id>, from 1; 0 here: the first)
+int App::cover_choice(const std::string& id) const {
+    return std::max(0, std::atoi(prefs_.get("covers", id).c_str()) - 1);
+}
+
+// A game's covers to choose from in its pane: those of its downloaded covers that are there (none while the player has
+// their own, or while the Library shows other pictures)
+int App::covers_to_choose(const Slot& game) const {
+    if (!cover_pictures() || game.cover_name.empty()) {
+        return 0;
+    }
+    const std::filesystem::path covers = launcher::covers_folder(folder_);
+    if (launcher::own_cover(covers, game.id)) {
+        return 0;
+    }
+    int count = 0;
+    std::error_code error;
+    const int names = static_cast<int>(launcher::cover_names(game.cover_name).size());
+    for (int n = 0; n < names; n++) {
+        if (std::filesystem::is_regular_file(launcher::downloaded_cover(covers, game.id, n), error)) {
+            count = n + 1;
+        }
+    }
+    return count;
+}
+
 // A title picture's pixel's width over its height: the folder's side-art.txt, a line for each picture ("title.png 0.7778")
 static double title_aspect(const std::filesystem::path& picture) {
     std::ifstream in(picture.parent_path() / "side-art.txt");
@@ -8284,10 +8314,10 @@ SDL_Texture* App::tile_picture(size_t which, int& w, int& h) {
         // (Pictures: Cover: the game's, else its game's (a mod's or a version's); else the others, whole)
         if (cover_pictures()) {
             const std::filesystem::path covers = launcher::covers_folder(folder_);
-            consider(launcher::find_cover(covers, one.id));
+            consider(launcher::find_cover(covers, one.id, cover_choice(one.id)));
             const size_t base = mod_base(which);
             if (best.empty() && base != std::string::npos) {
-                consider(launcher::find_cover(covers, slots_[base]->id));
+                consider(launcher::find_cover(covers, slots_[base]->id, cover_choice(slots_[base]->id)));
             }
             cover = !best.empty();
         }
@@ -9329,6 +9359,39 @@ void App::library_pane(size_t which, float width, float height) {
             set_favorite(which, !on);
         }
         ImGui::SetCursorScreenPos(ImVec2(row_at.x, row_at.y + px(40)));
+    }
+    // (Cover: which of its game's covers its tile shows, where there are several to choose from: Pictures > Cover)
+    {
+        const size_t base = mod_base(which) != std::string::npos ? mod_base(which) : which;
+        const Slot& game = *slots_[base];
+        const int count = covers_to_choose(game);
+        if (count > 1) {
+            const int chosen = std::min(cover_choice(game.id), count - 1);
+            const ImVec2 row_at = ImGui::GetCursorScreenPos();
+            ImGui::SetCursorScreenPos(row_at + ImVec2(0, px(8)));
+            ui::text("Cover", Font::Regular, ui::size::kBody, p.text);
+            const std::string shown = TrFormat("{} of {}", {std::to_string(chosen + 1), std::to_string(count)});
+            const float label_w = ui::text_size(shown.c_str(), Font::Regular, ui::size::kBody).x;
+            int to = -1;
+            ImGui::SetCursorScreenPos(row_at + ImVec2(inner - px(48 * 2 + 16) - label_w, 0));
+            if (noted(ui::button("<##cover-back", Kind::Secondary, 48.0f, true, 32.0f))) {
+                to = (chosen + count - 1) % count;
+            }
+            ImGui::SetCursorScreenPos(row_at + ImVec2(inner - px(48 + 8) - label_w, px(6)));
+            ui::text(shown.c_str(), Font::Regular, ui::size::kBody, p.secondary);
+            ImGui::SetCursorScreenPos(row_at + ImVec2(inner - px(48), 0));
+            if (noted(ui::button(">##cover-next", Kind::Secondary, 48.0f, true, 32.0f))) {
+                to = (chosen + 1) % count;
+            }
+            if (to >= 0) {
+                prefs_.set("covers", game.id, std::to_string(to + 1));
+                prefs_.save();
+                for (auto& picture : pictures_) {
+                    picture.second.looked = 0;  // (its tile, and its mods' and versions', shown again now)
+                }
+            }
+            ImGui::SetCursorScreenPos(ImVec2(row_at.x, row_at.y + px(40)));
+        }
     }
     // (its Display switches: Full screen, Widescreen)
     if (!one.about->display.empty()) {
