@@ -5,6 +5,14 @@ a minor version. A port's copy only changes when it runs `tools/sync-common.sh`.
 
 ## Unreleased
 
+- **Launcher: covers** (a player's ask, 2026-12-07): **Filter & Sort > Pictures > Cover** (`[games] pictures=cover`)
+  makes the Library's tiles tall (2:3) with each game's cover. A cover is the player's own PNG in the `covers` folder
+  of the player's folder, named after the game's id (the folder's `games.txt` lists them), or one the launcher downloads
+  into `covers/downloaded/` from where the port says (`Collection::covers_url` and `covers_from`, a game's
+  `CollectionGame::cover_name`; no key, nothing shipped): by itself the first time in a run the Library shows covers,
+  and from the Tools tab's **Covers** card (Shift+Download fetches them again). The player's own is never fetched over;
+  a mod or a version shows its game's; a cover much wider than 2:3, and a game with none (its title or last screen),
+  is shown whole on itself blurred.
 - **Launcher: search in long dropdowns** (a player's ask, 2026-12-07): a list of more than 12 (a collection's games,
   the countries) opens with a Search field at its top, typed in at once from a mouse or keyboard (a gamepad starts on
   the list). Every word typed must be in the name, letters and digits only, or in its words' first letters (`sfa3`,
