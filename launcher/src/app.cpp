@@ -1711,7 +1711,7 @@ void App::set_folder_choice(size_t which, int choice, const std::string& path) {
     prefs_.save();
 }
 
-void App::use_game_file(size_t which, const std::string& path, bool starting) {
+void App::use_game_file(size_t which, const std::string& path, bool starting, const launcher::FileCheck* checked) {
     Slot& one = *slots_[which];
     if (one.checking) {
         return;
@@ -1726,6 +1726,11 @@ void App::use_game_file(size_t which, const std::string& path, bool starting) {
     // Remember where it is; the file itself is only ever read.
     prefs_.set(one.file_section, one.about->file_key, path);
     prefs_.save();
+    if (checked) {
+        std::lock_guard<std::mutex> lock(mutex_);
+        one.file = *checked;
+        return;
+    }
     if (!one.about->check_on_thread && !starting) {
         one.file = one.about->check(path);
         return;
@@ -1817,7 +1822,7 @@ void App::find_in(const std::string& path) {
         }
     }
     finder_ = std::thread([this, path, games] {
-        std::vector<std::pair<size_t, std::string>> found;
+        std::vector<FoundBeside> found;
         std::error_code error;
         std::filesystem::path given = std::filesystem::u8path(path);
         for (const auto& [which, about] : games) {
@@ -1827,8 +1832,12 @@ void App::find_in(const std::string& path) {
                 tries.insert(tries.end(), more.begin(), more.end());
             }
             for (const std::filesystem::path& one : tries) {
-                if (std::filesystem::exists(one, error) && about->check(one.u8string()).usable()) {
-                    found.push_back({which, one.u8string()});
+                if (!std::filesystem::exists(one, error)) {
+                    continue;
+                }
+                launcher::FileCheck file = about->check(one.u8string());
+                if (file.usable()) {
+                    found.push_back({which, one.u8string(), std::move(file)});
                     break;
                 }
             }
@@ -2245,7 +2254,7 @@ void App::frame() {
     std::string picked;
     bool picked_folder = false;
     int picked_choice = -1;
-    std::vector<std::pair<size_t, std::string>> found;
+    std::vector<FoundBeside> found;
     bool found_ready = false;
     std::vector<FoundBeside> beside;
     bool beside_ready = false;
@@ -2274,8 +2283,10 @@ void App::frame() {
         }
     }
     if (found_ready) {
-        for (const auto& [which, path] : found) {
-            use_game_file(which, path);
+        // (checked on the finder's thread already: not again here, where a check of each game's set would hold the
+        // window still)
+        for (const FoundBeside& one : found) {
+            use_game_file(one.which, one.path, false, &one.file);
         }
         int here = 0;
         for (const auto& one : slots_) {
@@ -2286,7 +2297,7 @@ void App::frame() {
         } else {
             std::string names;
             for (size_t i = 0; i < found.size(); i++) {
-                names += (i == 0 ? "" : i + 1 == found.size() ? Tr(" and ") : ", ") + slots_[found[i].first]->name;
+                names += (i == 0 ? "" : i + 1 == found.size() ? Tr(" and ") : ", ") + slots_[found[i].which]->name;
             }
             find_message_ = TrFormat("Found {} ({} of {}).", {names, std::to_string(found.size()), std::to_string(here)});
         }
@@ -6441,17 +6452,25 @@ void App::browser() {
                 ui::focus_item();
             }
         }
-        for (size_t i = 0; i < browse_entries_.size(); i++) {
-            const BrowseEntry& entry = browse_entries_[i];
-            ImGui::PushID(static_cast<int>(i));
-            std::string label = ui::fit_start(entry.folder ? entry.name + "/" : entry.name, Font::Regular, ui::size::kBody, row - px(24));
-            if (ui::list_item(label.c_str(), false, row)) {
-                chosen = static_cast<int>(i);
+        // (only the rows in view are drawn: a folder of a full ROM collection has thousands of files)
+        ImGuiListClipper clipper;
+        clipper.Begin(static_cast<int>(browse_entries_.size()));
+        if (moved && !up && !browse_entries_.empty()) {
+            clipper.IncludeItemByIndex(0);
+        }
+        while (clipper.Step()) {
+            for (int i = clipper.DisplayStart; i < clipper.DisplayEnd; i++) {
+                const BrowseEntry& entry = browse_entries_[static_cast<size_t>(i)];
+                ImGui::PushID(i);
+                std::string label = ui::fit_start(entry.folder ? entry.name + "/" : entry.name, Font::Regular, ui::size::kBody, row - px(24));
+                if (ui::list_item(label.c_str(), false, row)) {
+                    chosen = i;
+                }
+                if (moved && !up && i == 0) {
+                    ui::focus_item();
+                }
+                ImGui::PopID();
             }
-            if (moved && !up && i == 0) {
-                ui::focus_item();
-            }
-            ImGui::PopID();
         }
         if (browse_entries_.empty()) {
             ui::gap(8);

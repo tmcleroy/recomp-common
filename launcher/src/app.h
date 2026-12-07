@@ -251,7 +251,8 @@ private:
     // Game file.
     void choose_game_file(size_t which);
     // (`starting`: the launcher's start: checked behind the window, whatever check_on_thread says)
-    void use_game_file(size_t which, const std::string& path, bool starting = false);
+    // (`checked`: the file's check, done already)
+    void use_game_file(size_t which, const std::string& path, bool starting = false, const launcher::FileCheck* checked = nullptr);
     void clear_game_file(size_t which);
     // A file the folder the download was unpacked to had for a game, its check already done: its file, unless the
     // player chose one meanwhile, or the game's is usable (Description::find_beside)
@@ -561,16 +562,17 @@ private:
     int picked_choice_ = -1;  // (under mutex_) the Sound card's folder the dialog was for (-1: none)
     std::atomic<bool> finding_{false};  // looking in a folder for the games' files
     std::thread finder_;
-    std::vector<std::pair<size_t, std::string>> found_;  // (under mutex_) what it found: (game, file)
-    bool found_ready_ = false;                          // (under mutex_)
-    std::string find_message_;
-
-    // The folder the download was unpacked to, looked in for the games that have no file (Description::find_beside)
+    // A game's file found on a thread, with its check
     struct FoundBeside {
         size_t which;
         std::string path;
         launcher::FileCheck file;  // (the game's own check's, done on that thread)
     };
+    std::vector<FoundBeside> found_;  // (under mutex_) what it found
+    bool found_ready_ = false;        // (under mutex_)
+    std::string find_message_;
+
+    // The folder the download was unpacked to, looked in for the games that have no file (Description::find_beside)
     std::atomic<bool> beside_wanted_{false};  // (a game's description has find_beside)
     std::atomic<bool> beside_started_{false};
     std::atomic<bool> beside_running_{false};  // (until frame() has taken what it found)
