@@ -183,6 +183,7 @@ private:
     // The collection's games that have a page of their own (their program here, their file chosen and usable), in
     // the player's order
     std::vector<size_t> titled() const;
+    std::vector<size_t> by_name(std::vector<size_t> games) const;
     // With "Only the games you have" on (launcher.ini [games] installed_only) and at least one game set up, the
     // Games, Features and Controllers pages leave out the collection's games whose file has not been chosen
     bool installed_only() const;
