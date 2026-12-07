@@ -5223,6 +5223,7 @@ void App::saved_step() {
     };
     if (ready(saved_looking_)) {
         saved_ = saved_looking_.get();
+        videos_made_.clear();
         saved_known_ = true;
     } else if (saved_looking_.valid() || scene_opening_.valid()) {
         ui::request_frames(2);
@@ -5388,12 +5389,18 @@ void App::replays_card(float width) {
         if (one.replay.playable && !playable) {
             detail += "\n" + std::string(Tr("This game isn't set up: choose its file first."));
         }
+        const bool exporting = exporting_.slot == one.slot && running;
+        const bool exportable = playable && collection_->export_argument;
         row(
-            width, game.name.c_str(), detail.c_str(), playable ? 110.0f : 0.0f, 36.0f,
+            width, game.name.c_str(), detail.c_str(), playable ? (exportable ? 230.0f : 110.0f) : 0.0f, 36.0f,
             [&] {
-                if (playable && ui::button(running ? "Running" : "Watch", Kind::Secondary, 110.0f, !running)) {
+                if (playable && ui::button(exporting ? "Exporting##watch" : running ? "Running" : "Watch", Kind::Secondary, 110.0f, !running)) {
                     replay_slot_ = one.slot;
                     play(one.slot, {collection_->replay_argument, one.replay.path.u8string()});
+                }
+                if (exportable) {
+                    ImGui::SameLine(0.0f, px(10));
+                    export_button(one, running);
                 }
             },
             !playable);
@@ -5418,6 +5425,64 @@ void App::replays_card(float width) {
         }
     }
     ui::gap(24);
+}
+
+// Where a replay's video goes: the saves folder's videos/ (beside replays/, where the game's own videos go), named as
+// the replay is
+std::filesystem::path App::replay_video(const std::filesystem::path& replay) {
+    std::filesystem::path name = replay.filename();
+    name.replace_extension(".mp4");
+    return replay.parent_path().parent_path() / "videos" / name;
+}
+
+// A replay's Export button: the match made into a video by its game's program with no window (how far it is, from
+// what the program prints into its log), then Show video, which opens it
+void App::export_button(const SavedReplay& one, bool running) {
+    const std::filesystem::path video = replay_video(one.replay.path);
+    Slot& game = *slots_[one.slot];
+    if (exporting_.slot == one.slot && exporting_.replay == one.replay.path) {
+        if (game.game.running()) {
+            const Uint64 now = SDL_GetTicks();
+            if (now - exporting_.read >= 500) {
+                // (the last "export: FRAME/FRAMES" line in the end of its log)
+                exporting_.read = now;
+                std::ifstream log(game.folder / "logs" / "game.log", std::ios::binary);
+                log.seekg(0, std::ios::end);
+                const std::streamoff size = log.tellg();
+                log.seekg(std::max<std::streamoff>(0, size - 4096));
+                const std::string tail((std::istreambuf_iterator<char>(log)), std::istreambuf_iterator<char>());
+                const size_t at = tail.rfind("export: ");
+                unsigned done = 0, all = 0;
+                if (at != std::string::npos && std::sscanf(tail.c_str() + at, "export: %u/%u", &done, &all) == 2 && all) {
+                    exporting_.percent = static_cast<int>(std::min<unsigned long long>(99, done * 100ull / all));
+                }
+            }
+            ui::button((std::to_string(exporting_.percent) + "%##export").c_str(), Kind::Secondary, 110.0f, false);
+            return;
+        }
+        exporting_ = {};  // (over: made, or it says why on the card, as a replay that would not play does)
+        videos_made_.clear();
+    }
+    auto made = videos_made_.find(one.replay.path);
+    if (made == videos_made_.end()) {
+        std::error_code error;
+        made = videos_made_.emplace(one.replay.path, std::filesystem::exists(video, error)).first;
+    }
+    if (made->second) {
+        if (ui::button("Show video", Kind::Secondary, 110.0f)) {
+            SDL_OpenURL(file_url(video).c_str());
+        }
+    } else if (ui::button("Export", Kind::Secondary, 110.0f, !running && exporting_.slot == std::string::npos)) {
+        replay_slot_ = one.slot;
+        exporting_ = {};
+        exporting_.slot = one.slot;
+        exporting_.replay = one.replay.path;
+        exporting_.video = video;
+        play(one.slot, {collection_->replay_argument, one.replay.path.u8string(), collection_->export_argument, video.u8string()});
+        if (!slots_[one.slot]->game.running()) {
+            exporting_ = {};  // (it did not start: the card says why)
+        }
+    }
 }
 
 void App::tools_page(float width) {
