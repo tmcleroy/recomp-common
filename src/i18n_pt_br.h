@@ -357,6 +357,8 @@ inline constexpr Entry kPortuguese[] = {
     {"Choose", "Escolher"},
     {"Search features", "Buscar recursos"},
     {"No features match.", "Nenhum recurso corresponde."},
+    {"Search", "Buscar"},
+    {"No match", "Nenhum resultado"},
     {"{} of {} features", "{} de {} recursos"},
     {"A / Cross (bottom)", "A / Xis (baixo)"},
     {"B / Circle (right)", "B / Bola (direita)"},

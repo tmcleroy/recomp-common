@@ -962,6 +962,17 @@ bool App::navigation_paused() const {
     return any_running();
 }
 
+// Games for a list to choose one from (the Online page's Host and Invite to): A to Z by name, whatever the
+// sidebar's order, as a long collection's sidebar order (by series) is no help in a list (cps2recomp)
+std::vector<size_t> App::by_name(std::vector<size_t> games) const {
+    const auto lower = [](std::string text) {
+        std::transform(text.begin(), text.end(), text.begin(), [](unsigned char c) { return static_cast<char>(std::tolower(c)); });
+        return text;
+    };
+    std::stable_sort(games.begin(), games.end(), [&](size_t a, size_t b) { return lower(slots_[a]->name) < lower(slots_[b]->name); });
+    return games;
+}
+
 std::vector<size_t> App::titled() const {
     std::vector<size_t> list;
     for (size_t which : order_) {
@@ -4050,17 +4061,18 @@ void App::online_page(float width) {
         std::vector<std::string> names;
         int chosen = 0;
         const std::string last = prefs_.get("online", "game");
-        for (size_t n = 0; n < playable.size(); n++) {
-            names.push_back(slots_[playable[n]]->name);
-            if (slots_[playable[n]]->id == last) {
+        const std::vector<size_t> games = by_name(playable);
+        for (size_t n = 0; n < games.size(); n++) {
+            names.push_back(slots_[games[n]]->name);
+            if (slots_[games[n]]->id == last) {
                 chosen = static_cast<int>(n);
             }
         }
-        const size_t which = playable[static_cast<size_t>(chosen)];
+        const size_t which = games[static_cast<size_t>(chosen)];
         const launcher::Online& online = slots_[which]->about->online;
         row(width, "Host a match", "In the game chosen. It's listed above for others to join, under your name.", 400.0f, 36.0f, [&] {
             if (ui::dropdown("##online_game", names, chosen, 260.0f)) {
-                prefs_.set("online", "game", slots_[playable[static_cast<size_t>(chosen)]]->id);
+                prefs_.set("online", "game", slots_[games[static_cast<size_t>(chosen)]]->id);
                 prefs_.save();
             }
             ImGui::SameLine(0.0f, px(10));
@@ -4522,17 +4534,18 @@ void App::room_card(float width, const std::vector<size_t>& playable) {
         std::vector<std::string> names;
         int chosen = 0;
         const std::string last = prefs_.get("online", "invite_game").empty() ? prefs_.get("online", "game") : prefs_.get("online", "invite_game");
-        for (size_t n = 0; n < playable.size(); n++) {
-            names.push_back(slots_[playable[n]]->name);
-            if (slots_[playable[n]]->id == last) {
+        const std::vector<size_t> games = by_name(playable);
+        for (size_t n = 0; n < games.size(); n++) {
+            names.push_back(slots_[games[n]]->name);
+            if (slots_[games[n]]->id == last) {
                 chosen = static_cast<int>(n);
             }
         }
-        which = playable[static_cast<size_t>(chosen)];
+        which = games[static_cast<size_t>(chosen)];
         row(width, "Invite to", "The game a player you invite is asked to play. You host the match; they see your invitation in their launcher.",
             260.0f, 36.0f, [&] {
                 if (ui::dropdown("##invite_game", names, chosen, 260.0f)) {
-                    prefs_.set("online", "invite_game", slots_[playable[static_cast<size_t>(chosen)]]->id);
+                    prefs_.set("online", "invite_game", slots_[games[static_cast<size_t>(chosen)]]->id);
                     prefs_.save();
                 }
             });
