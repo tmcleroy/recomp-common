@@ -5,6 +5,22 @@ a minor version. A port's copy only changes when it runs `tools/sync-common.sh`.
 
 ## Unreleased
 
+- **Launcher: favourite games** (a player's asks, 2026-12-07): **Favorite** in a game's pane in the Library (a star on its
+  tile), and a **Favorites** pill in Filter & Sort. Kept in launcher.ini, `[games] favorites` (ids).
+- **Launcher, Start up's Start a game: Random game and Random favorite**: another game each time the launcher opens,
+  of those whose set is found, or of the favourites (any game while none is).
+- **Launcher: Shut down in the top bar** while Restart and shut down is on: at its right end, reached from the tabs,
+  two presses as on the Start up card.
+- **Launcher: Refresh the lists** on the Online page's You card (`[online] refresh`: Off, 3, 5 or 10 seconds). Off keeps
+  the matches and the waiting room's players as shown until **Refresh** above them is pressed; the room is still checked
+  in at every 10 seconds so as not to be let go, and invitations still come.
+- **Launcher, a collection's Controllers page: Set for every game, or one game's own** (`[games] own_controls`): a
+  game with its own (Description::controller_features: autofire, say) is left out of the rows for every game and of
+  what another game's menu changes.
+- **Own shaders: a RetroArch pack from wherever it is put** (`shaders::Resolve`): a preset whose passes and pictures
+  aren't where its paths say (made to go in RetroArch's `shaders_slang`, as Retro Crisis' are, and #referencing others
+  that are too) has them found by their paths' ends in the shaders folders and the port's own, and a copy with every
+  path in full, in the system's temporary folder, is the one drawn. Ports call it on the preset file before librashader.
 - **Launcher: each open match's ping in the lobby** (`OpenMatch::ping`): a service that sends `"ping"` with a lobby entry
   has ". Ping ~N ms" on the match's line, on the Online page and a game's Online card.
 - **Launcher, Tabs layout: a mod's or a version's own page opens** (its file, its custom soundtrack's folder, its board's

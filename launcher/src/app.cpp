@@ -4853,7 +4853,7 @@ void App::startup_card(float width) {
         }
         row(width, collection_ ? "Start a game" : "Start the game",
             collection_ ? "Starts it full screen as soon as the launcher opens. Quitting it comes back to the launcher. Random favorite: one of "
-                          "the games starred in the Games tab (any game while none is)."
+                          "the games starred in the Library (any game while none is)."
                         : "Starts it full screen as soon as the launcher opens. Quitting it comes back to the launcher.",
             220.0f, 36.0f, [&] {
                 if (ui::dropdown("##startup_game", names, index, 220.0f)) {
