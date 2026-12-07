@@ -6,6 +6,7 @@
 
 #include <cstdio>
 #include <fstream>
+#include <iterator>
 
 namespace fs = std::filesystem;
 using namespace recomp::shaders;
@@ -121,6 +122,47 @@ int main() {
     CHECK(std::string(recomp::Tr(MakeChoices({}, "").labels[0].c_str())) != kFirstFound);
     CHECK(MakeChoices({}, "x.slangp").labels[1] == "x.slangp (no encontrado)");
     recomp::i18n::SetLanguage("en");
+
+    // A pack made for RetroArch's folders (its paths from RetroArch's shaders_slang), put in the shaders folder beside
+    // RetroArch's slang-shaders in a folder of its own: its files found by their paths' ends, and a copy made with them
+    // in full; one that needs nothing, as it is; one whose pass is nowhere, as it is, with the file said
+    {
+        const fs::path shaders = root / "Library" / "shaders";
+        const auto write = [](const fs::path &file, const std::string &text) {
+            fs::create_directories(file.parent_path());
+            std::ofstream(file, std::ios::binary) << text;
+        };
+        write(shaders / "slang-shaders" / "crt" / "guest" / "pass.slang", "#version 450\n");
+        write(shaders / "slang-shaders" / "crt" / "guest" / "lut" / "lut.png", "png");
+        const fs::path pack = shaders / "retro crisis" / "1080p";
+        write(pack / "Base.slangp", "shaders = \"1\"\nshader0 = \"../../../shaders_slang/crt/guest/pass.slang\"\nfilter_linear0 = \"false\"\n"
+                                    "textures = \"LUT\"\nLUT = ../../../shaders_slang/crt/guest/lut/lut.png\n");
+        write(pack / "Dirty.slangp", "#reference \"Base.slangp\"\r\nmask = \"2.0\"\r\n");
+        std::string missing;
+        const fs::path made = Resolve(pack / "Dirty.slangp", {shaders}, missing);
+        CHECK(missing.empty());
+        CHECK(made != pack / "Dirty.slangp");
+        std::ifstream top(made);
+        const std::string top_text((std::istreambuf_iterator<char>(top)), std::istreambuf_iterator<char>());
+        CHECK(top_text.find("#reference \"") == 0);
+        CHECK(top_text.find("mask = \"2.0\"") != std::string::npos);
+        const std::string base_file = top_text.substr(12, top_text.find('"', 12) - 12);
+        std::ifstream base(PathOf(base_file));
+        const std::string base_text((std::istreambuf_iterator<char>(base)), std::istreambuf_iterator<char>());
+        const std::string pass = Utf8((shaders / "slang-shaders" / "crt" / "guest" / "pass.slang").lexically_normal());
+        const std::string lut = Utf8((shaders / "slang-shaders" / "crt" / "guest" / "lut" / "lut.png").lexically_normal());
+        CHECK(base_text.find("shader0 = \"" + pass + "\"") != std::string::npos);
+        CHECK(base_text.find("LUT = \"" + lut + "\"") != std::string::npos);
+        CHECK(base_text.find("filter_linear0 = \"false\"") != std::string::npos);
+        // (as RetroArch has them: nothing to do)
+        write(shaders / "shaders_slang" / "crt" / "guest" / "pass.slang", "#version 450\n");
+        write(shaders / "shaders_slang" / "crt" / "guest" / "lut" / "lut.png", "png");
+        write(shaders / "a" / "b" / "c" / "Ok.slangp", "shaders = 1\nshader0 = \"../../../shaders_slang/crt/guest/pass.slang\"\n");
+        CHECK(Resolve(shaders / "a" / "b" / "c" / "Ok.slangp", {shaders}, missing) == shaders / "a" / "b" / "c" / "Ok.slangp" && missing.empty());
+        write(pack / "Lost.slangp", "shaders = 1\nshader0 = \"../../../shaders_slang/crt/other/gone.slang\"\n");
+        CHECK(Resolve(pack / "Lost.slangp", {shaders}, missing) == pack / "Lost.slangp");
+        CHECK(missing == "../../../shaders_slang/crt/other/gone.slang");
+    }
 
     fs::remove_all(root);
     if (failures) {
