@@ -41,7 +41,7 @@ int main() {
     const std::string base = "file://" + dir.string() + "/";
     assert(launcher::download_cover(base + "a.png", dir / "got" / "a.png", error) == launcher::Downloaded::Got);
     assert(std::filesystem::file_size(dir / "got" / "a.png") == sizeof png - 1);
-    assert(launcher::download_cover(base + "b.png", dir / "got" / "b.png", error) == launcher::Downloaded::Failed);
+    assert(launcher::download_cover(base + "b.png", dir / "got" / "b.png", error) == launcher::Downloaded::NotFound);
     assert(!std::filesystem::exists(dir / "got" / "b.png") && !std::filesystem::exists(dir / "got" / "b.png.part"));
     std::filesystem::remove_all(dir);
     std::cout << "ok: a downloaded cover kept only if it is a PNG\n";
