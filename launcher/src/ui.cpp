@@ -500,8 +500,12 @@ bool dropdown(const char* id_text, const std::vector<std::string>& labels, int& 
     const float below = view->WorkPos.y + view->WorkSize.y - (rect.Max.y + px(6)), above = rect.Min.y - px(6) - view->WorkPos.y;
     const bool up = tall > below && above > below;
     const float room = std::min(most, std::max(up ? above : below, px(120)));
+    // (a searchable one wider than its box where the box is narrow, as the long names of a collection's games are cut
+    // off at 260; kept inside the window)
+    const float across = searchable ? std::min(std::max(box.x, px(380)), view->WorkPos.x + view->WorkSize.x - rect.Min.x - px(6)) : box.x;
+    const float popup_width = std::max(box.x, across);
     ImGui::SetNextWindowPos(ImVec2(rect.Min.x, up ? rect.Min.y - px(6) : rect.Max.y + px(6)), ImGuiCond_Always, ImVec2(0.0f, up ? 1.0f : 0.0f));
-    ImGui::SetNextWindowSizeConstraints(ImVec2(box.x, 0), ImVec2(box.x, room));
+    ImGui::SetNextWindowSizeConstraints(ImVec2(popup_width, 0), ImVec2(popup_width, room));
     float shown = ease_out(animate(popup + 1, 1.0f, 20.0f));
     ImGui::PushStyleVar(ImGuiStyleVar_WindowPadding, ImVec2(px(6), px(6)));
     if (ImGui::BeginPopupEx(popup, ImGuiWindowFlags_AlwaysAutoResize | ImGuiWindowFlags_NoTitleBar | ImGuiWindowFlags_NoSavedSettings | ImGuiWindowFlags_NoMove)) {
@@ -515,7 +519,7 @@ bool dropdown(const char* id_text, const std::vector<std::string>& labels, int& 
                 type_now = false;
                 ImGui::SetKeyboardFocusHere();
             }
-            search_box("##dropdown-search", typed, sizeof typed, "Search", (box.x - px(12)) / scale());
+            search_box("##dropdown-search", typed, sizeof typed, "Search", (popup_width - px(12)) / scale());
             ImGui::Dummy(ImVec2(0, px(6)));
         }
         // (letters and digits only, lower case: "x-men" finds "X-Men", "xmen" too)
@@ -524,6 +528,27 @@ bool dropdown(const char* id_text, const std::vector<std::string>& labels, int& 
             for (const unsigned char* c = reinterpret_cast<const unsigned char*>(text); *c; c++) {
                 if (std::isalnum(*c) || *c >= 0x80) {
                     out += static_cast<char>(std::tolower(*c));
+                }
+            }
+            return out;
+        };
+        // (and the words' first letters, numbers whole and II, III and IV as 2, 3 and 4: "sfa3" finds "Street
+        // Fighter Alpha 3", "ssf2t" "Super Street Fighter II Turbo", "xmvsf" "X-Men vs. Street Fighter")
+        const auto initials = [&](const char* text) {
+            std::string out;
+            std::string word;
+            for (const char* c = text;; c++) {
+                const unsigned char at = static_cast<unsigned char>(*c);
+                if (at != 0 && (std::isalnum(at) || at >= 0x80)) {
+                    word += static_cast<char>(std::tolower(at));
+                    continue;
+                }
+                if (!word.empty()) {
+                    out += word == "ii" ? "2" : word == "iii" ? "3" : word == "iv" ? "4" : std::isdigit(static_cast<unsigned char>(word[0])) ? word : word.substr(0, 1);
+                    word.clear();
+                }
+                if (at == 0) {
+                    break;
                 }
             }
             return out;
@@ -546,7 +571,8 @@ bool dropdown(const char* id_text, const std::vector<std::string>& labels, int& 
             }
         }
         for (size_t i = 0; i < labels.size(); i++) {
-            const std::string text = plain(Tr(labels[i].c_str())) + " " + plain(labels[i].c_str());
+            const char* shown_label = Tr(labels[i].c_str());
+            const std::string text = plain(shown_label) + " " + initials(shown_label) + " " + plain(labels[i].c_str()) + " " + initials(labels[i].c_str());
             if (std::all_of(words.begin(), words.end(), [&](const std::string& word) { return text.find(word) != std::string::npos; })) {
                 left.push_back(i);
             }
@@ -559,11 +585,11 @@ bool dropdown(const char* id_text, const std::vector<std::string>& labels, int& 
         // (the list scrolls under the field, which stays; its height kept as typing narrows it, so the popup holds still)
         if (searchable) {
             const float list_height = std::max(item, std::min(static_cast<float>(labels.size()) * item, room - px(12) - field));
-            ImGui::BeginChild("##dropdown-list", ImVec2(box.x - px(12), list_height), ImGuiChildFlags_NavFlattened);
+            ImGui::BeginChild("##dropdown-list", ImVec2(popup_width - px(12), list_height), ImGuiChildFlags_NavFlattened);
         }
         for (size_t i : left) {
             ImGui::PushID(static_cast<int>(i));
-            if (list_item(labels[i].c_str(), static_cast<int>(i) == index, box.x - px(12) - (searchable ? ImGui::GetStyle().ScrollbarSize : 0.0f))) {
+            if (list_item(labels[i].c_str(), static_cast<int>(i) == index, popup_width - px(12) - (searchable ? ImGui::GetStyle().ScrollbarSize : 0.0f))) {
                 index = static_cast<int>(i);
                 changed = true;
                 ImGui::CloseCurrentPopup();
@@ -577,6 +603,8 @@ bool dropdown(const char* id_text, const std::vector<std::string>& labels, int& 
             ImGui::PopID();
         }
         if (left.empty()) {
+            ImGui::Dummy(ImVec2(0, px(4)));
+            ImGui::SetCursorPosX(ImGui::GetCursorPosX() + px(12));
             text("No match", Font::Regular, size::kBody, palette().secondary);
         }
         if (searchable) {
