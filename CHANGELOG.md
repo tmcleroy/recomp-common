@@ -5,6 +5,13 @@ a minor version. A port's copy only changes when it runs `tools/sync-common.sh`.
 
 ## Unreleased
 
+- **Set up buttons in the game** (`button_panel.h`; players with unlabelled sticks, 2026-12-07): a port's menu command
+  draws an arcade panel (lever, two rows of three, Start, Coin) over the stopped game and lights each button in turn;
+  the player presses the one on their own stick they want for it, so a stick is set up by where its buttons are, not by
+  what a gamepad calls them. A keyboard is asked for the directions too. Then a test lights what is pressed; Start
+  keeps, Coin goes again, Esc or Guide leaves with nothing changed. `ApplyButtonSetup` puts it into the port's bindings
+  (another action that had a button loses it). The launcher takes up what a game left in its settings.ini when it ends
+  (`bindings_after_game`), and in a collection gives every game that shares the layout the same.
 - **Launcher: a cover from another repository**: a cover's name may be its whole address (`https://…/Named_Boxarts/Dolphin
   Blue`), for a game whose art is in another thumbnail repository than the rest of its collection's (naomicomp's
   Atomiswave games); the file's name is encoded as any other's.

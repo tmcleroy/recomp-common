@@ -241,7 +241,7 @@ private:
         } else {
             const int player = m_playerOf ? m_playerOf(from) : 0;
             if (player < 0 || player >= m_players) {
-                m_note = "That controller plays for nobody: choose its player on the launcher's Controllers page.";
+                m_note = i18n::Tr("That controller plays for nobody: choose its player on the launcher's Controllers page.");
                 return Result::Open;
             }
             m_gamepad = true;
@@ -263,7 +263,8 @@ private:
         m_held = input;
         for (size_t i = 0; i < m_steps.size(); i++) {
             if (m_taken[i] && m_now[i] == input) {
-                m_note = "Skipped " + m_steps[static_cast<size_t>(m_step)].title + ": that button is " + m_steps[i].title + ".";
+                m_note = i18n::TrFormat("Skipped {1}: that button is {2}.", {i18n::Tr(m_steps[static_cast<size_t>(m_step)].title),
+                                                                             i18n::Tr(m_steps[i].title)});
                 Next();
                 return Result::Open;
             }
@@ -321,7 +322,7 @@ private:
     std::vector<PanelInput> m_now, m_was;
     std::vector<bool> m_taken;
     PanelInput m_held; // (pressed last, until let go: a press, not a hold, is taken)
-    std::string m_note;
+    std::string m_note; // (translated)
 };
 
 // The setup's inputs into the port's bindings (recomp-common/launcher/src/bindings.h's Bindings and BindTable, as
@@ -632,7 +633,7 @@ inline void ButtonSetup::Draw(uint32_t *pixels, int width, int height, uint64_t 
     Centred(canvas, width / 2.0f, py - 26 * s, askDot, m_stage == Stage::Buttons ? gold : white, ask);
     float y = py + ph + 7 * s;
     if (!m_note.empty()) {
-        const int lines = canvas.Text(px + 6 * s, y, dot, pw - 12 * s, gold, i18n::Tr(m_note).c_str());
+        const int lines = canvas.Text(px + 6 * s, y, dot, pw - 12 * s, gold, m_note.c_str());
         y += lines * text::kLineHeight * dot + 2 * s;
     }
     for (const std::string &line : help) {
