@@ -20,6 +20,19 @@ int main() {
     std::ofstream(dir / "sf2.png") << "x";
     assert(launcher::find_cover(dir, "sf2") == dir / "sf2.png");
     std::cout << "ok: the player's own cover before one downloaded\n";
+    // (several to choose from: the one chosen where it is there, else the first; the player's own before any)
+    std::filesystem::remove(dir / "sf2.png");
+    assert(launcher::downloaded_cover(dir, "sf2", 2) == dir / "downloaded" / "sf2-3.png");
+    assert(launcher::find_cover(dir, "sf2", 2) == launcher::downloaded_cover(dir, "sf2"));
+    std::ofstream(launcher::downloaded_cover(dir, "sf2", 2)) << "x";
+    assert(launcher::find_cover(dir, "sf2", 2) == dir / "downloaded" / "sf2-3.png");
+    assert(!launcher::own_cover(dir, "sf2"));
+    std::ofstream(dir / "sf2.png") << "x";
+    assert(launcher::own_cover(dir, "sf2") && launcher::find_cover(dir, "sf2", 2) == dir / "sf2.png");
+    const auto names = launcher::cover_names(" Final Fight (World) || Final Fight (Japan)||  ||Final Fight (USA) ");
+    assert(names.size() == 3 && names[0] == "Final Fight (World)" && names[1] == "Final Fight (Japan)" && names[2] == "Final Fight (USA)");
+    assert(launcher::cover_names("One").size() == 1 && launcher::cover_names("").empty());
+    std::cout << "ok: several covers, the one chosen shown\n";
     // (a download: a PNG kept, anything else not, and a missing one said apart; file:// as curl takes it)
     const char png[] = "\x89PNG\r\n\x1a\nrest";
     std::ofstream(dir / "a.png", std::ios::binary).write(png, sizeof png - 1);

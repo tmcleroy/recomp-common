@@ -15,18 +15,41 @@ std::filesystem::path covers_folder(const std::filesystem::path& player_folder) 
     return player_folder / "covers";
 }
 
-std::filesystem::path downloaded_cover(const std::filesystem::path& covers, const std::string& id) {
-    return covers / "downloaded" / (id + ".png");
+std::filesystem::path downloaded_cover(const std::filesystem::path& covers, const std::string& id, int choice) {
+    return covers / "downloaded" / (choice > 0 ? id + "-" + std::to_string(choice + 1) + ".png" : id + ".png");
 }
 
-std::filesystem::path find_cover(const std::filesystem::path& covers, const std::string& id) {
+bool own_cover(const std::filesystem::path& covers, const std::string& id) {
     std::error_code error;
-    for (const std::filesystem::path& one : {covers / (id + ".png"), downloaded_cover(covers, id)}) {
+    return std::filesystem::is_regular_file(covers / (id + ".png"), error);
+}
+
+std::filesystem::path find_cover(const std::filesystem::path& covers, const std::string& id, int choice) {
+    std::error_code error;
+    for (const std::filesystem::path& one : {covers / (id + ".png"), downloaded_cover(covers, id, choice), downloaded_cover(covers, id)}) {
         if (std::filesystem::is_regular_file(one, error)) {
             return one;
         }
     }
     return {};
+}
+
+std::vector<std::string> cover_names(const std::string& list) {
+    std::vector<std::string> names;
+    for (size_t at = 0; at <= list.size();) {
+        size_t end = list.find("||", at);
+        if (end == std::string::npos) {
+            end = list.size();
+        }
+        std::string one = list.substr(at, end - at);
+        one.erase(0, one.find_first_not_of(" \t"));
+        one.erase(one.find_last_not_of(" \t") + 1);
+        if (!one.empty()) {
+            names.push_back(one);
+        }
+        at = end + 2;
+    }
+    return names;
 }
 
 std::string url_encoded(const std::string& text) {
