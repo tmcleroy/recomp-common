@@ -5,6 +5,11 @@ a minor version. A port's copy only changes when it runs `tools/sync-common.sh`.
 
 ## Unreleased
 
+- **Launcher: search in long dropdowns** (a player's ask, 2026-12-07): a list of more than 12 (a collection's games,
+  the countries) opens with a Search field at its top, typed in at once from a mouse or keyboard (a gamepad starts on
+  the list). Every word typed must be in the name, letters and digits only, or in its words' first letters (`sfa3`,
+  `ssf2t`, `xmvsf`); Enter takes the first left. The list opens wider than a narrow box, for long names.
+- **Launcher, the Online page: Host a match and Invite to list the games A to Z**, not in the sidebar's series order.
 - **Launcher: favourite games** (a player's asks, 2026-12-07): **Favorite** in a game's pane in the Library (a star on its
   tile), and a **Favorites** pill in Filter & Sort. Kept in launcher.ini, `[games] favorites` (ids).
 - **Launcher, Start up's Start a game: Random game and Random favorite**: another game each time the launcher opens,
