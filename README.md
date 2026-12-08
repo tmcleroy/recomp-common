@@ -162,6 +162,7 @@ expected to follow (what opens the menu, what "Quit game" means, the order of th
 | `src/folders.h` | Where the player's things are: the folder a download was unpacked to, and portable mode. |
 | `src/own_shaders.h` | The player's own shader presets: one shared folder for every game, the presets found in it, the choice kept by name. |
 | `src/gamepads.h` | Mappings for controllers SDL doesn't know, from a `gamecontrollerdb.txt` (needs SDL). |
+| `src/button_panel.h` | "Set up buttons" in the game's menu: an arcade panel drawn in the menu's look (`menu_look.h`), each button lit in turn and set by pressing the player's own; tested live, kept in the port's bindings (needs SDL). |
 | `src/pad_setup.h` | The launcher's "Set up buttons": a controller's buttons pressed one by one into a mapping line, kept in `gamecontrollerdb.txt` (needs SDL). |
 | `launcher/` | The launcher: `launcher.cmake` (what a port includes), `src/` (`launcher.h` is what a port fills in), `example/`. |
 | `src/text.h` | A 5x7 dot-matrix font on a canvas of 32-bit pixels; usable on its own for a port's readouts. |
