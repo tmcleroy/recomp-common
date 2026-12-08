@@ -5,6 +5,13 @@ a minor version. A port's copy only changes when it runs `tools/sync-common.sh`.
 
 ## Unreleased
 
+- **ROM sets in .rar** (`archive.h`; a tester's request, 2026-12-08): RAR 2.9-4 and RAR 5, solid or not, read with
+  libarchive's own readers (BSD-2; `archive.cmake` downloads 3.8.9, checked by its SHA-256, and builds its library
+  alone; `-DRECOMP_ARCHIVE_RAR=OFF` leaves it out). `ArchiveEndings`/`ArchivePaths` add `.rar`, after `.zip` and
+  `.7z`. libarchive does not give a rar's CRC32s, so `Open` unpacks each file once to work them out (a file that does
+  not unpack, an encrypted one say, has none); a solid rar's files are kept as `Read` passes them, until `Forget`.
+  Encrypted names and rars in parts are not read. Tested on archives from libarchive's own tests (`tests/archives/rar*`).
+
 - **Launcher: rests while a game runs and on the Controllers page** (a player's report, 2026-12-08: a third of the
   GPU): a running game no longer keeps the launcher behind it drawing every frame (`App::busy`; the game's end still
   wakes it at once), and the Controllers page with a gamepad connected redraws on the gamepad's own events instead of

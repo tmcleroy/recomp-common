@@ -38,6 +38,9 @@ jobs:
     runs-on: ${{ matrix.os }}
     steps:
       - uses: actions/checkout@v4
+      - name: libarchive (archive_test's rars)
+        run: |
+          if [ "$RUNNER_OS" = Linux ]; then sudo apt-get update -qq && sudo apt-get install -y -qq libarchive-dev > /dev/null; else brew list libarchive > /dev/null 2>&1 || brew install -q libarchive; fi
       - name: Tests (the menu's rules; the C interface from C)
         run: make test
       - name: The screen's refresh clock compiles on this system (arcade_screen.cpp; Linux's DRM clock over SDL 2)
