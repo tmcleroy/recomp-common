@@ -61,8 +61,8 @@ static std::vector<recomp::sdl::ButtonStep> Steps() {
                                        {"LP", "MP", "HP", "LK", "MK", "HK"}, directions, {kLp, kMp, kHp, kLk, kMk, kHk}, kStart, kCoin);
 }
 
-static void Write(const std::string &folder, const char *name, const ButtonSetup &setup, uint64_t ticks) {
-    const int w = 1152, h = 672;
+static void WriteOne(const std::string &folder, const std::string &name, const ButtonSetup &setup, uint64_t ticks, bool crt) {
+    const int w = crt ? 384 : 1152, h = crt ? 224 : 672;
     std::vector<uint32_t> pixels(static_cast<size_t>(w) * h);
     for (int y = 0; y < h; y++) {
         for (int x = 0; x < w; x++) { // (something like a game's picture under it)
@@ -70,11 +70,11 @@ static void Write(const std::string &folder, const char *name, const ButtonSetup
             pixels[static_cast<size_t>(y) * w + x] = 0xFF000000u | (b << 16) | (g << 8) | r;
         }
     }
-    setup.Draw(pixels.data(), w, h, ticks);
+    setup.Draw(pixels.data(), w, h, ticks, crt);
     if (folder.empty()) {
         return;
     }
-    FILE *f = fopen((folder + "/" + name + ".ppm").c_str(), "wb");
+    FILE *f = fopen((folder + "/" + name + (crt ? "-crt" : "") + ".ppm").c_str(), "wb");
     CHECK(f);
     fprintf(f, "P6\n%d %d\n255\n", w, h);
     for (uint32_t p : pixels) {
@@ -82,6 +82,11 @@ static void Write(const std::string &folder, const char *name, const ButtonSetup
         fwrite(rgb, 1, 3, f);
     }
     fclose(f);
+}
+
+static void Write(const std::string &folder, const char *name, const ButtonSetup &setup, uint64_t ticks) {
+    WriteOne(folder, name, setup, ticks, false);
+    WriteOne(folder, name, setup, ticks, true);
 }
 
 int main(int argc, char **argv) {
