@@ -18,7 +18,7 @@ says which release and its checksum. Deflate (`.zip`) is the system's zlib, link
 
 ### libarchive (the rar reader, `archive.h`, downloaded)
 
-`src/archive.cmake` downloads **libarchive 3.8.9** (https://www.libarchive.org, its release's archive,
+`src/archive.cmake` downloads **libarchive 3.8.9** (https://github.com/libarchive/libarchive, its release's archive,
 checked against its SHA-256) and builds its library, as published, into the program: its own RAR and RAR 5
 readers (not RarLab's unRAR), which `src/archive.cpp` uses to read a ROM set kept as a .rar. **BSD-2-Clause**,
 Copyright 2003-2025 Tim Kientzle and the libarchive contributors. Nothing of its code is stored in this
