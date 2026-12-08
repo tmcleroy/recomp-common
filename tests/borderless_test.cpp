@@ -20,9 +20,9 @@ using namespace recomp::sdl;
     } while (0)
 
 int main() {
-    CHECK(BorderlessDescription().find("F11 and Alt+Enter go to whichever") != std::string::npos);
+    CHECK(BorderlessDescription().find("Full screen, F11 and Alt+Enter.") != std::string::npos);
     CHECK(BorderlessDescription("F11", true).find("Arcade monitor") != std::string::npos);
-    CHECK(BorderlessDescription("", false).find("Full screen go to") != std::string::npos);
+    CHECK(BorderlessDescription("", false).find("launcher's Full screen.") != std::string::npos);
 
     SDL_SetHint("SDL_VIDEODRIVER", "dummy");
 #if SDL_MAJOR_VERSION == 2
