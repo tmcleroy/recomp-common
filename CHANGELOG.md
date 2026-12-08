@@ -12,6 +12,10 @@ a minor version. A port's copy only changes when it runs `tools/sync-common.sh`.
   not unpack, an encrypted one say, has none); a solid rar's files are kept as `Read` passes them, until `Forget`.
   Encrypted names and rars in parts are not read. Tested on archives from libarchive's own tests (`tests/archives/rar*`).
 
+- **Launcher: rests at all** (found measuring a Steam Deck, 2026-12-08): the update banner set its hidden slide to 0
+  every frame, and `ui::set_value` counted every set as a change to draw, so the launcher never rested: on its own page
+  and behind a running game it drew at the screen's rate (90 a second on a Deck OLED, about a tenth of a CPU core).
+  `set_value` now asks for frames only when the value changes. Idle on the Deck: 10% of a core → 3%.
 - **Launcher: rests while a game runs and on the Controllers page** (a player's report, 2026-12-08: a third of the
   GPU): a running game no longer keeps the launcher behind it drawing every frame (`App::busy`; the game's end still
   wakes it at once), and the Controllers page with a gamepad connected redraws on the gamepad's own events instead of
