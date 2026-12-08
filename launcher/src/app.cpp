@@ -943,12 +943,14 @@ bool App::busy() const {
         return true;
     }
 #endif
-    return finding_ || beside_running_ || any_running();
+    // (not a game that is running: the launcher behind it draws only when something happens, as when idle, so it takes
+    // nothing from the game; the game's end wakes it, game_process.cpp)
+    return finding_ || beside_running_;
 }
 
 bool App::ready_for_keys() const {
     if (!collection_) {
-        return !busy();
+        return !busy() && !any_running();
     }
     return !finding_ && !beside_running_ &&
            std::none_of(slots_.begin(), slots_.end(), [](const auto& one) { return one->checking.load(); });
@@ -1861,8 +1863,10 @@ void App::adopt_file(size_t which, const std::string& path, const launcher::File
 }
 
 // A collection's: the file or folder dropped or chosen, for whichever of the games it is. A folder is looked in
-// for each game's file (its description's candidates); the folder itself may be one game's. On a thread (a
-// check may read a large file); frame() takes what was found.
+// for each game's file (its description's candidates), and so are the folders in it (folders.h, FoldersWithin: a
+// player's sets sorted into CPS1, CPS2, CPS2 HACKS...); the folder itself may be one game's. A game's first
+// candidate in any of those folders comes before its second in any (its own set, wherever it is, before its
+// parent's), the nearer folder first. On a thread (a check may read a large file); frame() takes what was found.
 void App::find_in(const std::string& path) {
     if (finding_) {
         return;
@@ -1882,11 +1886,23 @@ void App::find_in(const std::string& path) {
         std::vector<FoundBeside> found;
         std::error_code error;
         std::filesystem::path given = std::filesystem::u8path(path);
+        const std::vector<std::filesystem::path> folders = recomp::FoldersWithin(given);
         for (const auto& [which, about] : games) {
             std::vector<std::filesystem::path> tries = {given};
-            if (about->candidates && std::filesystem::is_directory(given, error)) {
-                std::vector<std::filesystem::path> more = about->candidates(given);
-                tries.insert(tries.end(), more.begin(), more.end());
+            if (about->candidates && !folders.empty()) {
+                std::vector<std::vector<std::filesystem::path>> each;
+                size_t longest = 0;
+                for (const std::filesystem::path& folder : folders) {
+                    each.push_back(about->candidates(folder));
+                    longest = std::max(longest, each.back().size());
+                }
+                for (size_t n = 0; n < longest; n++) {
+                    for (const std::vector<std::filesystem::path>& in : each) {
+                        if (n < in.size()) {
+                            tries.push_back(in[n]);
+                        }
+                    }
+                }
             }
             for (const std::filesystem::path& one : tries) {
                 if (!std::filesystem::exists(one, error)) {
@@ -2557,7 +2573,9 @@ void App::pad_test_frame() {
             test_back_since_ = 0;
             nav_hold_ = nav_hold_ || held;
         }
-        ui::request_frames(2);  // (the hold is timed while frames are drawn)
+        if (back) {
+            ui::request_frames(2);  // (the hold is timed while frames are drawn)
+        }
     }
     test_shown_ = false;
     if (pad_setup_on_) {
@@ -7703,8 +7721,7 @@ void App::controllers_page(float width) {
             for (int b = 0; b < SDL_GAMEPAD_BUTTON_COUNT && !held; b++) {
                 held = SDL_GetGamepadButton(open, static_cast<SDL_GamepadButton>(b));
             }
-            slot += held ? std::string("  ·  ") + Tr("button pressed") : "";
-            ui::request_frames(2);  // (kept live)
+            slot += held ? std::string("  ·  ") + Tr("button pressed") : "";  // (kept live by the gamepad's own events)
         }
         ImGui::PushID(i);
         const float control = players > 0 ? 300.0f : 110.0f;
@@ -7816,8 +7833,7 @@ void App::controllers_page(float width) {
                           axis(SDL_GAMEPAD_AXIS_RIGHTX), axis(SDL_GAMEPAD_AXIS_RIGHTY));
             row(width, "Sticks", sticks, 0.0f, 0.0f, [] {});
             test.end();
-            ui::gap(24);
-            ui::request_frames(2);  // keep the readings live
+            ui::gap(24);  // (the readings kept live by the gamepad's own events, each of which draws frames: main.cpp)
         }
     }
     // (the face buttons below are named as the gamepad of the player shown prints them: theirs, or the first one
