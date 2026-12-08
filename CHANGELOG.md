@@ -5,6 +5,10 @@ a minor version. A port's copy only changes when it runs `tools/sync-common.sh`.
 
 ## Unreleased
 
+- **Launcher: rests while a game runs and on the Controllers page** (a player's report, 2026-12-08: a third of the
+  GPU): a running game no longer keeps the launcher behind it drawing every frame (`App::busy`; the game's end still
+  wakes it at once), and the Controllers page with a gamepad connected redraws on the gamepad's own events instead of
+  every frame. Both drew at the screen's refresh rate for as long as they lasted.
 - **Launcher: sets in the folders of a folder** (a player's request, 2026-12-08): Look in a folder (and a folder
   dropped on the window) looks in the folders inside it too, three levels down and up to 500 folders, so sets sorted
   into CPS1, CPS2, CPS2 HACKS... are all found from the one folder above them (`folders.h`, `FoldersWithin`). A
