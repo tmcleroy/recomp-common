@@ -5,6 +5,13 @@ a minor version. A port's copy only changes when it runs `tools/sync-common.sh`.
 
 ## Unreleased
 
+- **Launcher: whose a setting is** (the user's pick of four designs, 2026-12-08: "the ui could be a bit more explicit
+  with the global/individual game settings"): a collection's Library pane puts what is the game's own (Favorite, Cover,
+  its own switches, ROM set, board and more) in an amber THIS GAME ONLY box, and the switches every game shares
+  (`Toggle::global`: Full screen, Widescreen) in an EVERY GAME box that says "Changes all N games." with a link to
+  Settings. The Settings page (Tabs layout) opens with a "For every game" banner. A port's launcher of one game is
+  unchanged.
+
 - **ROM sets in .rar** (`archive.h`; a tester's request, 2026-12-08): RAR 2.9-4 and RAR 5, solid or not, read with
   libarchive's own readers (BSD-2; `archive.cmake` downloads 3.8.9, checked by its SHA-256, and builds its library
   alone; `-DRECOMP_ARCHIVE_RAR=OFF` leaves it out). `ArchiveEndings`/`ArchivePaths` add `.rar`, after `.zip` and
