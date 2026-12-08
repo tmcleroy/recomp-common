@@ -129,13 +129,23 @@ int main(int argc, char **argv) {
     CHECK(setup.stage() == ButtonSetup::Stage::Pick);
     setup.Event(Pad(stick, SDL_GAMEPAD_BUTTON_SOUTH, true)); // (picks it; held, so not yet the first button)
     CHECK(setup.stage() == ButtonSetup::Stage::Buttons && setup.Gamepad() && setup.Player() == 1);
-    CHECK(setup.Steps()[static_cast<size_t>(setup.Step())].action == kLp); // (a gamepad isn't asked for the directions)
+    CHECK(setup.Steps()[static_cast<size_t>(setup.Step())].place == PanelPlace::Up); // (a gamepad's directions first too)
     setup.Event(Pad(stick, SDL_GAMEPAD_BUTTON_SOUTH, true));
-    CHECK(setup.Steps()[static_cast<size_t>(setup.Step())].action == kLp);
+    CHECK(setup.Steps()[static_cast<size_t>(setup.Step())].place == PanelPlace::Up);
     setup.Event(Pad(stick, SDL_GAMEPAD_BUTTON_SOUTH, false));
-    Write(folder, "2-light-punch", setup, 0);
-    Press(setup, stick, SDL_GAMEPAD_BUTTON_DPAD_UP); // (the lever: not a button)
+    Write(folder, "2-up", setup, 0);
+    Press(setup, stick, SDL_GAMEPAD_BUTTON_DPAD_UP);   // Up
+    Press(setup, stick, SDL_GAMEPAD_BUTTON_DPAD_DOWN); // Down
+    setup.Event(Trigger(stick, SDL_GAMEPAD_AXIS_LEFTY, -30000)); // (the stick the wrong way: nothing)
+    CHECK(setup.Steps()[static_cast<size_t>(setup.Step())].place == PanelPlace::Left);
+    setup.Event(Trigger(stick, SDL_GAMEPAD_AXIS_LEFTY, 0));
+    setup.Event(Trigger(stick, SDL_GAMEPAD_AXIS_LEFTX, -30000)); // Left: the stick, kept as it was
+    setup.Event(Trigger(stick, SDL_GAMEPAD_AXIS_LEFTX, -31000)); // (still pushed: once)
+    CHECK(setup.Steps()[static_cast<size_t>(setup.Step())].place == PanelPlace::Right);
+    setup.Event(Trigger(stick, SDL_GAMEPAD_AXIS_LEFTX, 0));
+    Press(setup, stick, SDL_GAMEPAD_BUTTON_DPAD_RIGHT); // Right
     CHECK(setup.Steps()[static_cast<size_t>(setup.Step())].action == kLp);
+    Write(folder, "2-light-punch", setup, 0);
     Press(setup, other, SDL_GAMEPAD_BUTTON_EAST); // (another controller: not this one's)
     CHECK(setup.Steps()[static_cast<size_t>(setup.Step())].action == kLp);
     Press(setup, stick, SDL_GAMEPAD_BUTTON_LEFT_SHOULDER); // LP
@@ -158,7 +168,7 @@ int main(int argc, char **argv) {
     CHECK(Press(setup, stick, SDL_GAMEPAD_BUTTON_START) == ButtonSetup::Result::Done && !setup.IsOpen());
 
     const std::vector<recomp::sdl::ButtonGiven> given = setup.Given();
-    CHECK(given.size() == 8);
+    CHECK(given.size() == 12);
     const auto changed = recomp::sdl::ApplyButtonSetup(b, table, setup.Player(), true, given);
     CHECK(b.pad[1][kLp] == (recomp::PadInput{SDL_GAMEPAD_BUTTON_LEFT_SHOULDER, -1}));
     CHECK(b.pad[1][kMp] == (recomp::PadInput{SDL_GAMEPAD_BUTTON_WEST, -1}));
@@ -168,6 +178,7 @@ int main(int argc, char **argv) {
     CHECK(b.pad[1][kHk] == (recomp::PadInput{SDL_GAMEPAD_BUTTON_EAST, -1}));
     CHECK(b.pad[1][kPpp] == recomp::PadInput{}); // (LB is LP's now)
     CHECK(b.pad[1][kUp] == (recomp::PadInput{SDL_GAMEPAD_BUTTON_DPAD_UP, -1}));
+    CHECK(b.pad[1][kLeft] == (recomp::PadInput{SDL_GAMEPAD_BUTTON_DPAD_LEFT, -1})); // (the stick: as it was)
     CHECK(b.pad[0][kLp] == (recomp::PadInput{SDL_GAMEPAD_BUTTON_WEST, -1})); // (player 1's: as it was)
     CHECK(changed.size() == 6); // LP MP HP MK HK ppp (LK, Start and Coin as they were)
 
@@ -177,6 +188,31 @@ int main(int argc, char **argv) {
     CHECK(Press(setup, stick, SDL_GAMEPAD_BUTTON_GUIDE) == ButtonSetup::Result::Cancelled && !setup.IsOpen());
     setup.Start(Steps(), 2, playerOf, current);
     CHECK(setup.Event(Key(SDL_SCANCODE_ESCAPE, true)) == ButtonSetup::Result::Cancelled);
+
+    // The mouse: a click off the card leaves, as does Back; a right click too
+    {
+        const recomp::sdl::MenuPlace place{0, 0, 1152, 672, 1152, 672};
+        auto click = [&](float x, float y, Uint8 button) {
+            SDL_Event e{};
+            e.type = SDL_EVENT_MOUSE_BUTTON_DOWN;
+            e.button.button = button;
+            e.button.x = x;
+            e.button.y = y;
+            return setup.Event(e, nullptr, &place);
+        };
+        std::vector<uint32_t> pixels(1152 * 672);
+        setup.Start(Steps(), 2, playerOf, current);
+        Press(setup, stick, SDL_GAMEPAD_BUTTON_NORTH);
+        setup.Draw(pixels.data(), 1152, 672, 0);
+        CHECK(click(600, 400, SDL_BUTTON_LEFT) == ButtonSetup::Result::Open); // (on the card: nothing)
+        CHECK(click(4, 4, SDL_BUTTON_LEFT) == ButtonSetup::Result::Cancelled);
+        setup.Start(Steps(), 2, playerOf, current);
+        Press(setup, stick, SDL_GAMEPAD_BUTTON_NORTH);
+        setup.Draw(pixels.data(), 1152, 672, 0);
+        CHECK(click(185, 103, SDL_BUTTON_LEFT) == ButtonSetup::Result::Cancelled); // (Back)
+        setup.Start(Steps(), 2, playerOf, current);
+        CHECK(click(600, 400, SDL_BUTTON_RIGHT) == ButtonSetup::Result::Cancelled);
+    }
 
     // The keyboard, player 1's: 1 picks it, the directions are asked first; Coin in the test sets them up again
     setup.Start(Steps(), 2, playerOf, current);

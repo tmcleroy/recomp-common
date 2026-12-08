@@ -9,7 +9,9 @@ a minor version. A port's copy only changes when it runs `tools/sync-common.sh`.
   draws an arcade panel in the menu's own look (`menu_look.h`: its window and CRT looks, its font; arrow keys for the
   lever, LP MP HP over LK MK HK, Coin and Start) over the stopped game and lights each button in turn;
   the player presses the one on their own stick they want for it, so a stick is set up by where its buttons are, not by
-  what a gamepad calls them. A keyboard is asked for the directions too. Then a test lights what is pressed; Start
+  what a gamepad calls them. The directions are asked for first, a gamepad's too (its left stick always moves, and
+  pushed the way asked keeps that direction as it was). The mouse: Back, a right click or a click off the card leaves;
+  Keep and Again in the test; a key clicked sets that one alone. Then a test lights what is pressed; Start
   keeps, Coin goes again, Esc, Guide or Start+Select leaves with nothing changed. `ApplyButtonSetup` puts it into the port's bindings
   (another action that had a button loses it). The launcher takes up what a game left in its settings.ini when it ends
   (`bindings_after_game`), and in a collection gives every game that shares the layout the same.
