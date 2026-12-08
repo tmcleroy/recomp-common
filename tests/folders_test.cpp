@@ -6,6 +6,7 @@
 
 #include <cstdio>
 #include <fstream>
+#include <vector>
 
 namespace fs = std::filesystem;
 
@@ -66,6 +67,26 @@ int main() {
     CHECK(recomp::FolderName("A <b> \"c\" d/e\\f|g?h*", true) == "A b c defgh");
     CHECK(recomp::FolderName("Trailing. ", true) == "Trailing");
     CHECK(recomp::FolderName("??", true) == "_");
+
+    // The folders in a chosen one, for the sets sorted into folders: it first, then a level at a time, by name
+    {
+        const fs::path roms = root / "ROMs";
+        for (const char *one : {"CPS2 HACKS", "CPS1", "CPS2", "CPS2/More", ".hidden", "Tool.app/Contents", "A/B/C/D"}) {
+            fs::create_directories(roms / one);
+        }
+        std::ofstream(roms / "sfa2u.zip") << "";  // (files are not folders)
+        const std::vector<fs::path> got = recomp::FoldersWithin(roms);
+        const std::vector<fs::path> want = {roms,           roms / "A",          roms / "CPS1",     roms / "CPS2",
+                                            roms / "CPS2 HACKS", roms / "A" / "B", roms / "CPS2" / "More", roms / "A" / "B" / "C"};
+        CHECK(got == want);  // (A/B/C/D: four levels down, past the three looked in)
+        CHECK(recomp::FoldersWithin(roms, 3, 2).size() == 2);
+        CHECK(recomp::FoldersWithin(roms / "sfa2u.zip").empty());
+        CHECK(recomp::FoldersWithin(roms / "missing").empty());
+#ifndef _WIN32
+        fs::create_directory_symlink(roms, roms / "CPS1" / "back");  // (a link back up: not listed again)
+        CHECK(recomp::FoldersWithin(roms).size() == want.size());
+#endif
+    }
 
     fs::remove_all(root);
     if (failures == 0) {

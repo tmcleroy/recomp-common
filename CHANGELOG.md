@@ -5,6 +5,10 @@ a minor version. A port's copy only changes when it runs `tools/sync-common.sh`.
 
 ## Unreleased
 
+- **Launcher: sets in the folders of a folder** (a player's request, 2026-12-08): Look in a folder (and a folder
+  dropped on the window) looks in the folders inside it too, three levels down and up to 500 folders, so sets sorted
+  into CPS1, CPS2, CPS2 HACKS... are all found from the one folder above them (`folders.h`, `FoldersWithin`). A
+  game's own set anywhere comes before its parent's; the nearer folder first.
 - **Set up buttons in the game** (`button_panel.h`; players with unlabelled sticks, 2026-12-07): a port's menu command
   draws an arcade panel in the menu's own look (`menu_look.h`: its window and CRT looks, its font; arrow keys for the
   lever, LP MP HP over LK MK HK, Coin and Start) over the stopped game and lights each button in turn;
