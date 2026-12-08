@@ -67,12 +67,20 @@ $(B)/video_keys_test: tests/video_keys_test.cpp launcher/src/video_keys.h launch
 $(B)/chime_test: tests/chime_test.cpp launcher/src/chime.cpp launcher/src/chime.h
 	@mkdir -p $(B)
 	$(CXX) $(CXXFLAGS) -fsanitize=address,undefined $$(pkg-config --cflags sdl3) tests/chime_test.cpp launcher/src/chime.cpp $$(pkg-config --libs sdl3) -o $@
-# ROM sets' archives, .zip and .7z (src/archive.h; the 7z decoder: src/lzma, the LZMA SDK, as C)
+# ROM sets' archives, .zip, .7z and .rar (src/archive.h; the 7z decoder: src/lzma, the LZMA SDK, as C; rar: the
+# system's libarchive when pkg-config finds it (Homebrew's is keg-only: looked for there too), else rar left out)
 LZMA_C := $(wildcard src/lzma/*.c)
+LIBARCHIVE_PKG := PKG_CONFIG_PATH="$$PKG_CONFIG_PATH:/opt/homebrew/opt/libarchive/lib/pkgconfig:/usr/local/opt/libarchive/lib/pkgconfig" pkg-config
+LIBARCHIVE_INC := $(shell $(LIBARCHIVE_PKG) --variable=includedir libarchive 2> /dev/null)
+ifneq ($(LIBARCHIVE_INC),)
+RAR_FLAGS := -DRECOMP_ARCHIVE_RAR '-DRECOMP_LIBARCHIVE_H="$(LIBARCHIVE_INC)/archive.h"' \
+	'-DRECOMP_LIBARCHIVE_ENTRY_H="$(LIBARCHIVE_INC)/archive_entry.h"' $(shell $(LIBARCHIVE_PKG) --libs libarchive)
+endif
 $(B)/archive_test: tests/archive_test.cpp src/archive.cpp src/archive.h $(LZMA_C) $(wildcard tests/archives/*)
 	@mkdir -p $(B)/lzma
 	for f in $(LZMA_C); do $(CC) -O2 -DZ7_PPMD_SUPPORT -DZ7_EXTRACT_ONLY -fsanitize=address,undefined -fno-sanitize=alignment -c $$f -o $(B)/lzma/$$(basename $$f .c).o || exit 1; done
-	$(CXX) $(CXXFLAGS) -fsanitize=address,undefined tests/archive_test.cpp src/archive.cpp $(B)/lzma/*.o -lz -o $@
+	$(CXX) $(CXXFLAGS) -fsanitize=address,undefined tests/archive_test.cpp src/archive.cpp $(B)/lzma/*.o $(RAR_FLAGS) -lz -o $@
+	@$(if $(LIBARCHIVE_INC),,echo "archive_test: built without rar (no libarchive found by pkg-config)")
 # The frame delay on the board's clock (frame_delay.h; no screen)
 $(B)/frame_delay_test: tests/frame_delay_test.cpp src/frame_delay.h
 	@mkdir -p $(B)

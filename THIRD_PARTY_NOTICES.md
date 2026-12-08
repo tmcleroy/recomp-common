@@ -6,7 +6,8 @@ recomp-common is licensed under the GNU General Public License v3.0 (see `LICENS
 
 `src/` (the in-game menu, its text, the settings rules) has none from other projects: every file was
 written for this project and the ports it came out of, and its only dependencies are the C and C++
-standard libraries (and SDL 3, for `menu_sdl.h`, `arcade_sdl.h` and `arcade_screen.cpp`), except `src/lzma/`.
+standard libraries (and SDL 3, for `menu_sdl.h`, `arcade_sdl.h` and `arcade_screen.cpp`; zlib and libarchive for
+`archive.cpp`), except `src/lzma/`.
 
 ### LZMA SDK (the 7z decoder, `archive.h`)
 
@@ -14,6 +15,15 @@ standard libraries (and SDL 3, for `menu_sdl.h`, `arcade_sdl.h` and `arcade_scre
 unchanged, which `src/archive.cpp` uses to read a ROM set kept as a .7z. The LZMA SDK is in the
 **public domain** ("LZMA SDK is written and placed in the public domain by Igor Pavlov"). `src/lzma/README.md`
 says which release and its checksum. Deflate (`.zip`) is the system's zlib, linked, not copied.
+
+### libarchive (the rar reader, `archive.h`, downloaded)
+
+`src/archive.cmake` downloads **libarchive 3.8.9** (https://www.libarchive.org, its release's archive,
+checked against its SHA-256) and builds its library, as published, into the program: its own RAR and RAR 5
+readers (not RarLab's unRAR), which `src/archive.cpp` uses to read a ROM set kept as a .rar. **BSD-2-Clause**,
+Copyright 2003-2025 Tim Kientzle and the libarchive contributors. Nothing of its code is stored in this
+repository; `tests/archives/rar*.rar` are archives from its test suite (`libarchive/test/`, same licence),
+renamed. A port that gives out such a build lists it with its other components.
 
 ### Switchres (an arcade monitor's modes, downloaded)
 

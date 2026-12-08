@@ -5,6 +5,13 @@ a minor version. A port's copy only changes when it runs `tools/sync-common.sh`.
 
 ## Unreleased
 
+- **ROM sets in .rar** (`archive.h`; a tester's request, 2026-12-08): RAR 2.9-4 and RAR 5, solid or not, read with
+  libarchive's own readers (BSD-2; `archive.cmake` downloads 3.8.9, checked by its SHA-256, and builds its library
+  alone; `-DRECOMP_ARCHIVE_RAR=OFF` leaves it out). `ArchiveEndings`/`ArchivePaths` add `.rar`, after `.zip` and
+  `.7z`. libarchive does not give a rar's CRC32s, so `Open` unpacks each file once to work them out (a file that does
+  not unpack, an encrypted one say, has none); a solid rar's files are kept as `Read` passes them, until `Forget`.
+  Encrypted names and rars in parts are not read. Tested on archives from libarchive's own tests (`tests/archives/rar*`).
+
 - **Set up buttons in the game** (`button_panel.h`; players with unlabelled sticks, 2026-12-07): a port's menu command
   draws an arcade panel in the menu's own look (`menu_look.h`: its window and CRT looks, its font; arrow keys for the
   lever, LP MP HP over LK MK HK, Coin and Start) over the stopped game and lights each button in turn;
