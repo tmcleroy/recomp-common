@@ -585,6 +585,7 @@ private:
         Uint64 looked = 0;
     };
     std::map<std::string, Picture> pictures_;
+    std::string pictures_choice() const;  // ([games] pictures, else the collection's default_pictures)
     bool title_pictures() const;
     bool cover_pictures() const;  // (Filter & Sort > Pictures > Cover: tall tiles, covers.h)
     int cover_choice(const std::string& id) const;  // (the game's cover chosen in its pane, from 0)

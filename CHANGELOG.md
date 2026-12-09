@@ -5,6 +5,10 @@ a minor version. A port's copy only changes when it runs `tools/sync-common.sh`.
 
 ## Unreleased
 
+- **Launcher: a default for Pictures** (`Collection::default_pictures`, `Ini::has`): the Pictures choice a collection
+  starts with when launcher.ini has no `[games] pictures` key ("cover"); a player's own choice, Last screen included,
+  is kept. Ports that leave it unset behave as before.
+
 - **Launcher: one online match at a time** (a tester report, 2026-12-09: players hosted two games hoping someone would
   join either, and the second could never be reached): in a collection, Host is off while another game is hosting or
   playing a match it joined, saying which and pointing to Arcade while waiting; a refused Join says so at the top of the

@@ -8414,14 +8414,23 @@ void App::open_details(size_t which) {
     }
 }
 
+// The Pictures choice: launcher.ini's [games] pictures, or, with no such key, the collection's default (empty = Last
+// screen). A key set to empty is the player's choice of Last screen.
+std::string App::pictures_choice() const {
+    if (!prefs_.has("games", "pictures") && collection_ && collection_->default_pictures) {
+        return collection_->default_pictures;
+    }
+    return prefs_.get("games", "pictures");
+}
+
 // Filter & Sort > Pictures (launcher.ini's [games] pictures=title): the games' titles on their tiles
 bool App::title_pictures() const {
-    return collection_ && collection_->title_picture && prefs_.get("games", "pictures") == "title";
+    return collection_ && collection_->title_picture && pictures_choice() == "title";
 }
 
 // Filter & Sort > Pictures > Cover ([games] pictures=cover): tall tiles, each game's cover (covers.h)
 bool App::cover_pictures() const {
-    return collection_ && prefs_.get("games", "pictures") == "cover";
+    return collection_ && pictures_choice() == "cover";
 }
 
 // Which of a game's downloaded covers the player chose (launcher.ini's [covers] <id>, from 1; 0 here: the first)
@@ -9032,7 +9041,7 @@ void App::library_grid(float width) {
             // Pictures: what a game's tile shows: its last screen, its title where the port makes the games' titles
             // (Collection::title_picture), or its cover (covers.h), on a tall tile
             if (collection_) {
-                std::string pictures = prefs_.get("games", "pictures");
+                std::string pictures = pictures_choice();
                 if (pictures == "title" && !collection_->title_picture) {
                     pictures.clear();
                 }
