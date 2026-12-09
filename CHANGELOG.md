@@ -5,6 +5,11 @@ a minor version. A port's copy only changes when it runs `tools/sync-common.sh`.
 
 ## Unreleased
 
+- **Launcher: one online match at a time** (a tester report, 2026-12-09: players hosted two games hoping someone would
+  join either, and the second could never be reached): in a collection, Host is off while another game is hosting or
+  playing a match it joined, saying which and pointing to Arcade while waiting; a refused Join says so at the top of the
+  Online page. Watching is not counted.
+
 - **Button panel: a layout** (`button_panel.h`): `ButtonSetup::Start` takes an optional `PanelLayout{columns, rows}`
   for the buttons' slots; the default (3 x 2, a six-button stick) draws exactly as before, `{4, 1}` is one row of four
   (a Neo Geo panel's A B C D) in the width the three took.
