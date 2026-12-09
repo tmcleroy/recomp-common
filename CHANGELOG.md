@@ -5,6 +5,10 @@ a minor version. A port's copy only changes when it runs `tools/sync-common.sh`.
 
 ## Unreleased
 
+- **Button panel: a layout** (`button_panel.h`): `ButtonSetup::Start` takes an optional `PanelLayout{columns, rows}`
+  for the buttons' slots; the default (3 x 2, a six-button stick) draws exactly as before, `{4, 1}` is one row of four
+  (a Neo Geo panel's A B C D) in the width the three took.
+
 - **Launcher: whose a setting is** (the user's pick of four designs, 2026-12-08: "the ui could be a bit more explicit
   with the global/individual game settings"): a collection's Library pane puts what is the game's own (Favorite, Cover,
   its own switches, ROM set, board and more) in an amber THIS GAME ONLY box, and the switches every game shares

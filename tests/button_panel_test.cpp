@@ -241,6 +241,48 @@ int main(int argc, char **argv) {
     CHECK(b.key[0][kUp] == SDL_SCANCODE_W && b.key[0][kDown] == SDL_SCANCODE_S && b.key[0][kLp] == SDL_SCANCODE_U);
     CHECK(b.key[0][kStart] == SDL_SCANCODE_RETURN && b.key[0][kCoin] == SDL_SCANCODE_5);
     CHECK(b.key[0][kMp] == SDL_SCANCODE_I && b.key[0][kHk] == SDL_SCANCODE_L);
+    // One row of four (a Neo Geo panel's A B C D): the whole way through, with its own table's buttons
+    {
+        enum { nUp, nDown, nLeft, nRight, nA, nB, nC, nD, nStart, nCoin, nActions };
+        const char *nNames[nActions] = {"up", "down", "left", "right", "a", "b", "c", "d", "start", "select"};
+        recomp::BindAction na[nActions] = {};
+        for (int i = 0; i < nActions; i++) {
+            na[i].name = nNames[i];
+            na[i].title = nNames[i];
+            na[i].pad[0] = na[i].pad[1] = recomp::PadInput{SDL_GAMEPAD_BUTTON_SOUTH + (i % 4), -1};
+        }
+        const recomp::BindTable ntable{na, nActions, 2};
+        recomp::Bindings nb = recomp::DefaultBindings(ntable);
+        auto ncurrent = [&](int player, bool gamepad, int action) {
+            return gamepad ? PanelInput{nb.pad[player][action].button, nb.pad[player][action].axis, SDL_SCANCODE_UNKNOWN}
+                           : PanelInput{-1, -1, nb.key[player][action]};
+        };
+        const int dirs[4] = {nUp, nDown, nLeft, nRight};
+        auto nsteps = recomp::sdl::SixButtonSteps({"A", "B", "C", "D"}, {"A", "B", "C", "D"}, dirs, {nA, nB, nC, nD}, nStart, nCoin);
+        ButtonSetup row;
+        row.Start(nsteps, 2, playerOf, ncurrent, recomp::sdl::PanelLayout{4, 1});
+        Write(folder, "6-row-pick", row, 0);
+        Press(row, stick, SDL_GAMEPAD_BUTTON_EAST); // pick player 2's gamepad
+        CHECK(row.stage() == ButtonSetup::Stage::Buttons && row.Gamepad());
+        const int pads[] = {SDL_GAMEPAD_BUTTON_DPAD_UP, SDL_GAMEPAD_BUTTON_DPAD_DOWN, SDL_GAMEPAD_BUTTON_DPAD_LEFT,
+                            SDL_GAMEPAD_BUTTON_DPAD_RIGHT, SDL_GAMEPAD_BUTTON_NORTH, SDL_GAMEPAD_BUTTON_WEST, SDL_GAMEPAD_BUTTON_LEFT_SHOULDER,
+                            SDL_GAMEPAD_BUTTON_RIGHT_SHOULDER, SDL_GAMEPAD_BUTTON_START, SDL_GAMEPAD_BUTTON_BACK};
+        for (int i = 0; i < 5; i++) {
+            Press(row, stick, pads[i]);
+        }
+        Write(folder, "6-row-b", row, 0);
+        for (int i = 5; i < 10; i++) {
+            Press(row, stick, pads[i]);
+        }
+        CHECK(row.stage() == ButtonSetup::Stage::Test);
+        Write(folder, "6-row-test", row, 0);
+        CHECK(row.Event(Pad(stick, SDL_GAMEPAD_BUTTON_START, true)) == ButtonSetup::Result::Done);
+        recomp::sdl::ApplyButtonSetup(nb, ntable, 1, true, row.Given());
+        CHECK(nb.pad[1][nA].button == SDL_GAMEPAD_BUTTON_NORTH && nb.pad[1][nB].button == SDL_GAMEPAD_BUTTON_WEST);
+        CHECK(nb.pad[1][nD].button == SDL_GAMEPAD_BUTTON_RIGHT_SHOULDER && nb.pad[1][nCoin].button == SDL_GAMEPAD_BUTTON_BACK);
+        // (the default layout is still two rows of three)
+        CHECK(recomp::sdl::PanelLayout{}.columns == 3 && recomp::sdl::PanelLayout{}.rows == 2);
+    }
     printf("button_panel_test: ok\n");
     return 0;
 }
