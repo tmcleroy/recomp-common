@@ -265,8 +265,46 @@ static void TestVirtual() {
     SDL_Quit();
 }
 
+// A port's own buttons (a Neo Geo's A B C D on West, South, North, East): asked by those names right after the
+// directions, each press kept as the gamepad button it was named for; the rest follow by their usual names
+static void TestOwnButtons() {
+    const std::vector<recomp::PadStep> own = {{"x", "A"}, {"a", "B"}, {"y", "C"}, {"b", "D"}, {"back", "Select"},
+                                              {"dpup", "not a button"}, {"nope", "?"}, {"x", "again"}};
+    const std::vector<recomp::PadAsk> order = recomp::PadAskOrder(own);
+    CHECK(order.size() == static_cast<size_t>(recomp::kPadStepCount));
+    CHECK(order[0].step == 0 && order[3].step == 3 && order[3].name == "Right");
+    CHECK(order[4].step == 6 && order[4].name == "A");
+    CHECK(order[5].step == 4 && order[6].step == 7 && order[7].step == 5 && order[7].name == "D");
+    CHECK(order[8].step == 12 && order[8].name == "Select");
+    CHECK(order[9].step == 8 && order[9].name == std::string(recomp::kPadSteps[8].name));
+    CHECK(recomp::PadAskOrder().size() == static_cast<size_t>(recomp::kPadStepCount) && recomp::PadAskOrder()[4].step == 4);
+
+    recomp::PadCapture cap;
+    cap.Ask(own);
+    const SDL_JoystickID id = 9;
+    cap.Begin(id, {0, 0});
+    for (int i = 0; i < 4; i++) {
+        cap.Skip();
+    }
+    CHECK(cap.asking() == "A");
+    CHECK(cap.Feed(Button(id, 0, true)) && cap.Feed(Button(id, 0, false)));  // A: the stick's button 0
+    CHECK(cap.asking() == "B");
+    CHECK(cap.Feed(Button(id, 1, true)) && cap.Feed(Button(id, 1, false)));
+    CHECK(cap.Feed(Button(id, 2, true)) && cap.Feed(Button(id, 2, false)));
+    CHECK(cap.Feed(Button(id, 3, true)) && cap.Feed(Button(id, 3, false)));
+    CHECK(cap.asking() == "Select" && cap.step() == 8);
+    const recomp::RawPadInput(&in)[recomp::kPadStepCount] = cap.inputs();
+    CHECK(in[6].Text() == "b0" && in[4].Text() == "b1" && in[7].Text() == "b2" && in[5].Text() == "b3");
+    CHECK(recomp::BuildPadMapping("0300aa", "Stick", "macOS", in) == "0300aa,Stick,a:b1,b:b3,x:b0,y:b2,platform:macOS,");
+    while (!cap.done()) {
+        cap.Skip();
+    }
+    CHECK(cap.asking().empty());
+}
+
 int main() {
     TestMapping();
+    TestOwnButtons();
     TestLines();
     TestFile();
     TestCapture();

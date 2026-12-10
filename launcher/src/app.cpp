@@ -2664,6 +2664,7 @@ void App::begin_pad_setup(SDL_JoystickID id) {
             SDL_free(now);
         }
     }
+    pad_setup_.Ask(about_.pad_setup_buttons);
     pad_setup_.Begin(joystick);
     SDL_CloseJoystick(joystick);  // (the gamepad stays open, and the raw events come with it)
     pad_setup_on_ = true;
@@ -7895,7 +7896,7 @@ void App::controllers_page(float width) {
         const bool setting_up = pad_setup_on_ && pad_setup_.id() == pads[i];
         if (setting_up) {
             pad_setup_shown_ = true;
-            const std::string asking = std::string(Tr("Press")) + ": " + Tr(recomp::kPadSteps[pad_setup_.step()].name);
+            const std::string asking = std::string(Tr("Press")) + ": " + Tr(pad_setup_.asking());
             const std::string detail = std::string(Tr("Step")) + " " + std::to_string(pad_setup_.step() + 1) + "/" + std::to_string(recomp::kPadStepCount) +
                                        "  ·  " + Tr("Esc cancels, Space skips; or wait 10 seconds.");
             row(width, asking.c_str(), detail.c_str(), 230.0f, 36.0f, [&] {

@@ -5,6 +5,12 @@ a minor version. A port's copy only changes when it runs `tools/sync-common.sh`.
 
 ## Unreleased
 
+- **Launcher: Set up buttons by the hardware's names** (`Description::pad_setup_buttons`, `PadAskOrder`,
+  `PadCapture::Ask` and `asking`): a port can have the Controllers page's Set up buttons ask for its board's own
+  buttons right after the directions (a Neo Geo's A, B, C, D, not South, East, West, North), each kept as the gamepad
+  button its usual layout gives it, so an arcade stick with unlabelled buttons is set up as the board names them. The
+  steps it does not name follow by their usual names. Ports that leave it empty ask as before.
+
 - **Launcher: a default for Pictures** (`Collection::default_pictures`, `Ini::has`): the Pictures choice a collection
   starts with when launcher.ini has no `[games] pictures` key ("cover"); a player's own choice, Last screen included,
   is kept. Ports that leave it unset behave as before.
