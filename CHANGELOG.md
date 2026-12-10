@@ -5,6 +5,9 @@ a minor version. A port's copy only changes when it runs `tools/sync-common.sh`.
 
 ## Unreleased
 
+- **Launcher: one mark on the top bar's tab**: the tab the arrow keys or a gamepad are on was drawn with two outlines
+  (Dear ImGui's nav cursor round the whole tab, and the launcher's own round its label) besides the open tab's
+  underline. Both outlines are gone; the underline is the tab bar's one mark, as it is with the mouse.
 - **Launcher: Set up buttons by the hardware's names** (`Description::pad_setup_buttons`, `PadAskOrder`,
   `PadCapture::Ask` and `asking`): a port can have the Controllers page's Set up buttons ask for its board's own
   buttons right after the directions (a Neo Geo's A, B, C, D, not South, East, West, North), each kept as the gamepad
