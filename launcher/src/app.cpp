@@ -606,12 +606,25 @@ static recomp::MenuButtons chosen_menu_buttons(const recomp::Ini& prefs) {
     return recomp::ParseMenuButtons(prefs.get("launcher", "menu_button").c_str(), recomp::DefaultMenuButtons());
 }
 
+// Whether a gamepad's LB and RB change tab, in the launcher and the games' menus (menu_buttons.h): on unless the
+// player switched it off ([launcher] menu_tabs = 0)
+static bool shoulder_tabs(const recomp::Ini& prefs) {
+    return recomp::ParseMenuTabButtons(prefs.get("launcher", "menu_tabs").c_str());
+}
+
 static void use_menu_buttons(const recomp::Ini& prefs) {
     const char* key = recomp::MenuButtonsKey(chosen_menu_buttons(prefs));
 #ifdef _WIN32
     _putenv_s("RECOMP_MENU_BUTTON", key);
 #else
     setenv("RECOMP_MENU_BUTTON", key, 1);
+#endif
+    // (and whether LB and RB change tab, here and in the games' menus: [launcher] menu_tabs, on unless "0")
+    const char* tabs = shoulder_tabs(prefs) ? "1" : "0";
+#ifdef _WIN32
+    _putenv_s("RECOMP_MENU_TABS", tabs);
+#else
+    setenv("RECOMP_MENU_TABS", tabs, 1);
 #endif
 }
 
@@ -2790,7 +2803,9 @@ void App::navigation() {
         ui::request_frames(3);
     }
     // The shoulder buttons: the page before, the page after
-    int turn = (ImGui::IsKeyPressed(ImGuiKey_GamepadR1, false) ? 1 : 0) - (ImGui::IsKeyPressed(ImGuiKey_GamepadL1, false) ? 1 : 0);
+    // (unless the player switched them off on the Controllers page: a cabinet's buttons wired as LB and RB)
+    int turn = !shoulder_tabs(prefs_) ? 0
+                                      : (ImGui::IsKeyPressed(ImGuiKey_GamepadR1, false) ? 1 : 0) - (ImGui::IsKeyPressed(ImGuiKey_GamepadL1, false) ? 1 : 0);
     if (turn != 0 && tabbed()) {
         // (the Tabs layout: through the tabs, around; a game's page is the Library tab's)
         const int tabs = tab_count();
@@ -8180,6 +8195,19 @@ void App::controllers_page(float width) {
                     use_menu_buttons(prefs_);
                 }
             });
+        inset_separator(width);
+        // (on, as it always was; off for an arcade cabinet's encoder that gives two of the game's buttons as LB and RB)
+        const bool tabs = shoulder_tabs(prefs_);
+        row(width, "Shoulder buttons change tabs",
+            "LB and RB go to the tab before or after, here and in the in-game menu. Switch it off if your stick or "
+            "cabinet has game buttons wired as LB and RB. Q and E on the keyboard always do.",
+            42.0f, 24.0f, [&] {
+                if (ui::toggle("##menu-tabs", tabs)) {
+                    prefs_.set("launcher", "menu_tabs", tabs ? "0" : "1");
+                    prefs_.save();
+                    use_menu_buttons(prefs_);
+                }
+            });
         menu.end();
     }
     ui::gap(24);
@@ -8260,7 +8288,7 @@ void App::top_bar(float width) {
     const char* own[] = {"Game", about_.features_name, "Controllers", "Library", "", "Multi game", "Online", "", "Tools", ""};
     float x = origin.x + (named ? std::max(left + px(198), left + ui::text_size(LAUNCHER_GAME_NAME, Font::Semibold, 16.0f).x + px(34)) : px(8));
     // (a chip naming the shoulder button, where a gamepad is in use)
-    const bool pad = ui::gamepad_in_use();
+    const bool pad = ui::gamepad_in_use() && shoulder_tabs(prefs_);  // (none when LB and RB do not change tab)
     const auto chip = [&](const char* label) {
         const ImVec2 size = ui::text_size(label, Font::Semibold, ui::size::kSmall) + ImVec2(px(14), px(6));
         const ImVec2 at(x, origin.y + (height - size.y) / 2);

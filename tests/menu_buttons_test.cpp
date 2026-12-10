@@ -58,6 +58,15 @@ int main() {
     CHECK(MenuButtonsFromEnvironment() == MenuButtons::GuideStick);
     SetEnvironment("nonsense");
     CHECK(MenuButtonsFromEnvironment() == EXPECTED_DEFAULT);
+    // (LB and RB change tab unless the launcher said "0")
+    CHECK(ParseMenuTabButtons(nullptr) && ParseMenuTabButtons("") && ParseMenuTabButtons("1"));
+    CHECK(!ParseMenuTabButtons("0"));
+#ifdef _WIN32
+    _putenv_s("RECOMP_MENU_TABS", "0");
+#else
+    setenv("RECOMP_MENU_TABS", "0", 1);
+#endif
+    CHECK(!MenuTabButtonsFromEnvironment());
     puts("menu_buttons_test: all as it should be");
     return 0;
 }
