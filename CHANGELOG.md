@@ -5,6 +5,11 @@ a minor version. A port's copy only changes when it runs `tools/sync-common.sh`.
 
 ## Unreleased
 
+- **Launcher: the library's tiles laid out anew**: the name under the picture (larger, 18), then "Series: …" for a game
+  in a series, then how it stands at the foot when there is more to say than Ready (playing, checking, no ROM set, the
+  version or mod it starts). A folded tile's versions and mods are two badges of their own at the picture's top left.
+  The star at the top right is a button: a click makes the game a favourite, or no longer one (an outline when it is
+  not one). The star is drawn on its disc's centre.
 - **Launcher: Set up buttons by the hardware's names** (`Description::pad_setup_buttons`, `PadAskOrder`,
   `PadCapture::Ask` and `asking`): a port can have the Controllers page's Set up buttons ask for its board's own
   buttons right after the directions (a Neo Geo's A, B, C, D, not South, East, West, North), each kept as the gamepad
