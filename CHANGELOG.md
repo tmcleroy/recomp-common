@@ -5,6 +5,11 @@ a minor version. A port's copy only changes when it runs `tools/sync-common.sh`.
 
 ## Unreleased
 
+- **Launcher: each waiting room player's ping** (asked on Discord, 2026-12-10: see everyone's ping, as Fightcade
+  does): a service that says `ping` with a waiting room player (cps2recomp's online/, as for a lobby's match: its
+  guess from how far apart the two are) has "Ping ~N ms" shown beside their flag. A service without it shows nothing
+  new.
+
 - **Launcher: Set up buttons by the hardware's names** (`Description::pad_setup_buttons`, `PadAskOrder`,
   `PadCapture::Ask` and `asking`): a port can have the Controllers page's Set up buttons ask for its board's own
   buttons right after the directions (a Neo Geo's A, B, C, D, not South, East, West, North), each kept as the gamepad

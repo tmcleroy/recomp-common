@@ -17,7 +17,10 @@ int main() {
     assert(same.size() == 2 && same[0].version == "2.2.0" && same[1].version.empty());
     assert(others.size() == 1 && others[0].name == "Behind" && others[0].version == "2.1.0" && others[0].country == "FR" && others[0].games.size() == 2);
     assert(launcher::Players(R"({"players":[],"invitations":[]})", "others").empty());
+    const auto near = launcher::Players(R"({"players":[{"id":"a","name":"Near","games":[],"ping":31},{"id":"b","name":"Unplaced","games":[]}],"invitations":[]})", "players");
+    assert(near.size() == 2 && near[0].ping == 31 && near[1].ping == -1 && same[0].ping == -1);
     std::cout << "ok: the waiting room's players with their versions, those on another apart\n";
+    std::cout << "ok: a waiting room player's ping is read, and one without it says none (-1)\n";
     std::cout << "ok: a listing's ping is read, and one without it says none (-1)\n";
     std::cout << "ok: running matches offer Watch; waiting and older listings remain Join\n";
 }
