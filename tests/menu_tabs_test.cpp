@@ -162,9 +162,25 @@ int main() {
 
         // Down at the bottom: the top row again (not into the command row)
         menu.Open();
-        Press(menu, {kMenuTabNext}); // (Training: Begin, Refills, Dummy)
-        Press(menu, {kMenuDown, kMenuDown, kMenuDown});
-        CHECK(Press(menu, {kMenuConfirm}).kind == Menu::Chosen::Command);
+        Press(menu, {kMenuTabNext}); // (Training: Reset all, Begin, Refills, Dummy)
+        Press(menu, {kMenuDown, kMenuDown, kMenuDown, kMenuDown});
+        // Row 0 is Reset all; row 1 is Begin (Command)
+        CHECK(Press(menu, {kMenuDown, kMenuConfirm}).kind == Menu::Chosen::Command);
+    }
+    {
+        // Reset all at the top of Training and Cheats resets only that tab's features (including subpages like Dummy)
+        g_values = {{0, 1}, {4, 1}, {5, 1}, {6, 1}}; // (0: Game, 4: Training Refills, 5: Dummy Guards, 6: Cheats)
+        Menu menu;
+        menu.Configure(Config());
+        menu.Open();
+        Press(menu, {kMenuTabNext, kMenuTabNext}); // (Training: row 0 is Reset all)
+        Press(menu, {kMenuConfirm});
+        CHECK(g_values[4] == 0 && g_values[5] == 0); // (Training + Dummy reset)
+        CHECK(g_values[0] == 1 && g_values[6] == 1); // (Game + Cheats untouched)
+        Press(menu, {kMenuTabNext}); // (Cheats: row 0 is Reset all)
+        Press(menu, {kMenuConfirm});
+        CHECK(g_values[6] == 0);
+        CHECK(g_values[0] == 1);
     }
     {
         // The Game tab: the port's rows, a page no tab has, and Reset all options, which asks first
