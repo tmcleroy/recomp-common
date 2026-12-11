@@ -5,6 +5,13 @@ a minor version. A port's copy only changes when it runs `tools/sync-common.sh`.
 
 ## Unreleased
 
+- **Launcher: an invitation says its set; Invite joins theirs** (`Invitation::set`, `Invitations`): a service that
+  says an invitation's `set` (cps2recomp's online/: the host's Set format, "Casual", "FT3"...) has it shown, "Ann
+  invites you to a first-to-3 set of Super Turbo" or "... a casual match of ...". Invite on a player who has already
+  invited you to the same game, not yet answered, joins their match instead of hosting a second one: before, both
+  hosted and each waited for the other. (Invitations sent at the same moment, before either launcher has seen the
+  other's, the service puts together.)
+
 - **Launcher: each waiting room player's ping** (asked on Discord, 2026-12-10: see everyone's ping, as Fightcade
   does): a service that says `ping` with a waiting room player (cps2recomp's online/, as for a lobby's match: its
   guess from how far apart the two are) has "Ping ~N ms" shown beside their flag. A service without it shows nothing
