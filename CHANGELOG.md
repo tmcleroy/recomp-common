@@ -5,6 +5,11 @@ a minor version. A port's copy only changes when it runs `tools/sync-common.sh`.
 
 ## Unreleased
 
+- **Launcher waiting room: click a game you both have to select it for Invite** (`ui::Piece::clickable`,
+  `ui::pieces`): in a collection's Waiting Room, clicking any game name you and another player have in common under
+  their entry selects that game in the Invite to dropdown, so you can invite them straight away without hunting
+  through the dropdown.
+
 - **Launcher: an invitation says its set; Invite joins theirs** (`Invitation::set`, `Invitations`): a service that
   says an invitation's `set` (cps2recomp's online/: the host's Set format, "Casual", "FT3"...) has it shown, "Ann
   invites you to a first-to-3 set of Super Turbo" or "... a casual match of ...". Invite on a player who has already
