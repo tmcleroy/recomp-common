@@ -354,6 +354,13 @@ int main(int argc, char** argv) {
         SDL_SetHint(SDL_HINT_JOYSTICK_HIDAPI_STEAMDECK, "0");
     }
 #endif
+#if defined(_WIN32)
+    // (Direct3D 9 first: its picture is copied into the window's client area. SDL's own first choice, Direct3D 11, hands
+    // the desktop its buffers to place (a flip-model swapchain), and on a Windows 10 PC they were sometimes placed from the
+    // window's outer corner: the title bar over the launcher's top 31 lines, and every click that far off what was seen.
+    // Set by hand, SDL_RENDER_DRIVER wins)
+    SDL_SetHint(SDL_HINT_RENDER_DRIVER, "direct3d,direct3d11,direct3d12,opengl,software");
+#endif
     if (!SDL_Init(SDL_INIT_VIDEO | SDL_INIT_GAMEPAD)) {
         SDL_ShowSimpleMessageBox(SDL_MESSAGEBOX_ERROR, LAUNCHER_GAME_NAME, SDL_GetError(), nullptr);
         return 1;
