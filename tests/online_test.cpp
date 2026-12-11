@@ -19,6 +19,9 @@ int main() {
     assert(launcher::Players(R"({"players":[],"invitations":[]})", "others").empty());
     const auto near = launcher::Players(R"({"players":[{"id":"a","name":"Near","games":[],"ping":31},{"id":"b","name":"Unplaced","games":[]}],"invitations":[]})", "players");
     assert(near.size() == 2 && near[0].ping == 31 && near[1].ping == -1 && same[0].ping == -1);
+    const auto invitations = launcher::Invitations(R"({"players":[],"invitations":[{"code":"ABC234","from":"a","name":"Host","game":"x","title":"X","version":"2.2.0","set":"FT3"},{"code":"DEF567","from":"b","name":"Older","game":"x","title":"X","version":"2.2.0"}]})");
+    assert(invitations.size() == 2 && invitations[0].set == "FT3" && invitations[1].set.empty() && invitations[1].from == "b");
+    std::cout << "ok: an invitation's set is read, and one from an older service says none\n";
     std::cout << "ok: the waiting room's players with their versions, those on another apart\n";
     std::cout << "ok: a waiting room player's ping is read, and one without it says none (-1)\n";
     std::cout << "ok: a listing's ping is read, and one without it says none (-1)\n";
