@@ -5,6 +5,9 @@ a minor version. A port's copy only changes when it runs `tools/sync-common.sh`.
 
 ## Unreleased
 
+- **Launcher: one mark on the top bar's tab**: the tab the arrow keys or a gamepad are on was drawn with two outlines
+  (Dear ImGui's nav cursor round the whole tab, and the launcher's own round its label) besides the open tab's
+  underline. Both outlines are gone; the underline is the tab bar's one mark, as it is with the mouse.
 - **Launcher waiting room: click a game you both have to select it for Invite** (`ui::Piece::clickable`,
   `ui::pieces`): in a collection's Waiting Room, clicking any game name you and another player have in common under
   their entry selects that game in the Invite to dropdown, so you can invite them straight away without hunting
