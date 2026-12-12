@@ -5,6 +5,11 @@ a minor version. A port's copy only changes when it runs `tools/sync-common.sh`.
 
 ## Unreleased
 
+- **Launcher: the library's tiles laid out anew**: the name under the picture (larger, 18), then "Series: …" for a game
+  in a series, then how it stands at the foot when there is more to say than Ready (playing, checking, no ROM set, the
+  version or mod it starts). A folded tile's versions and mods are two badges of their own at the picture's top left.
+  The star at the top right is a button: a click makes the game a favourite, or no longer one (an outline when it is
+  not one). The star is drawn on its disc's centre.
 - **Launcher: one mark on the top bar's tab**: the tab the arrow keys or a gamepad are on was drawn with two outlines
   (Dear ImGui's nav cursor round the whole tab, and the launcher's own round its label) besides the open tab's
   underline. Both outlines are gone; the underline is the tab bar's one mark, as it is with the mouse.
