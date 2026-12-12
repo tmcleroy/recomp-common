@@ -543,6 +543,19 @@ static std::string stopped_meaning(int code, const std::string& reason) {
 
 // A lobby match's ping, to add to its line: the service's guess from how far apart the two players are (its "~"
 // says so), or nothing when it couldn't tell where one of them is
+// What an invitation says of its match's set (launcher::Invitation::set), after "invites you to GAME": "a casual
+// match", "a first-to-3 set"; "" when it doesn't say
+static std::string set_said(const std::string& set) {
+    if (set == "Casual") {
+        return Tr("a casual match");
+    }
+    // ("FT3": a first-to-3 set)
+    if (set.size() > 2 && set.compare(0, 2, "FT") == 0 && set.find_first_not_of("0123456789", 2) == std::string::npos) {
+        return TrFormat("a first-to-{} set", {set.substr(2)});
+    }
+    return set;
+}
+
 static std::string ping_text(const launcher::OpenMatch& match) {
     return match.ping < 0 ? std::string() : TrFormat(". Ping ~{} ms", {std::to_string(match.ping)});
 }
@@ -4578,7 +4591,9 @@ void App::invitations_card(float width) {
             file = !slots_[which]->checking && slots_[which]->file.usable();
         }
         const std::string game = known ? slots_[which]->name : invitation->title;
-        const std::string title = TrFormat("{} invites you to {}", {invitation->name, game});
+        const std::string set = set_said(invitation->set);
+        const std::string title = set.empty() ? TrFormat("{} invites you to {}", {invitation->name, game})
+                                              : TrFormat("{} invites you to {} of {}", {invitation->name, set, game});
         const std::string detail = !known ? TrFormat("Your version of {} hasn't {}: update to play it.", {LAUNCHER_GAME_NAME, game})
                                    : file ? Tr("Accept starts the game and joins their match.")
                                           : TrFormat("Add your {} {} to accept.", {game, Tr(collection_ ? collection_->file_name : "game files")});
@@ -4696,31 +4711,41 @@ void App::room_card(float width, const std::vector<size_t>& playable) {
             detail = TrFormat("Version {}", {version}) +
                      (other ? TrFormat(" (you have {}): both need the same version.", {own_version()}) : detail.empty() ? "" : " · " + detail);
         }
+        // (the service's guess from how far apart the two are, as with a lobby's match: its "~" says so)
+        if (player.ping >= 0) {
+            detail = TrFormat("Ping ~{} ms", {std::to_string(player.ping)}) + (detail.empty() ? "" : " · " + detail);
+        }
         const int country = launcher::flags::find(player.country);
         if (country >= 0) {
             detail = std::string(Tr(launcher::kCountryFlags[country].name)) + (detail.empty() ? "" : " · " + detail);
         }
         const launcher::Online* online = which < slots_.size() ? &slots_[which]->about->online : nullptr;
         // (a collection's: the games they have, those this player can play too first and marked, so as to know what to
-        // invite them to)
-        std::vector<ui::Piece> theirs;
+        // invite them to; clicking one both players have selects it in the Invite to dropdown)
+        struct TheirGame {
+            ui::Piece piece;
+            size_t slot = 0;
+        };
+        std::vector<TheirGame> theirs;
         size_t both = 0;
         if (collection_ && !player.games.empty()) {
-            std::vector<ui::Piece> others;
+            std::vector<TheirGame> others;
             for (const std::string& id : player.games) {
                 std::string name = id;
                 bool mine = false;
+                size_t found = slots_.size();
                 for (size_t slot = 0; slot < slots_.size(); slot++) {
                     if (room_game(slot) == id) {
                         name = slots_[slot]->name;
                         mine = std::find(playable.begin(), playable.end(), slot) != playable.end();
+                        found = slot;
                         break;
                     }
                 }
-                (mine ? theirs : others).push_back({name, mine});
+                (mine ? theirs : others).push_back({{name, mine, mine}, found});
             }
             both = theirs.size();
-            const auto by_name = [](const ui::Piece& a, const ui::Piece& b) { return a.text < b.text; };
+            const auto by_name = [](const TheirGame& a, const TheirGame& b) { return a.piece.text < b.piece.text; };
             std::sort(theirs.begin(), theirs.end(), by_name);
             std::sort(others.begin(), others.end(), by_name);
             theirs.insert(theirs.end(), others.begin(), others.end());
@@ -4743,8 +4768,21 @@ void App::room_card(float width, const std::vector<size_t>& playable) {
             ui::text(count.c_str(), ui::Font::Regular, ui::size::kDetail, p.secondary, text_width);
             if (open || both > 0) {
                 ui::gap(2);
-                const std::vector<ui::Piece> shown(theirs.begin(), open ? theirs.end() : theirs.begin() + static_cast<std::ptrdiff_t>(both));
-                ui::pieces(shown, ", ", ui::size::kDetail, p.secondary, p.accent, text_width);
+                const size_t shown_count = open ? theirs.size() : both;
+                std::vector<ui::Piece> shown;
+                shown.reserve(shown_count);
+                for (size_t i = 0; i < shown_count; i++) {
+                    shown.push_back(theirs[i].piece);
+                }
+                const int clicked = ui::pieces(shown, ", ", ui::size::kDetail, p.secondary, p.accent, text_width);
+                if (clicked >= 0 && static_cast<size_t>(clicked) < shown_count) {
+                    const size_t slot = theirs[static_cast<size_t>(clicked)].slot;
+                    if (slot < slots_.size()) {
+                        prefs_.set("online", "invite_game", slots_[slot]->id);
+                        prefs_.save();
+                        ui::request_frames(2);
+                    }
+                }
             }
             if (folds) {
                 const std::string label = open ? Tr("Show fewer") : TrFormat("Show all {}", {total});
@@ -4765,7 +4803,22 @@ void App::room_card(float width, const std::vector<size_t>& playable) {
             launcher::flags::draw(SDL_GetRenderer(window_), player.country, 22.0f);
             ImGui::SetCursorScreenPos(ImVec2(at.x + px(44), at.y));
             if (ui::button("Invite", Kind::Secondary, 130.0f, !other && named && online && online->invite_argument && !room_.id.empty() && can_play(which))) {
-                play(which, invite_arguments(*online, player));
+                // (they have invited this player to the same game already, the invitation not answered: theirs joined,
+                // not a second match hosted, which would leave both waiting for each other. Invitations made at the
+                // same moment, before either has seen the other's, the service puts together: online/)
+                const launcher::Invitation* theirs = nullptr;
+                for (const launcher::Invitation& invitation : room_.invitations) {
+                    if (invitation.from == player.id && invitation.game == room_game(which) &&
+                        std::find(room_answered_.begin(), room_answered_.end(), invitation.code) == room_answered_.end()) {
+                        theirs = &invitation;
+                    }
+                }
+                if (theirs) {
+                    room_answered_.push_back(theirs->code);
+                    play(which, join_arguments(*online, theirs->code));
+                } else {
+                    play(which, invite_arguments(*online, player));
+                }
             }
             ImGui::SameLine(0.0f, px(10));
             if (ui::button("Block", Kind::Secondary, 100.0f)) {
