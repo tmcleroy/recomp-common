@@ -120,6 +120,7 @@ int main() {
         CHECK(is(12, 56, 5));
         type("#,012034056");
         CHECK(is(12, 34, 56));
+        menu.Draw(picture.data(), 1152, 672);
         Press(menu, {kMenuTabPrev, kMenuTabPrev});
         type("999");
         CHECK(is(255, 34, 56));
@@ -129,10 +130,18 @@ int main() {
         Press(menu, {kMenuBack});
         CHECK(menu.ColourOpen());
         CHECK(!menu.TypeKey('\b'));
-        // Hex: whole numbers only; e is a digit there, not the next tab
-        type("#8e44aD");
-        Press(menu, {kMenuTabNext});
+        // Hex: whole numbers only; a letter is a digit there, not the button a port has on its key (E the next tab, A Confirm)
+        for (const char *key : {"#", "8", "e", "4", "4", "a", "D"}) {
+            type(key);
+            Press(menu, {kMenuTabNext | kMenuConfirm | kMenuBack});
+            menu.Draw(picture.data(), 1152, 672);
+        }
         CHECK(is(0x8E, 0x44, 0xAD) && menu.ColourOpen());
+        // (once drawn, a button is one again)
+        Press(menu, {kMenuTabNext, kMenuTabPrev, kMenuConfirm});
+        CHECK(!menu.ColourOpen());
+        Press(menu, {kMenuConfirm});
+        CHECK(menu.ColourOpen());
         CHECK(!menu.TypeKey('g') && !menu.TypeKey('z'));
         // Pasted
         CHECK(menu.TypeColour(" #0A0B0C\n") && is(10, 11, 12));
@@ -144,6 +153,7 @@ int main() {
         while (menu.ColourOpen() && !is(0, 0, 0)) {
             type("#000000");
         }
+        menu.Draw(picture.data(), 1152, 672);
         Press(menu, {kMenuUp, kMenuUp, kMenuUp, kMenuUp}); // (Hex, up to Brightness)
         for (int i = 0; i < 60; i++) {
             Press(menu, {kMenuRight});
