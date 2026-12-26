@@ -419,6 +419,12 @@ for each preset. The port does three things:
   value is not kept). The rows are made again when the preset changes, and the menu configured again
   (`Menu::Configure`); with no shader drawing the page has no rows, and the menu leaves it out.
 
+In a collection, use `LoadValues(settingsPath, key, parameters)` and `KeepValue(settingsPath, key, parameter, value)` in
+place of `Values` and `Keep`, and `kParametersPageSharedDescription` on the page: a shader is then set once for every game.
+They are kept in `shader_settings.ini` beside `launcher.ini`; a game started without the launcher
+looks for that in the folders above its own, and with none uses its `settings.ini`.
+What a game's `settings.ini` had for a shader is taken when no game has kept anything for it in the shared file yet.
+
 ## The launcher
 
 A port's launcher is the shared one plus one file of its own. `launcher/example` is a complete

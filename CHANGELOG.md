@@ -5,6 +5,10 @@ a minor version. A port's copy only changes when it runs `tools/sync-common.sh`.
 
 ## Unreleased
 
+- **Shader settings the same in every game of a collection** (`src/shader_params.h`): `LoadValues` and `KeepValue` keep them
+  in `shader_settings.ini` beside `launcher.ini`, not in each game's `settings.ini`. What a game had kept for a shader is
+  taken the first time. `kParametersPageSharedDescription` says so on the page. A port that calls `Values` and `Keep` keeps
+  them for each game, as before.
 - **The tabbed menu's colours are the player's** (`src/menu_theme.h`, `menu_theme_file.h`, new): a cog beside Resume opens
   eight themes and every colour of the menu, each set on a colour wheel or typed as red, green and blue or hex. Themes are
   written as JSON files that work in every port with this menu; one is imported by putting it in the `menu_themes` folder or
