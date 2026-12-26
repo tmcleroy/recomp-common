@@ -4,6 +4,7 @@
 #include "shader_params.h"
 
 #include <cstdio>
+#include <cstdlib>
 #include <filesystem>
 #include <fstream>
 
@@ -87,6 +88,49 @@ int main() {
         Keep(ini, "crt-newpixie", blur, 0.5f);
         CHECK(!Saved(ini, "crt-newpixie", "BLUR", value));
         fs::remove(file);
+    }
+    // The same in every game of a collection: shader_settings.ini beside launcher.ini
+    {
+        const fs::path folder = fs::temp_directory_path() / "recomp-shader-params-shared";
+        fs::remove_all(folder);
+        for (const char *one : {"launcher", "a", "b", "c"}) {
+            fs::create_directories(folder / one);
+        }
+        const std::string a = (folder / "a" / "settings.ini").string(), b = (folder / "b" / "settings.ini").string(),
+                          c = (folder / "c" / "settings.ini").string();
+        const Parameter blur{"BLUR", "Blur", 0.5f, 0.0f, 1.0f, 0.05f}, mask{"MASK", "Mask", 1.0f, 0.0f, 3.0f, 1.0f};
+        const std::vector<Parameter> both = {blur, mask};
+        using V = std::vector<float>;
+        // (without a launcher: each game's own)
+        unsetenv("RECOMP_LAUNCHER_INI");
+        CHECK(KeepValue(a, "crt", blur, 0.75f));
+        CHECK((LoadValues(a, "crt", both) == V{0.75f, 1.0f}));
+        CHECK((LoadValues(b, "crt", both) == V{0.5f, 1.0f}));
+        CHECK(KeepValue(c, "crt", mask, 3.0f));
+        // (with one: what a game had is taken, for every game; another's own after that is not)
+        setenv("RECOMP_LAUNCHER_INI", (folder / "launcher" / "launcher.ini").string().c_str(), 1);
+        CHECK((LoadValues(b, "crt", both) == V{0.5f, 1.0f}));
+        CHECK(!fs::exists(folder / "launcher" / "shader_settings.ini")); // (nothing to keep: no file)
+        CHECK((LoadValues(a, "crt", both) == V{0.75f, 1.0f}));
+        CHECK((LoadValues(b, "crt", both) == V{0.75f, 1.0f}));
+        CHECK((LoadValues(c, "crt", both) == V{0.75f, 1.0f}));
+        // (a change in one is in the others; another preset has its own)
+        CHECK(KeepValue(b, "crt", mask, 2.0f));
+        CHECK((LoadValues(a, "crt", both) == V{0.75f, 2.0f}));
+        CHECK((LoadValues(a, "other", both) == V{0.5f, 1.0f}));
+        // (all put back: they stay so, in the game whose old values were taken too)
+        CHECK(KeepValue(b, "crt", mask, 1.0f) && KeepValue(b, "crt", blur, 0.5f));
+        CHECK((LoadValues(a, "crt", both) == V{0.5f, 1.0f}));
+        // (no settings file: the preset's own, and nothing kept)
+        CHECK((LoadValues("", "crt", both) == V{0.5f, 1.0f}));
+        CHECK(!KeepValue("", "crt", blur, 0.75f));
+        unsetenv("RECOMP_LAUNCHER_INI");
+        // (started without the launcher, in a folder below its: the same file)
+        std::ofstream(folder / "launcher.ini") << "\n";
+        CHECK(SharedFile(a) == folder / "shader_settings.ini");
+        CHECK(KeepValue(a, "crt", blur, 0.25f));
+        CHECK((LoadValues(b, "crt", both) == V{0.25f, 1.0f}));
+        fs::remove_all(folder);
     }
     // At most kMostParameters rows
     {
