@@ -34,6 +34,7 @@ struct Section {
 struct Sections {
     std::vector<Section> all;
     std::string wanted;
+    std::string untitled;  // (one not to draw: the page it is on is called that)
     float scroll = 0;   // (how far down the page is)
     bool end = false;   // (at its end, and it has more than fits)
 };
@@ -92,7 +93,9 @@ inline void section(const char* text, ImU32 color = 0, const char* name = nullpt
         }
         ui::request_frames(3);
     }
-    ui::text(shown.c_str(), ui::Font::Semibold, 17.0f, color ? color : p.text);
+    if (shown != those.untitled) {
+        ui::text(shown.c_str(), ui::Font::Semibold, 17.0f, color ? color : p.text);
+    }
 }
 
 // A rounded panel behind its contents.
