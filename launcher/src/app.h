@@ -475,6 +475,7 @@ private:
     void series_page(size_t which, float width);  // a series' page (`which`: one of its games)
     // (a front end's own top of a game's page, with its Play (play_button), whose answer it gives)
     std::function<bool(size_t which, float width)> title_head_;
+    std::function<void(size_t which, float width)> title_more_;  // (cards of its own there, after the game's files)
     void features_page(float width);
     void launcher_cards(float width);
     void controllers_page(float width);
