@@ -7713,7 +7713,7 @@ float App::update_banner(float width) {
     const launcher::Updater::Status status = updater_->status();
     if (status.state == State::Installing) {
         update_tried_ = true;
-    } else if (status.state != State::Failed) {
+    } else if (status.state != State::Failed && status.state != State::Available && status.state != State::Downloaded) {
         update_tried_ = false;
     }
     const bool failed = status.state == State::Failed && update_tried_;
@@ -7759,6 +7759,7 @@ float App::update_banner(float width) {
                     SDL_OpenURL(status.download_url.c_str());
                 }
             } else if (ui::button(status.state == State::Downloaded ? "Install" : "Update", Kind::Notice, 120.0f, !running)) {
+                update_tried_ = true;  // (it can fail before a frame has seen it begin)
                 updater_->install();
             }
         }

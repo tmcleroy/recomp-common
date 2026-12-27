@@ -12,6 +12,8 @@ a minor version. A port's copy only changes when it runs `tools/sync-common.sh`.
 - **Launcher: looking in a folder says what it could not use.** A set with a game's own name that the game refuses is now
   said, and kept as that game's so its page says what is wrong with it; before, it was passed over in silence. More than
   three games found are told by their number.
+- Fixed: an update that failed at once (a folder the launcher can't write to) took the strip away without a word. It says why now, and
+  on macOS that a downloaded app has to be moved to Applications first.
 - **`launcher/src/set_words.h`** (`refusal_words`): for a port's check of a set: an archive that doesn't open is said to be damaged, and the
   folder is left out of the reason.
 - **Launcher: one problem report for a collection** (`App::save_problem_report`, for a port that draws its own window): the

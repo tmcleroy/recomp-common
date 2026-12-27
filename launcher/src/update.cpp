@@ -728,6 +728,12 @@ bool Updater::do_install() {
     const fs::path staging = top_ / ".update";
     fs::remove_all(staging, error);
     if (!fs::create_directories(staging / "old", error) || error) {
+        // (macOS runs a downloaded app that was never moved from a read-only place of its own)
+        if (top_.u8string().find("/AppTranslocation/") != std::string::npos) {
+            set(State::Failed, "Couldn't update: macOS opened this app from a read-only place, as it hasn't been moved since it was "
+                               "downloaded. Quit, move it to Applications in Finder, and open it from there.");
+            return false;
+        }
         set(State::Failed, "Couldn't update: the launcher can't write to its folder (" + top_.u8string() +
                                "). Move it to a folder of your own, or download the new version from the releases page.");
         return false;
