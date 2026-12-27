@@ -5,6 +5,9 @@ a minor version. A port's copy only changes when it runs `tools/sync-common.sh`.
 
 ## Unreleased
 
+- **Launcher: a game's page stays that game's while the ROM sets are checked.** A collection's page was a row's number, and each set that
+  passed its check added a row: `--page ID`, or a page opened just after the start, could turn into another game's, with its Play. The page is
+  now remembered by its game (`App::follow_page`), opens before its own set is checked, and goes back to the first page if the set is no good.
 - **Launcher: covers and updates on Windows** (`launcher/src/put_in_place.h`): a file just written that another program still reads (a virus
   scanner) is moved to its place again for up to two seconds. A cover that can't be kept no longer stops the others.
 - **Launcher: a button held since before it opened is not a press** (`launcher/src/held_at_start.h`), until it is let go: a stick with a

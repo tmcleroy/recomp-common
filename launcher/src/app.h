@@ -98,7 +98,10 @@ public:
     void frame();
     // The pages in the sidebar's order: the port's own, then the launcher's
     int page_count() const;
-    void set_page(int page) { page_ = page; }
+    void set_page(int page) {
+        page_ = page;
+        page_known_ = -1;
+    }
     // A collection's: the page of the game with this id (--page ID), if it has one; "multi": the Multi game page
     void set_page(const std::string& id);
     bool busy() const;
@@ -467,6 +470,12 @@ private:
     // (`own`: drawn in the page's place, given the width of its cards: a front end's)
     void page(float width, float height, const std::function<void(float)>& own = {});
     Page own_page(int index, size_t* which = nullptr) const;
+    Page row_page(int index, size_t* which = nullptr) const;  // (by the rows as they are now)
+    // A collection's games' pages are numbered by their rows, which come and go as the games' files are checked: the page
+    // shown is remembered by its game (or series) too, and follow_page() finds its row again, each frame
+    void turn_to(int index, Page kind, size_t which);
+    bool show_title(size_t which);  // (to a game's page, once its row is in the list; false: it has none)
+    void follow_page();
     launcher::PageContext context(float width);
     void game_page(float width);
     void notice_card(float width);
@@ -725,6 +734,9 @@ private:
     const launcher::Collection* collection_ = nullptr;  // a collection's launcher's (a port's: none)
     SDL_Window* window_;
     int page_ = 0;
+    int page_known_ = -1;                  // (the page_ page_game_ is of: another was set by its number alone)
+    size_t page_game_ = std::string::npos;  // (a game's page, or a series' by its first game; none: a page of the collection's)
+    bool page_series_ = false;
     // (the Tabs layout: the game chosen in the grid, and each game's picture: its last screen, picture.png, or its
     // newest screenshot; looked for again now and then)
     size_t picked_game_ = static_cast<size_t>(-1);

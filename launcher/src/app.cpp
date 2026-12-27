@@ -1333,7 +1333,8 @@ std::vector<size_t> App::titled() const {
             continue;  // (before the lock: on_hardware() may work out the filters, which asks titled())
         }
         std::lock_guard<std::mutex> lock(mutex_);
-        if (!one.file_path.empty() && !one.checking && one.file.usable()) {
+        // (the game whose page is shown, or asked for, stays while its file is checked)
+        if (!one.file_path.empty() && (one.checking ? which == page_game_ && !page_series_ : one.file.usable())) {
             list.push_back(which);
         }
     }
@@ -1527,17 +1528,75 @@ void App::set_page(const std::string& id) {
     if (id == "online" && collection_ && collection_->lobby) {
         page_ = 1;
     }
-    for (size_t which : titled()) {
-        if (slots_[which]->id == id) {
-            open_to(which);
+    for (size_t which = 0; which < slots_.size(); which++) {
+        if (slots_[which]->id != id) {
+            continue;
+        }
+        if (collection_) {
+            show_title(which);
+        } else {
+            const std::vector<Row> list = rows();
+            for (size_t i = 0; i < list.size(); i++) {
+                page_ = list[i].game == which && !list[i].series ? static_cast<int>(i) : page_;
+            }
+        }
+        break;
+    }
+}
+
+void App::turn_to(int index, Page kind, size_t which) {
+    page_ = page_known_ = index;
+    page_game_ = kind == Page::Title || kind == Page::Series ? which : std::string::npos;
+    page_series_ = kind == Page::Series;
+}
+
+bool App::show_title(size_t which) {
+    const int page = page_, known = page_known_;
+    const size_t game = page_game_;
+    const bool series = page_series_;
+    page_game_ = which;  // (a row for it even while its file is checked: titled())
+    page_series_ = false;
+    const std::vector<size_t> with_page = titled();
+    if (std::find(with_page.begin(), with_page.end(), which) != with_page.end()) {
+        open_to(which);
+        const std::vector<Row> list = rows();
+        for (size_t i = 0; i < list.size(); i++) {
+            if (!list[i].series && list[i].game == which) {
+                turn_to(fixed_pages() + static_cast<int>(i), Page::Title, which);
+                return true;
+            }
         }
     }
-    std::vector<Row> list = rows();
+    page_ = page, page_known_ = known, page_game_ = game, page_series_ = series;
+    return false;
+}
+
+void App::follow_page() {
+    if (!collection_) {
+        return;
+    }
+    if (page_ != page_known_ || page_game_ == std::string::npos || page_ < fixed_pages()) {
+        size_t which = 0;
+        const Page kind = page_ < fixed_pages() ? Page::Library : row_page(page_, &which);
+        turn_to(page_, kind, which);
+        return;
+    }
+    if (!page_series_) {
+        size_t which = 0;
+        if ((row_page(page_, &which) != Page::Title || which != page_game_) && !show_title(page_game_)) {
+            turn_to(0, Page::Library, 0);  // (its file is gone or no good, or the filters leave it out)
+        }
+        return;
+    }
+    const std::string series = slots_[page_game_]->series;
+    const std::vector<Row> list = rows();
     for (size_t i = 0; i < list.size(); i++) {
-        if (!list[i].series && slots_[list[i].game]->id == id) {
-            page_ = fixed_pages() + static_cast<int>(i);
+        if (list[i].series && slots_[list[i].game]->series == series) {
+            turn_to(fixed_pages() + static_cast<int>(i), Page::Series, list[i].game);
+            return;
         }
     }
+    turn_to(0, Page::Library, 0);
 }
 
 void App::load_order() {
@@ -1782,7 +1841,7 @@ void App::keep_page(const std::function<void()>& change) {
         closed = closed || (kind == Page::Title && !row.series && !row.mod && !slots_[which]->mod_of.empty() &&
                             slots_[row.game]->id == slots_[which]->mod_of);
         if (same || closed) {
-            page_ = fixed_pages() + static_cast<int>(i);
+            turn_to(fixed_pages() + static_cast<int>(i), row.series ? Page::Series : Page::Title, row.game);
             if (same) {
                 break;
             }
@@ -1860,6 +1919,17 @@ void App::move_unit(size_t unit, int place) {
 // The launcher's own page at a place in the sidebar (a port's pages come first), or Page::Count; for a
 // collection's game's page, which game
 Page App::own_page(int index, size_t* which) const {
+    // (the page shown is the game's it was turned to, whatever rows have come before it since)
+    if (collection_ && index == page_ && page_ == page_known_ && page_ >= fixed_pages() && page_game_ != std::string::npos) {
+        if (which) {
+            *which = page_game_;
+        }
+        return page_series_ ? Page::Series : Page::Title;
+    }
+    return row_page(index, which);
+}
+
+Page App::row_page(int index, size_t* which) const {
     if (collection_) {
         int fixed = fixed_pages();
         if (index < fixed) {
@@ -3090,6 +3160,7 @@ void App::frame() {
     folder_make_step();  // (a Sound card's folder being made: FolderChoice::make_button)
     covers_step();
     forget_filters();  // (a game set up or left, or launcher.ini changed, since the last frame)
+    follow_page();
     std::string picked;
     bool picked_folder = false;
     int picked_choice = -1;
@@ -3604,7 +3675,10 @@ void App::navigation() {
         page_ = ((at + turn) % tabs + tabs) % tabs;
         focus_page_ = true;
     } else if (turn != 0) {
-        page_ = std::clamp(page_ + turn, 0, page_count() - 1);
+        const int next = std::clamp(page_ + turn, 0, page_count() - 1);
+        size_t which = 0;
+        const Page kind = row_page(next, &which);
+        turn_to(next, kind, which);
         focus_sidebar_ = true;
     }
     // Back (Esc, or a gamepad's B): from a page to the sidebar
@@ -3727,7 +3801,7 @@ void App::sidebar(float height) {
     focus_row_ = -1;
     for (int i = 0; i < count; i++) {
         size_t which = 0;
-        Page kind = own_page(i, &which);
+        Page kind = row_page(i, &which);
         float y = row_y(static_cast<float>(i));
         int k = i - static_cast<int>(fixed);  // (in the list)
         const Row* row = kind == Page::Title || kind == Page::Series ? &list[static_cast<size_t>(k)] : nullptr;
@@ -3774,7 +3848,7 @@ void App::sidebar(float height) {
         bool was_dropped = row && static_cast<int>(which) == dropped && row->series == dropped_series;
         float indent = !row || !row->inside ? 0.0f : row->mod && !slots_[which]->series.empty() ? 28.0f : 14.0f;
         if (ui::nav_item(name, shown == i, inner, in_sidebar_ || shown == i, indent, fold) && !was_dropped) {
-            page_ = i;
+            turn_to(i, kind, which);
             if (row && row->series) {
                 toggle = slots_[which]->series;
             } else if (has_mods) {
@@ -3806,7 +3880,7 @@ void App::sidebar(float height) {
             in_sidebar = true;
             focus_row_ = i;
             if (focused != focus_seen_ && in_sidebar_ && ui::focus_shown()) {
-                page_ = i;
+                turn_to(i, kind, which);
             }
         }
         if (focus_sidebar_ && shown == i) {
@@ -3930,7 +4004,10 @@ void App::close_button(ImVec2 at, ImVec2 cell, bool reachable) {
 
 void App::page(float width, float height, const std::function<void(float)>& own) {
     layout::sections().all.clear();
-    page_ = std::clamp(page_, 0, page_count() - 1);  // (a collection's game's page goes when its file does)
+    follow_page();
+    if (!collection_ || page_game_ == std::string::npos) {
+        page_ = std::clamp(page_, 0, page_count() - 1);
+    }
     ImGui::PushStyleVar(ImGuiStyleVar_WindowPadding, ImVec2(px(page_padding_x()), px(page_padding_top())));
     ImGui::PushStyleColor(ImGuiCol_ChildBg, ui::palette().background);
     // (the page as a whole is not something the ring goes on; what is in it is)
@@ -10248,14 +10325,8 @@ void App::top_bar(float width) {
 
 // A game's own page (its file, its board's settings, its place in the list): from the grid's pane
 void App::open_details(size_t which) {
-    open_to(which);
-    for (int i = fixed_pages(); i < page_count(); i++) {
-        size_t at = 0;
-        if (own_page(i, &at) == Page::Title && at == which) {
-            page_ = i;
-            focus_page_ = true;
-            return;
-        }
+    if (show_title(which)) {
+        focus_page_ = true;
     }
 }
 
