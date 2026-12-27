@@ -23,6 +23,8 @@ std::filesystem::path find_cover(const std::filesystem::path& covers, const std:
 std::filesystem::path downloaded_cover(const std::filesystem::path& covers, const std::string& id, int choice = 0);
 // Whether the player has a cover of their own for a game (covers/<id>.png): then it is the one shown, and none is chosen
 bool own_cover(const std::filesystem::path& covers, const std::string& id);
+// The player's own cover for a game taken away: moved to covers/removed/, not deleted, as it may be the only one they have
+void remove_own_cover(const std::filesystem::path& covers, const std::string& id);
 // Every cover of a game there is, the one shown first: the player's own alone, else the downloaded one chosen and then the
 // others of its `count`, from the next on (what the game itself is told of: src/game_covers.h)
 std::vector<std::filesystem::path> game_covers(const std::filesystem::path& covers, const std::string& id, int choice, int count);

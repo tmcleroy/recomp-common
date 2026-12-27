@@ -756,7 +756,20 @@ private:
     int covers_to_choose(const Slot& game) const;   // (how many it has to choose from: 0 or 1, no choice)
     // Covers (covers.h): the Tools tab's card, and the download of the others (Collection::covers_url) on a thread of its own, a game at a time
     void covers_card(float width);
-    void start_covers(bool again);
+    void start_covers(bool again, size_t only = SIZE_MAX);  // (`only`: that game's alone)
+    // One game's picture (a front end's menu on it): the player's own, chosen as a file (with the launcher's browser when a
+    // gamepad is in use); the picture shown taken away: the player's own first, and then the downloaded one is back, else
+    // whatever it is ([covers] cleared: the ids, kept, so that the start's download does not bring it back)
+    std::string cover_of(size_t which) const;  // (the id its cover is kept by: its game's, unless a version has its own)
+    bool cover_cleared(const std::string& id) const;
+    void set_cover_cleared(const std::string& id, bool cleared);
+    void choose_cover(size_t which);
+    bool use_cover(size_t which, const std::string& path);
+    void clear_cover(size_t which);
+    std::vector<size_t> covers_missing() const;  // (the games with a cover to download that show none; not those cleared)
+    void covers_changed();                       // (every tile's picture looked for again)
+    std::string cover_said_;                     // (what the last of these came to, for the front end to say and empty)
+    std::string cover_asked_;                    // (the one game's name whose cover is being downloaded)
     void covers_step();
     std::thread covers_thread_;
     // The Tools tab's Videos for Big Picture (clips.h): each game's made in turn, on a thread of its own
@@ -793,6 +806,7 @@ private:
     size_t picked_for_ = 0;
     bool picked_folder_ = false;
     int picked_choice_ = -1;  // (under mutex_) the Sound card's folder the dialog was for (-1: none)
+    bool picked_cover_ = false;  // (under mutex_) the file dialog was for a game's picture
     int picked_make_ = -1;    // (under mutex_) the Sound card's folder the file dialog was to make it from (-1: none)
     int picked_make_choice_ = -1;  // (under mutex_) ... while the dialog is open
     std::atomic<bool> finding_{false};  // looking in a folder for the games' files
@@ -962,6 +976,7 @@ private:
     };
     bool browse_open_ = false;     // open the list in this frame
     bool browse_moved_ = false;    // another folder is listed: back to its top
+    bool browse_cover_ = false;    // a game's picture is being chosen (choose_cover)
     bool browse_folders_ = false;  // a folder is being chosen (a collection's, to look in), not a file
     size_t browse_for_ = 0;        // the game a file is being chosen for
     int browse_choice_ = -1;       // ... or the Sound card's folder (Description::folders) being chosen

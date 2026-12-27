@@ -401,6 +401,13 @@ std::vector<std::string> arguments_for(const recomp::Ini& prefs, const Target& t
     std::vector<std::filesystem::path> covers;
     if (the_collection()) {
         const auto covers_of = [&prefs](const Target& one) {
+            // (its picture taken away in the launcher: no downloaded one either)
+            std::istringstream cleared(prefs.get("covers", "cleared"));
+            const std::filesystem::path folder = launcher::covers_folder(prefs.path().parent_path());
+            if (!launcher::own_cover(folder, one.id) &&
+                std::find(std::istream_iterator<std::string>(cleared), std::istream_iterator<std::string>(), one.id) != std::istream_iterator<std::string>()) {
+                return std::vector<std::filesystem::path>();
+            }
             return launcher::game_covers(launcher::covers_folder(prefs.path().parent_path()), one.id,
                                          std::atoi(prefs.get("covers", one.id).c_str()) - 1,
                                          static_cast<int>(launcher::cover_names(one.cover_name).size()));
@@ -3068,6 +3075,7 @@ void App::frame() {
     bool picked_folder = false;
     int picked_choice = -1;
     int picked_make = -1;
+    bool picked_cover = false;
     std::vector<FoundBeside> found;
     bool found_ready = false;
     std::vector<FoundBeside> beside;
@@ -3081,6 +3089,8 @@ void App::frame() {
             picked_choice_ = -1;
             picked_make = picked_make_;
             picked_make_ = -1;
+            picked_cover = picked_cover_;
+            picked_cover_ = false;
         }
         found.swap(found_);
         found_ready = found_ready_;
@@ -3089,7 +3099,9 @@ void App::frame() {
         beside_ready = beside_ready_;
         beside_ready_ = false;
     }
-    if (!picked.empty() && picked_make >= 0) {
+    if (!picked.empty() && picked_cover) {
+        use_cover(picked_for_, picked);
+    } else if (!picked.empty() && picked_make >= 0) {
         folder_make_start(picked_for_, picked_make, picked);
     } else if (!picked.empty() && picked_choice >= 0) {
         set_folder_choice(picked_for_, picked_choice, picked);
@@ -6783,7 +6795,7 @@ void App::clips_row(float width) {
 
 // Downloads every game's cover from where the collection says (Collection::covers_url) that it has none of (`again`:
 // every downloaded one again), a game at a time, on a thread of its own; the player's own covers are never fetched over
-void App::start_covers(bool again) {
+void App::start_covers(bool again, size_t only) {
     if (covers_running_ || !collection_ || !collection_->covers_url) {
         return;
     }
@@ -6792,7 +6804,11 @@ void App::start_covers(bool again) {
     }
     const std::filesystem::path covers = launcher::covers_folder(folder_);
     std::vector<std::pair<std::filesystem::path, std::string>> games;  // (where it goes, its cover's address)
+    cover_asked_ = only < slots_.size() ? slots_[only]->name : std::string();
     for (const auto& one : slots_) {
+        if ((only < slots_.size() && one != slots_[only]) || (only >= slots_.size() && cover_cleared(one->id))) {
+            continue;
+        }
         if (one->id.empty() || !one->mod_of.empty() || one->cover_name.empty() || launcher::own_cover(covers, one->id)) {
             continue;  // (a mod or a version shows its game's; the player's own is the one shown)
         }
@@ -6859,10 +6875,123 @@ void App::covers_step() {
     }
     if (!covers_running_ && covers_thread_.joinable()) {
         covers_thread_.join();
-        for (auto& picture : pictures_) {
-            picture.second.looked = 0;
+        covers_changed();
+        if (!cover_asked_.empty()) {  // (one game's, asked for: what came of it is said)
+            std::lock_guard<std::mutex> lock(mutex_);
+            cover_said_ = covers_got_ ? TrFormat("{}: cover downloaded.", {cover_asked_})
+                          : covers_note_.empty() ? TrFormat("No cover was found for {}.", {cover_asked_})
+                                                 : TrFormat("The cover could not be downloaded: {}.", {Tr(covers_note_)});
+            cover_asked_.clear();
         }
     }
+}
+
+void App::covers_changed() {
+    for (auto& picture : pictures_) {
+        picture.second.looked = 0;
+    }
+    ui::request_frames(3);
+}
+
+std::string App::cover_of(size_t which) const {
+    const size_t base = mod_base(which);
+    const std::string& own = slots_[which]->id;
+    return base == std::string::npos || launcher::own_cover(launcher::covers_folder(folder_), own) ? own : slots_[base]->id;
+}
+
+bool App::cover_cleared(const std::string& id) const {
+    std::istringstream ids(prefs_.get("covers", "cleared"));
+    return std::find(std::istream_iterator<std::string>(ids), std::istream_iterator<std::string>(), id) != std::istream_iterator<std::string>();
+}
+
+void App::set_cover_cleared(const std::string& id, bool cleared) {
+    if (cover_cleared(id) == cleared) {
+        return;
+    }
+    std::istringstream ids(prefs_.get("covers", "cleared"));
+    std::string kept;
+    for (std::string one; ids >> one;) {
+        kept += one == id ? "" : one + " ";
+    }
+    prefs_.set("covers", "cleared", cleared ? kept + id : kept.substr(0, kept.empty() ? 0 : kept.size() - 1));
+    prefs_.save();
+}
+
+void App::choose_cover(size_t which) {
+    if (ui::gamepad_in_use()) {
+        browse_for_ = which;
+        browse_folders_ = false;
+        browse_choice_ = -1;
+        browse_cover_ = true;
+        std::error_code error;
+        const char* from = SDL_GetUserFolder(SDL_FOLDER_PICTURES);
+        from = from && std::filesystem::is_directory(std::filesystem::u8path(from), error) ? from : SDL_GetUserFolder(SDL_FOLDER_HOME);
+        list_folder(from ? std::filesystem::u8path(from) : std::filesystem::current_path(error));
+        browse_open_ = true;
+        return;
+    }
+    if (!interactive_) {
+        return;  // (pictures for a test: no dialog of the system's)
+    }
+    picked_for_ = which;
+    static const SDL_DialogFileFilter kPictures{"Pictures", "png;jpg;jpeg"};
+    SDL_ShowOpenFileDialog(
+        [](void* self, const char* const* files, int) {
+            if (files && files[0]) {
+                App* app = static_cast<App*>(self);
+                std::lock_guard<std::mutex> lock(app->mutex_);
+                app->picked_ = files[0];
+                app->picked_folder_ = false;
+                app->picked_cover_ = true;
+            }
+            wake();
+        },
+        this, window_, &kPictures, 1, nullptr, false);
+}
+
+bool App::use_cover(size_t which, const std::string& path) {
+    const std::filesystem::path covers = launcher::covers_folder(folder_);
+    const std::string id = cover_of(which);
+    const std::filesystem::path made = covers / (id + ".new");
+    std::string error;
+    if (!launcher::picture_to_png(std::filesystem::u8path(path), made, error)) {
+        cover_said_ = TrFormat("That picture could not be used: {}.", {Tr(error)});
+        return false;
+    }
+    launcher::remove_own_cover(covers, id);
+    std::error_code fs_error;
+    std::filesystem::rename(made, covers / (id + ".png"), fs_error);
+    if (fs_error) {
+        cover_said_ = TrFormat("That picture could not be used: {}.", {fs_error.message()});
+        return false;
+    }
+    set_cover_cleared(id, false);
+    covers_changed();
+    return true;
+}
+
+void App::clear_cover(size_t which) {
+    const std::filesystem::path covers = launcher::covers_folder(folder_);
+    const std::string id = cover_of(which);
+    if (launcher::own_cover(covers, id)) {
+        launcher::remove_own_cover(covers, id);
+    } else {
+        set_cover_cleared(id, true);
+    }
+    covers_changed();
+}
+
+std::vector<size_t> App::covers_missing() const {
+    std::vector<size_t> games;
+    const std::filesystem::path covers = launcher::covers_folder(folder_);
+    for (size_t which = 0; which < slots_.size(); which++) {
+        const Slot& one = *slots_[which];
+        if (collection_ && collection_->covers_url && one.has_program() && one.mod_of.empty() && !one.cover_name.empty() && !cover_cleared(one.id) &&
+            launcher::find_cover(covers, one.id).empty()) {
+            games.push_back(which);
+        }
+    }
+    return games;
 }
 
 // The Tools tab's Covers card: the folder of the player's own covers, and the download of the others
@@ -8324,6 +8453,7 @@ void App::multi_card(size_t mode, float width) {
 
 void App::open_browser(size_t which, bool folders) {
     browse_for_ = which;
+    browse_cover_ = false;
     browse_folders_ = folders;
     browse_choice_ = -1;
     std::error_code error;
@@ -8346,7 +8476,7 @@ void App::open_browser(size_t which, bool folders) {
 void App::list_folder(const std::filesystem::path& folder) {
     std::vector<std::string> endings;
     const launcher::Description& about = browse_for_ < slots_.size() ? *slots_[browse_for_]->about : about_;
-    std::string pattern = about.file_filter.pattern ? about.file_filter.pattern : "*";
+    std::string pattern = browse_cover_ ? "png;jpg;jpeg" : about.file_filter.pattern ? about.file_filter.pattern : "*";
     std::transform(pattern.begin(), pattern.end(), pattern.begin(), [](unsigned char c) { return static_cast<char>(std::tolower(c)); });
     std::stringstream parts(pattern);
     for (std::string ending; std::getline(parts, ending, ';');) {
@@ -8401,6 +8531,7 @@ void App::browser() {
     ImGui::PushStyleVar(ImGuiStyleVar_WindowRounding, px(14));
     if (ImGui::BeginPopupModal("##browse", nullptr, ImGuiWindowFlags_NoDecoration | ImGuiWindowFlags_NoMove | ImGuiWindowFlags_NoSavedSettings)) {
         ui::text(browse_choice_ >= 0  ? "Choose the folder"
+                 : browse_cover_      ? "Choose a picture"
                  : browse_folders_    ? "Choose the folder your games are in"
                                       : "Choose the file",
                  Font::Semibold, 17.0f, p.text);
@@ -8470,7 +8601,9 @@ void App::browser() {
             list_folder(browse_folder_ / std::filesystem::u8path(browse_entries_[static_cast<size_t>(chosen)].name));
         } else if (chosen >= 0 && browse_choice_ < 0) {  // (a file: not what a folder of the Sound card's takes)
             std::string path = (browse_folder_ / std::filesystem::u8path(browse_entries_[static_cast<size_t>(chosen)].name)).u8string();
-            if (browse_for_ < slots_.size()) {
+            if (browse_cover_) {
+                use_cover(browse_for_, path);
+            } else if (browse_for_ < slots_.size()) {
                 use_game_file(browse_for_, path);
             } else {
                 find_in(path);
@@ -9996,16 +10129,18 @@ SDL_Texture* App::tile_picture(size_t which, int& w, int& h) {
         double aspect = 1;
         bool title = false, cover = false;
         // (Pictures: Cover: the game's, else its game's (a mod's or a version's); else the others, whole)
-        if (cover_pictures()) {
-            const std::filesystem::path covers = launcher::covers_folder(folder_);
+        const size_t base = mod_base(which);
+        const std::filesystem::path covers = launcher::covers_folder(folder_);
+        // (its picture taken away, clear_cover: none, but for a version with one of its own)
+        const bool cleared = cover_pictures() && cover_cleared(slots_[base == std::string::npos ? which : base]->id) && !launcher::own_cover(covers, one.id);
+        if (cover_pictures() && !cleared) {
             consider(launcher::find_cover(covers, one.id, cover_choice(one.id)));
-            const size_t base = mod_base(which);
             if (best.empty() && base != std::string::npos) {
                 consider(launcher::find_cover(covers, slots_[base]->id, cover_choice(slots_[base]->id)));
             }
             cover = !best.empty();
         }
-        if (best.empty() && (title_pictures() || (cover_pictures() && collection_->title_picture))) {
+        if (best.empty() && !cleared && (title_pictures() || (cover_pictures() && collection_->title_picture))) {
             for (const std::filesystem::path& in : {one.folder / "saves", one.folder}) {
                 consider(in / collection_->title_picture);
                 if (!best.empty()) {
@@ -10018,12 +10153,12 @@ SDL_Texture* App::tile_picture(size_t which, int& w, int& h) {
         // (where the game keeps them: the saves folder the launcher gives it, --saves; the game's folder itself too,
         // for a port that writes them there)
         for (const std::filesystem::path& in : {one.folder / "saves", one.folder}) {
-            if (best.empty() && std::filesystem::exists(in / "picture.png", error)) {
+            if (best.empty() && !cleared && std::filesystem::exists(in / "picture.png", error)) {
                 consider(in / "picture.png");
                 break;
             }
         }
-        if (best.empty()) {
+        if (best.empty() && !cleared) {
             for (const std::filesystem::path& in : {one.folder / "saves" / "screenshots", one.folder / "screenshots"}) {
                 for (std::filesystem::directory_iterator it(in, error), end; !error && it != end; it.increment(error)) {
                     if (it->path().extension() == ".png") {

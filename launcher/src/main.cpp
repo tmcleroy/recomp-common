@@ -12,7 +12,7 @@
 //                                                       A B the buttons, [ ] the shoulders; 0-9 that page;
 //                                                       . a wait; f Ctrl+F; "text" typed; the mouse:
 //                                                       @X,Y; moved there (in the window), ( and ) its
-//                                                       left button pressed and let go)
+//                                                       left button pressed and let go, { and } its right)
 //   <id>-launcher --play                               (straight into the game set up earlier)
 //   <id>-launcher --play ID                            (a collection's: straight into that game)
 //   <id>-launcher --play [ID] -- ARGS...               (and ARGS given to the game after the launcher's own)
@@ -162,11 +162,11 @@ struct Presser {
         event.motion.y = mouse_y = y;
         SDL_PushEvent(&event);
     }
-    void mouse_button(bool down) {
+    void mouse_button(bool down, int button = SDL_BUTTON_LEFT) {
         SDL_Event event{};
         event.type = down ? SDL_EVENT_MOUSE_BUTTON_DOWN : SDL_EVENT_MOUSE_BUTTON_UP;
         event.button.windowID = SDL_GetWindowID(window);
-        event.button.button = SDL_BUTTON_LEFT;
+        event.button.button = static_cast<Uint8>(button);
         event.button.down = down;
         event.button.clicks = 1;
         event.button.x = mouse_x;
@@ -573,6 +573,8 @@ int main(int argc, char** argv) {
                 }
             } else if (step == 0 && (key == '(' || key == ')')) {
                 presser.mouse_button(key == '(');
+            } else if (step == 0 && (key == '{' || key == '}')) {
+                presser.mouse_button(key == '{', SDL_BUTTON_RIGHT);
             } else if (step == 0 && key >= '0' && key <= '9') {
                 app.set_page(std::min(key - '0', app.page_count() - 1));
             } else if (step == 0) {

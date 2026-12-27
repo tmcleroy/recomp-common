@@ -34,6 +34,14 @@ std::filesystem::path find_cover(const std::filesystem::path& covers, const std:
     return {};
 }
 
+void remove_own_cover(const std::filesystem::path& covers, const std::string& id) {
+    std::error_code error;
+    if (own_cover(covers, id)) {
+        std::filesystem::create_directories(covers / "removed", error);
+        std::filesystem::rename(covers / (id + ".png"), covers / "removed" / (id + ".png"), error);
+    }
+}
+
 std::vector<std::filesystem::path> game_covers(const std::filesystem::path& covers, const std::string& id, int choice, int count) {
     std::vector<std::filesystem::path> files;
     if (own_cover(covers, id)) {

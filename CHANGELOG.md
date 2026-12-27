@@ -5,6 +5,10 @@ a minor version. A port's copy only changes when it runs `tools/sync-common.sh`.
 
 ## Unreleased
 
+- **Launcher: a game's picture chosen one at a time** (`App::choose_cover`, `use_cover`, `clear_cover`, `start_covers`' `only`):
+  a front end (`LAUNCHER_FRONT`) can offer a PNG or JPEG of the player's own (made a PNG of at most 1600 pixels), take the
+  picture shown away (`[covers] cleared` in launcher.ini: the start's download does not bring it back; the player's own goes
+  to `covers/removed/`), and download one game's cover. The launcher's own pages do not offer them yet.
 - **Launcher: a Developer filter** (`CollectionGame::developer`, `LAUNCHER_CATALOG` in `launcher.cmake`): Filter & Sort has a
   row with a pill for each developer of two games or more, A to Z, and Other for the rest; a game made by two is under
   both. The names are those of the games' catalog entries (`games/<id>/game.toml`): a port sets `LAUNCHER_CATALOG` to that
