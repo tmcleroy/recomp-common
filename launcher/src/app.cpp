@@ -7792,7 +7792,7 @@ void App::update_card(float width, bool top, bool always, bool titled) {
         ui::gap(36);
     }
     if (titled) {
-        layout::section(news ? "NEW VERSION" : "UPDATES", news ? p.accent : p.secondary);
+        layout::section(news ? "NEW VERSION" : "UPDATES", news ? p.accent : 0);
         ui::gap(10);
     }
     Card card(width, news);
