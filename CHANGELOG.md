@@ -9,6 +9,13 @@ a minor version. A port's copy only changes when it runs `tools/sync-common.sh`.
   a release made with `launcher/make_update.py` has the archive as before and a manifest that says where in it each file
   is, and the launcher asks for those bytes alone. A server that gives no ranges, or an update of nearly everything:
   the archive whole, as before. Launchers from before this can't read such a manifest (`src/update.h`).
+- **Launcher: looking in a folder says what it could not use.** A set with a game's own name that the game refuses is now
+  said, and kept as that game's so its page says what is wrong with it; before, it was passed over in silence. More than
+  three games found are told by their number.
+- **`launcher/src/set_words.h`** (`refusal_words`): for a port's check of a set: an archive that doesn't open is said to be damaged, and the
+  folder is left out of the reason.
+- **Launcher: one problem report for a collection** (`App::save_problem_report`, for a port that draws its own window): the
+  version, the games set up, the sets refused, the logs of the three games played last, and macOS's notes of a crash.
 - **`LAUNCHER_PROJECT`**: a port's name in the messages' `for` when its releases are in a repository of another name.
 - **Launcher: a Developer filter** (`CollectionGame::developer`, `LAUNCHER_CATALOG` in `launcher.cmake`): Filter & Sort has a
   row with a pill for each developer of two games or more, A to Z, and Other for the rest; a game made by two is under

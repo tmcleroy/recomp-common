@@ -1254,6 +1254,9 @@ App::~App() {
 }
 
 bool App::busy() const {
+    if (finding_) {
+        return true;
+    }
     for (const launcher::CustomPage& page : about_.pages) {
         if (page.busy && page.busy()) {
             return true;
@@ -2406,7 +2409,7 @@ void App::find_in(const std::string& path) {
         }
     }
     finder_ = std::thread([this, path, games] {
-        std::vector<FoundBeside> found;
+        std::vector<FoundBeside> found, refused;
         std::error_code error;
         std::filesystem::path given = std::filesystem::u8path(path);
         const std::vector<std::filesystem::path> folders = recomp::FoldersWithin(given);
@@ -2427,6 +2430,7 @@ void App::find_in(const std::string& path) {
                     }
                 }
             }
+            FoundBeside refusal{SIZE_MAX, "", {}};
             for (const std::filesystem::path& one : tries) {
                 if (!std::filesystem::exists(one, error)) {
                     continue;
@@ -2434,12 +2438,25 @@ void App::find_in(const std::string& path) {
                 launcher::FileCheck file = about->check(one.u8string());
                 if (file.usable()) {
                     found.push_back({which, one.u8string(), std::move(file)});
+                    refusal.which = SIZE_MAX;
                     break;
                 }
+                // (a set of the game's own name that it can't use is said, with why; not its parent's, which other games
+                // have there too)
+                if (refusal.which == SIZE_MAX && about->candidates) {
+                    const std::vector<std::filesystem::path> named = about->candidates(one.parent_path());
+                    if (!named.empty() && one.stem() == named.front().stem()) {
+                        refusal = {which, one.u8string(), std::move(file)};
+                    }
+                }
+            }
+            if (refusal.which != SIZE_MAX) {
+                refused.push_back(std::move(refusal));
             }
         }
         {
             std::lock_guard<std::mutex> lock(mutex_);
+            refused_ = refused;
             found_ = found;
             found_ready_ = true;
         }
@@ -3068,7 +3085,7 @@ void App::frame() {
     bool picked_folder = false;
     int picked_choice = -1;
     int picked_make = -1;
-    std::vector<FoundBeside> found;
+    std::vector<FoundBeside> found, refused;
     bool found_ready = false;
     std::vector<FoundBeside> beside;
     bool beside_ready = false;
@@ -3083,6 +3100,7 @@ void App::frame() {
             picked_make_ = -1;
         }
         found.swap(found_);
+        refused.swap(refused_);
         found_ready = found_ready_;
         found_ready_ = false;
         beside.swap(beside_found_);
@@ -3110,14 +3128,45 @@ void App::frame() {
         for (const auto& one : slots_) {
             here += one->has_program();
         }
-        if (found.empty()) {
+        // (a set that can't be used is kept as its game's if it has no other: its page says what is wrong with it)
+        std::string bad;
+        size_t bad_ones = 0;
+        for (const FoundBeside& one : refused) {
+            Slot& slot = *slots_[one.which];
+            bool has = false;
+            {
+                std::lock_guard<std::mutex> lock(mutex_);
+                has = slot.checking || (!slot.file_path.empty() && slot.file.usable());
+            }
+            if (!has) {
+                use_game_file(one.which, one.path, false, &one.file);
+                bad_ones++;
+                bad += (bad.empty() ? "" : ", ") + slot.name;
+            }
+        }
+        if (found.empty() && !bad_ones) {
             find_message_ = Tr("None of the games was found there.");
+            if (!slots_.empty() && slots_[0]->about->candidates) {
+                const std::vector<std::filesystem::path> named = slots_[0]->about->candidates("");
+                const std::string like = named.empty() ? "" : named.front().filename().u8string();
+                if (!like.empty()) {
+                    find_message_ += " " + TrFormat("Sets are found by their names, {} say.", {like});
+                }
+            }
         } else {
             std::string names;
-            for (size_t i = 0; i < found.size(); i++) {
+            for (size_t i = 0; found.size() <= 3 && i < found.size(); i++) {
                 names += (i == 0 ? "" : i + 1 == found.size() ? Tr(" and ") : ", ") + slots_[found[i].which]->name;
             }
-            find_message_ = TrFormat("Found {} ({} of {}).", {names, std::to_string(found.size()), std::to_string(here)});
+            const std::string many = std::to_string(found.size()), all = std::to_string(here);
+            // (more than three: the count alone, as a line has no room for dozens of names)
+            find_message_ = names.empty() ? TrFormat("Found {} of {} games.", {many, all}) : TrFormat("Found {} ({} of {}).", {names, many, all});
+            if (bad_ones) {
+                // (first, as it is what there is something to do about)
+                find_message_ = (bad_ones == 1 ? TrFormat("{}: its set can't be used, its page says why.", {bad})
+                                               : TrFormat("{} sets can't be used, each game's page says why: {}.", {std::to_string(bad_ones), bad})) +
+                                " " + find_message_;
+            }
         }
     }
     // A file the folder the download was unpacked to had for a game that has none: its check was the game's own
@@ -7411,6 +7460,100 @@ std::string App::log_about(const Slot& one) const {
     return text;
 }
 
+// Where a report goes: the player's Downloads folder (or Desktop, or `otherwise`), named for what it is about and when
+static std::filesystem::path report_file(std::string name, const std::filesystem::path& otherwise) {
+    namespace fs = std::filesystem;
+    fs::path where;
+    for (SDL_Folder kind : {SDL_FOLDER_DOWNLOADS, SDL_FOLDER_DESKTOP}) {
+        std::error_code error;
+        if (const char* folder = SDL_GetUserFolder(kind); folder && fs::is_directory(fs::u8path(folder), error)) {
+            where = fs::u8path(folder);
+            break;
+        }
+    }
+    if (where.empty()) {
+        where = otherwise;
+    }
+    // (without what a file name can't have)
+    for (char& c : name) {
+        if (std::strchr("/\\:*?\"<>|", c)) {
+            c = '-';
+        }
+    }
+    std::time_t now = std::time(nullptr);
+    std::tm parts{};
+#ifdef _WIN32
+    localtime_s(&parts, &now);
+#else
+    localtime_r(&now, &parts);
+#endif
+    char when[32];
+    std::strftime(when, sizeof when, "%Y-%m-%d %H%M", &parts);
+    return where / fs::u8path(name + " log " + when + ".txt");
+}
+
+// A report written, and shown in its folder: what to tell the player
+static std::string write_report(const std::filesystem::path& file, const std::string& text, bool show = true) {
+    std::ofstream out(file, std::ios::binary);
+    out << text;
+    out.close();
+    if (!out) {
+        return TrFormat("It couldn't be saved in {}.", {file.parent_path().u8string()});
+    }
+    // (the file shown, chosen, where the system can; its folder where not)
+    if (show) {
+#if defined(__APPLE__)
+        launcher::run_program("/usr/bin/open", {"-R", file.u8string()}, nullptr);
+#elif defined(_WIN32)
+        launcher::run_program("C:\\Windows\\explorer.exe", {"/select," + file.u8string()}, nullptr);
+#else
+        SDL_OpenURL(file_url(file.parent_path()).c_str());
+#endif
+    }
+    return TrFormat("Saved as {}.", {launcher::without_home(file.u8string(), launcher::home_folder())});
+}
+
+std::string App::save_problem_report() {
+    namespace fs = std::filesystem;
+    std::string text = std::string(LAUNCHER_GAME_NAME) + " " + own_version() + "\n" + system_text() + "\nLanguage: " + recomp::i18n::Current() + "\n";
+    // Which games are set up, and what is wrong with a set
+    size_t games = 0, ready = 0;
+    std::string wrong;
+    std::vector<std::pair<fs::file_time_type, const Slot*>> played;
+    std::vector<std::string> programs = {LAUNCHER_GAME_EXE};
+    for (const auto& slot : slots_) {
+        if (!slot->has_program()) {
+            continue;
+        }
+        games++;
+        programs.push_back(slot->exe);
+        std::lock_guard<std::mutex> lock(mutex_);
+        if (!slot->file_path.empty() && slot->file.usable()) {
+            ready++;
+        } else if (!slot->file_path.empty() && !slot->checking) {
+            wrong += "  " + slot->name + ": " + fs::u8path(slot->file_path).filename().u8string() + ": " + slot->file.message + "\n";
+        }
+        std::error_code error;
+        if (const auto when = fs::last_write_time(slot->folder / "logs" / "game.log", error); !error) {
+            played.push_back({when, slot.get()});
+        }
+    }
+    text += "Games with a ROM set: " + std::to_string(ready) + " of " + std::to_string(games) + "\n" + (wrong.empty() ? "" : "Sets that can't be used:\n" + wrong);
+    std::sort(played.begin(), played.end(), [](const auto& a, const auto& b) { return a.first > b.first; });
+    if (played.empty()) {
+        text += "\n(no log yet: no game has been played)\n";
+    }
+    for (size_t i = 0; i < played.size() && i < 3; i++) {
+        text += "\n======== " + played[i].second->name + " ========\n" + launcher::support_report("", played[i].second->folder, true);
+    }
+#ifdef __APPLE__
+    text += launcher::crash_notes(fs::path(launcher::home_folder()) / "Library" / "Logs" / "DiagnosticReports", programs);
+#endif
+    // (a check's, with no window: beside launcher.ini)
+    const fs::path file = interactive_ ? report_file(std::string(LAUNCHER_GAME_NAME) + " problem", folder_) : folder_ / "problem log.txt";
+    return write_report(file, launcher::without_home(text, launcher::home_folder()), interactive_);
+}
+
 // A log to send for help (report.h): copied, for Discord or an issue, or saved as a file to attach
 void App::log_card(const Slot& one, float width) {
     const ui::Palette& p = ui::palette();
@@ -7433,52 +7576,9 @@ void App::log_card(const Slot& one, float width) {
     inset_separator(width);
     row(width, "Save the log as a file", "All of it, in your Downloads folder, to attach to a message.", 110.0f, 36.0f, [&] {
         if (ui::button("Save", Kind::Secondary, 110.0f) && interactive_) {
-            namespace fs = std::filesystem;
-            fs::path where;
-            for (SDL_Folder kind : {SDL_FOLDER_DOWNLOADS, SDL_FOLDER_DESKTOP}) {
-                std::error_code error;
-                if (const char* folder = SDL_GetUserFolder(kind); folder && fs::is_directory(fs::u8path(folder), error)) {
-                    where = fs::u8path(folder);
-                    break;
-                }
-            }
-            if (where.empty()) {
-                where = one.folder / "logs";
-            }
-            // (its name: the game's, without what a file name can't have, and when)
-            std::string name = collection_ ? one.name : std::string(LAUNCHER_GAME_NAME);
-            for (char& c : name) {
-                if (std::strchr("/\\:*?\"<>|", c)) {
-                    c = '-';
-                }
-            }
-            std::time_t now = std::time(nullptr);
-            std::tm parts{};
-#ifdef _WIN32
-            localtime_s(&parts, &now);
-#else
-            localtime_r(&now, &parts);
-#endif
-            char when[32];
-            std::strftime(when, sizeof when, "%Y-%m-%d %H%M", &parts);
-            const fs::path file = where / fs::u8path(name + " log " + when + ".txt");
+            const std::filesystem::path file = report_file(collection_ ? one.name : std::string(LAUNCHER_GAME_NAME), one.folder / "logs");
             log_said_for_ = one.id;
-            std::ofstream out(file, std::ios::binary);
-            out << launcher::support_report(log_about(one), one.folder, true);
-            out.close();
-            if (!out) {
-                log_said_ = TrFormat("It couldn't be saved in {}.", {where.u8string()});
-            } else {
-                log_said_ = TrFormat("Saved as {}.", {launcher::without_home(file.u8string(), launcher::home_folder())});
-                // (the file shown, chosen, where the system can; its folder where not)
-#if defined(__APPLE__)
-                launcher::run_program("/usr/bin/open", {"-R", file.u8string()}, nullptr);
-#elif defined(_WIN32)
-                launcher::run_program("C:\\Windows\\explorer.exe", {"/select," + file.u8string()}, nullptr);
-#else
-                SDL_OpenURL(file_url(where).c_str());
-#endif
-            }
+            log_said_ = write_report(file, launcher::support_report(log_about(one), one.folder, true));
         }
     });
 #endif

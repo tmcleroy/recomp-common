@@ -564,6 +564,14 @@ private:
     void folder_card(const char* title, const std::filesystem::path& where, bool portable, bool game, float width);
     void log_card(const Slot& one, float width);  // (a log to send for help: report.h)
     std::string log_about(const Slot& one) const;
+public:
+    // A collection's report for help, in a file in the player's Downloads folder, shown there: the version and the system,
+    // which games are set up and what is wrong with a set, the logs of the games played last, and on macOS its own notes of
+    // a crash. What to tell the player: where it is, or why it couldn't be written.
+    std::string save_problem_report();
+    // A file or folder dropped on a collection's window
+    void drop(const std::string& path) { if (collection_) { find_in(path); } }
+private:
     std::string log_said_, log_said_for_;  // (what Copy or Save did, and for which game)
     void tools_card(float width);
     // A Tool with each_game, while it runs (tool_run_): the games still to start, those running, and the count
@@ -805,6 +813,7 @@ private:
     };
     std::vector<FoundBeside> found_;  // (under mutex_) what it found
     bool found_ready_ = false;        // (under mutex_)
+    std::vector<FoundBeside> refused_;  // (under mutex_) and the sets there by a game's own name that it can't use, with why
     std::string find_message_;
 
     // The folder the download was unpacked to, looked in for the games that have no file (Description::find_beside)

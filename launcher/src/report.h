@@ -159,4 +159,40 @@ inline std::string support_report(const std::string& about, const std::filesyste
     return without_home(text, home_folder());
 }
 
+// macOS's own notes of a program that crashed (DiagnosticReports/<program>-<when>.ips): the newest two of `programs` from the
+// last two weeks, without the lines that name this Mac. "" when there are none.
+inline std::string crash_notes(const std::filesystem::path& folder, const std::vector<std::string>& programs) {
+    namespace fs = std::filesystem;
+    std::vector<std::pair<fs::file_time_type, fs::path>> notes;
+    std::error_code error;
+    for (fs::directory_iterator at(folder, error), end; !error && at != end; at.increment(error)) {
+        const std::string name = at->path().filename().string();
+        if (at->path().extension() != ".ips") {
+            continue;
+        }
+        for (const std::string& program : programs) {
+            std::error_code gone;
+            const auto when = fs::last_write_time(at->path(), gone);
+            // (<program>-2026-..: not tekken2's for tekken)
+            if (!gone && name.rfind(program + "-20", 0) == 0 && fs::file_time_type::clock::now() - when < std::chrono::hours(24 * 14)) {
+                notes.push_back({when, at->path()});
+                break;
+            }
+        }
+    }
+    std::sort(notes.begin(), notes.end(), [](const auto& a, const auto& b) { return a.first > b.first; });
+    std::string text;
+    for (size_t i = 0; i < notes.size() && i < 2; i++) {
+        text += "\n--- " + notes[i].second.filename().string() + " ---\n";
+        std::istringstream lines(file_text(notes[i].second, 256u << 10));
+        for (std::string line; std::getline(lines, line);) {
+            if (line.find("crashReporterKey") == std::string::npos && line.find("sleepWakeUUID") == std::string::npos &&
+                line.find("bootSessionUUID") == std::string::npos) {
+                text += line + "\n";
+            }
+        }
+    }
+    return text;
+}
+
 }  // namespace launcher

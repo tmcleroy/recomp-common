@@ -67,6 +67,13 @@ int main() {
     write(folder / "settings.ini", "[video]\nrenderer=metal\n");
     CHECK(has(support_report("", folder, false), "renderer=metal"));
 
+    // (macOS's notes of a crash: the program's own, without the lines that name the Mac; not another's whose name starts alike)
+    write(folder / "tekken-2026-01-02-030405.ips", "{\"app_name\":\"tekken\"}\n\"crashReporterKey\" : \"ABC\"\nthread 0\n");
+    write(folder / "tekken2-2026-01-02-030405.ips", "another\n");
+    const std::string crash = crash_notes(folder, {"tekken"});
+    CHECK(has(crash, "thread 0") && !has(crash, "ABC") && !has(crash, "another"));
+    CHECK(crash_notes(folder / "none", {"tekken"}).empty());
+
     fs::remove_all(folder);
     if (failures == 0) {
         std::printf("report_test: all as it should be\n");
