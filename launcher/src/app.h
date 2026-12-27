@@ -802,7 +802,7 @@ private:
     bool covers_asked_ = false;  // (downloaded once a run by itself, the first time the Library shows covers)
     std::atomic<bool> covers_running_{false}, covers_stop_{false};
     int covers_seen_ = -1;  // (covers_done_ when the tiles last looked again)
-    std::atomic<int> covers_done_{0}, covers_got_{0}, covers_missing_{0}, covers_total_{0};
+    std::atomic<int> covers_done_{0}, covers_got_{0}, covers_missing_{0}, covers_unkept_{0}, covers_total_{0};
     std::string covers_note_;  // (under mutex_: how the last fetch ended, or why it stopped)
     std::filesystem::path folder_;          // the player's (a collection's: its own, with its launcher.ini)
     recomp::Ini prefs_;     // launcher.ini: where each game's file is, the Display switches

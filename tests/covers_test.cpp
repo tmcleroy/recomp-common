@@ -75,6 +75,10 @@ int main() {
     assert(std::filesystem::file_size(dir / "got" / "a.png") == sizeof png - 1);
     assert(launcher::download_cover(base + "b.png", dir / "got" / "b.png", error) == launcher::Downloaded::NotFound);
     assert(!std::filesystem::exists(dir / "got" / "b.png") && !std::filesystem::exists(dir / "got" / "b.png.part"));
+    // (one whose place can't be taken, here by a folder with something in it: said apart, and nothing left behind)
+    std::filesystem::create_directories(dir / "got" / "taken.png" / "x");
+    assert(launcher::download_cover(base + "a.png", dir / "got" / "taken.png", error) == launcher::Downloaded::NotKept);
+    assert(error.rfind("it could not be kept", 0) == 0 && !std::filesystem::exists(dir / "got" / "taken.png.part"));
     // (a JPEG: not kept with nothing to make it a PNG; made one with something, which is given it and the PNG to make)
     const char jpeg[] = "\xFF\xD8\xFF\xE0rest";
     std::ofstream(dir / "c.png", std::ios::binary).write(jpeg, sizeof jpeg - 1);

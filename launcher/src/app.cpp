@@ -37,6 +37,7 @@
 #include "layout.h"
 #include "menu_buttons.h"
 #include "online.h"
+#include "put_in_place.h"
 #include "report.h"
 #include "run_program.h"
 #include "countries.h"
@@ -6936,7 +6937,7 @@ void App::start_covers(bool again, size_t only) {
         std::lock_guard<std::mutex> lock(mutex_);
         covers_note_.clear();
     }
-    covers_done_ = covers_got_ = covers_missing_ = 0;
+    covers_done_ = covers_got_ = covers_missing_ = covers_unkept_ = 0;
     covers_total_ = static_cast<int>(games.size());
     if (games.empty()) {
         return;
@@ -6945,6 +6946,7 @@ void App::start_covers(bool again, size_t only) {
     covers_running_ = true;
     covers_thread_ = std::thread([this, games] {
         std::string stopped;
+        int unkept = 0;  // (in a row)
         for (const auto& game : games) {
             if (stopping_ || covers_stop_) {
                 break;
@@ -6955,10 +6957,16 @@ void App::start_covers(bool again, size_t only) {
                 covers_got_++;
             } else if (got == launcher::Downloaded::NotFound) {
                 covers_missing_++;
+            } else if (got == launcher::Downloaded::NotKept && ++unkept < 5) {
+                covers_unkept_++;  // (that one's alone; it is asked for again the next time)
+                stopped = error;
+                covers_done_++;
+                continue;
             } else {
-                stopped = error;  // (no answer: the rest would be the same)
+                stopped = error;  // (no answer, or a folder nothing can be kept in: the rest would be the same)
                 break;
             }
+            unkept = 0;
             covers_done_++;
         }
         {
@@ -7070,7 +7078,7 @@ bool App::use_cover(size_t which, const std::string& path) {
     }
     launcher::remove_own_cover(covers, id);
     std::error_code fs_error;
-    std::filesystem::rename(made, covers / (id + ".png"), fs_error);
+    launcher::put_in_place(made, covers / (id + ".png"), fs_error);
     if (fs_error) {
         cover_said_ = TrFormat("That picture could not be used: {}.", {fs_error.message()});
         return false;
@@ -7156,7 +7164,8 @@ void App::covers_card(float width) {
         } else if (covers_total_ > 0 || !note.empty()) {
             detail = TrFormat("Downloaded {} covers; {} games have none there.", {std::to_string(covers_got_.load()), std::to_string(covers_missing_.load())});
             if (!note.empty()) {
-                detail += " " + TrFormat("Stopped: {}.", {Tr(note)});
+                detail += " " + (covers_unkept_ > 0 && covers_done_ == covers_total_ ? TrFormat("{} could not be kept: press Download to try again.", {std::to_string(covers_unkept_.load())})
+                                                                                    : TrFormat("Stopped: {}.", {Tr(note)}));
             }
         }
         layout::row_more(

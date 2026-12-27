@@ -5,6 +5,10 @@ a minor version. A port's copy only changes when it runs `tools/sync-common.sh`.
 
 ## Unreleased
 
+- **Launcher: covers and updates on Windows** (`launcher/src/put_in_place.h`): a file just written that another program still reads (a virus
+  scanner) is moved to its place again for up to two seconds. A cover that can't be kept no longer stops the others.
+- **Launcher: a button held since before it opened is not a press** (`launcher/src/held_at_start.h`), until it is let go: a stick with a
+  switch stuck opened another page.
 - **A log sent for help tells no address** (`launcher/src/private_words.h`): in Copy the log, Save the log as a file and a problem report, IPv4,
   IPv6 and network cards' addresses, a match's code, the service's secrets and the user's name in a path are taken out. An address keeps its
   kind and a number (`[internet address 1]:7845`), so that it can still be followed. The log on the player's disk is as it was.

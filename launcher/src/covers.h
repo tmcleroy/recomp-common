@@ -38,12 +38,12 @@ std::string cover_url(const std::string& place, const std::string& name);
 std::string url_encoded(const std::string& text);
 
 // What downloading a game's cover came to
-enum class Downloaded { Got, NotFound, Failed };
+enum class Downloaded { Got, NotFound, NotKept, Failed };
 // A JPEG made the PNG `to` (jpeg_to_png.h), false with the error when it could not be
 using JpegToPng = std::function<bool(const std::filesystem::path& from, const std::filesystem::path& to, std::string& error)>;
 // Downloads a cover from `url` as the PNG `to` (blocks: for another thread): a PNG kept as it is, a JPEG (some are, even
 // named .png) made one by `to_png`. `error` says why, when it is not Got: NotFound for that cover alone (not there, not
-// a PNG or JPEG, or a JPEG with no `to_png`), Failed when no answer came.
+// a PNG or JPEG, or a JPEG with no `to_png`), NotKept when its file could not be put in its place, Failed when no answer came.
 Downloaded download_cover(const std::string& url, const std::filesystem::path& to, std::string& error, const JpegToPng& to_png = nullptr);
 
 }  // namespace launcher

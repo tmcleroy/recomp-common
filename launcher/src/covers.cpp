@@ -7,6 +7,7 @@
 #include <cstring>
 #include <fstream>
 
+#include "put_in_place.h"
 #include "run_program.h"
 
 namespace launcher {
@@ -150,10 +151,11 @@ Downloaded download_cover(const std::string& url, const std::filesystem::path& t
         }
         part = made;
     }
-    std::filesystem::rename(part, to, fs_error);
+    put_in_place(part, to, fs_error);
     if (fs_error) {
         error = "it could not be kept: " + fs_error.message();
-        return Downloaded::Failed;
+        std::filesystem::remove(part, fs_error);
+        return Downloaded::NotKept;
     }
     return Downloaded::Got;
 }

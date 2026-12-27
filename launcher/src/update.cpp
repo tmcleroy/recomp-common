@@ -4,6 +4,7 @@
 
 #include "i18n.h"
 #include "json.h"
+#include "put_in_place.h"
 #include "run_program.h"
 
 #include <algorithm>
@@ -788,7 +789,7 @@ bool Updater::do_install() {
             fs::remove(path, error);
         }
         for (auto it = moved.rbegin(); it != moved.rend(); ++it) {
-            fs::rename(it->second, it->first, error);
+            put_in_place(it->second, it->first, error);
         }
     };
     size_t aside = 0;
@@ -797,7 +798,7 @@ bool Updater::do_install() {
             return true;
         }
         const fs::path to = staging / "old" / std::to_string(aside++);
-        fs::rename(target, to, error);
+        put_in_place(target, to, error);
         if (error) {
             return false;
         }
@@ -813,7 +814,7 @@ bool Updater::do_install() {
             return fail(entry.path + " couldn't be moved aside.");
         }
         error.clear();
-        fs::rename(file, target, error);
+        put_in_place(file, target, error);
         if (error) {
             undo();
             return fail(entry.path + " couldn't be put in place.");

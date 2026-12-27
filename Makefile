@@ -7,7 +7,7 @@ CXXFLAGS := -std=c++17 -O2 -Wall -Wextra -Wpedantic -Isrc
 B := build
 
 .PHONY: test example launcher launcher-no-updates launcher-shots audit clean
-test: $(B)/overlay_text_test $(B)/menu_test $(B)/menu_tabs_test $(B)/i18n_test $(B)/c_test $(B)/settings_test $(B)/settings_c_test $(B)/folders_test $(B)/proxy_test $(B)/update_test $(B)/messages_test $(B)/online_test $(B)/covers_test $(B)/layout_test $(B)/choice_words_test $(B)/curl_args_test $(B)/menu_buttons_test $(B)/menu_buttons_port_test $(B)/own_shaders_test $(B)/own_shaders_test20 $(B)/shader_params_test $(B)/menu_turn_test $(B)/frame_delay_test $(B)/report_test $(B)/archive_test $(B)/scene_page_test $(B)/scene_page_test20 $(B)/idle_cursor_test $(B)/state_slots_test $(B)/frame_time_test $(B)/menu_theme_test $(B)/developers_test
+test: $(B)/overlay_text_test $(B)/menu_test $(B)/menu_tabs_test $(B)/i18n_test $(B)/c_test $(B)/settings_test $(B)/settings_c_test $(B)/folders_test $(B)/proxy_test $(B)/update_test $(B)/messages_test $(B)/online_test $(B)/covers_test $(B)/layout_test $(B)/choice_words_test $(B)/held_at_start_test $(B)/curl_args_test $(B)/menu_buttons_test $(B)/menu_buttons_port_test $(B)/own_shaders_test $(B)/own_shaders_test20 $(B)/shader_params_test $(B)/menu_turn_test $(B)/frame_delay_test $(B)/report_test $(B)/archive_test $(B)/scene_page_test $(B)/scene_page_test20 $(B)/idle_cursor_test $(B)/state_slots_test $(B)/frame_time_test $(B)/menu_theme_test $(B)/developers_test
 	@$(B)/menu_test
 	@$(B)/menu_tabs_test
 	@$(B)/menu_theme_test
@@ -25,6 +25,7 @@ test: $(B)/overlay_text_test $(B)/menu_test $(B)/menu_tabs_test $(B)/i18n_test $
 	@$(B)/developers_test
 	@$(B)/layout_test
 	@$(B)/choice_words_test
+	@$(B)/held_at_start_test
 	@$(B)/curl_args_test
 	@$(B)/menu_buttons_test
 	@$(B)/menu_buttons_port_test
@@ -156,9 +157,12 @@ $(B)/developers_test: tests/developers_test.cpp launcher/src/developers.h
 	@mkdir -p $(B)
 	$(CXX) $(CXXFLAGS) -Ilauncher/src -fsanitize=address,undefined tests/developers_test.cpp -o $@
 # Covers: SteamGridDB's answers read, the cover chosen (launcher/src/covers.cpp)
-$(B)/covers_test: tests/covers_test.cpp src/game_covers.h launcher/src/covers.cpp launcher/src/covers.h launcher/src/run_program.cpp
+$(B)/covers_test: tests/covers_test.cpp src/game_covers.h launcher/src/covers.cpp launcher/src/covers.h launcher/src/put_in_place.h launcher/src/run_program.cpp
 	@mkdir -p $(B)
 	$(CXX) $(CXXFLAGS) -fsanitize=address,undefined tests/covers_test.cpp launcher/src/run_program.cpp -o $@
+$(B)/held_at_start_test: tests/held_at_start_test.cpp launcher/src/held_at_start.h launcher/src/put_in_place.h
+	@mkdir -p $(B)
+	$(CXX) $(CXXFLAGS) -fsanitize=address,undefined tests/held_at_start_test.cpp -o $@
 $(B)/choice_words_test: tests/choice_words_test.cpp launcher/src/choice_words.h
 	@mkdir -p $(B)
 	$(CXX) $(CXXFLAGS) -Ilauncher/src -fsanitize=address,undefined tests/choice_words_test.cpp -o $@

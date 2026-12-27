@@ -2,6 +2,8 @@
 // Copyright (C) 2026 Tommy McLeroy. Part of recomp-common: https://github.com/tmcleroy/recomp-common
 #include "jpeg_to_png.h"
 
+#include "put_in_place.h"
+
 #include <SDL3/SDL.h>
 
 #include <algorithm>
@@ -93,7 +95,7 @@ bool picture_to_png(const std::filesystem::path& from, const std::filesystem::pa
         std::filesystem::remove(part, fs_error);
         return false;
     }
-    std::filesystem::rename(part, to, fs_error);
+    put_in_place(part, to, fs_error);
     if (fs_error) {
         error = "it could not be kept: " + fs_error.message();
         std::filesystem::remove(part, fs_error);

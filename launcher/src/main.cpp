@@ -10,6 +10,7 @@
 //                                                       by one: u d l r arrow keys, e Enter, s Space, x Esc;
 //                                                       of a gamepad made for the test: U D L R the d-pad,
 //                                                       A B the buttons, [ ] the shoulders; 0-9 that page;
+//                                                       !] first: that one held since before the launcher;
 //                                                       . a wait; f Ctrl+F; "text" typed; the mouse:
 //                                                       @X,Y; moved there (in the window), ( and ) its
 //                                                       left button pressed and let go, { and } its right;
@@ -37,6 +38,7 @@
 #include <vector>
 
 #include "app.h"
+#include "held_at_start.h"
 #include "proxy.h"  // (and on Windows, windows.h: AttachConsole below)
 #include "imgui_impl_sdl3.h"
 #include "imgui_impl_sdlrenderer3.h"
@@ -122,6 +124,71 @@ float content_scale(SDL_Window* window) {
     return scale > 0.0f ? scale : 1.0f;
 }
 
+// What a gamepad had down already when the launcher first looked at it is not a press (held_at_start.h): taken out of what the
+// backend has just told Dear ImGui, each frame until it is let go. After ImGui_ImplSDL3_NewFrame.
+void ignore_held() {
+    static const struct {
+        ImGuiKey key;
+        int button, axis;
+        bool up;
+    } kInputs[] = {{ImGuiKey_GamepadStart, SDL_GAMEPAD_BUTTON_START, -1, false},
+                   {ImGuiKey_GamepadBack, SDL_GAMEPAD_BUTTON_BACK, -1, false},
+                   {ImGuiKey_GamepadFaceLeft, SDL_GAMEPAD_BUTTON_WEST, -1, false},
+                   {ImGuiKey_GamepadFaceRight, SDL_GAMEPAD_BUTTON_EAST, -1, false},
+                   {ImGuiKey_GamepadFaceUp, SDL_GAMEPAD_BUTTON_NORTH, -1, false},
+                   {ImGuiKey_GamepadFaceDown, SDL_GAMEPAD_BUTTON_SOUTH, -1, false},
+                   {ImGuiKey_GamepadDpadLeft, SDL_GAMEPAD_BUTTON_DPAD_LEFT, -1, false},
+                   {ImGuiKey_GamepadDpadRight, SDL_GAMEPAD_BUTTON_DPAD_RIGHT, -1, false},
+                   {ImGuiKey_GamepadDpadUp, SDL_GAMEPAD_BUTTON_DPAD_UP, -1, false},
+                   {ImGuiKey_GamepadDpadDown, SDL_GAMEPAD_BUTTON_DPAD_DOWN, -1, false},
+                   {ImGuiKey_GamepadL1, SDL_GAMEPAD_BUTTON_LEFT_SHOULDER, -1, false},
+                   {ImGuiKey_GamepadR1, SDL_GAMEPAD_BUTTON_RIGHT_SHOULDER, -1, false},
+                   {ImGuiKey_GamepadL3, SDL_GAMEPAD_BUTTON_LEFT_STICK, -1, false},
+                   {ImGuiKey_GamepadR3, SDL_GAMEPAD_BUTTON_RIGHT_STICK, -1, false},
+                   {ImGuiKey_GamepadL2, -1, SDL_GAMEPAD_AXIS_LEFT_TRIGGER, true},
+                   {ImGuiKey_GamepadR2, -1, SDL_GAMEPAD_AXIS_RIGHT_TRIGGER, true},
+                   {ImGuiKey_GamepadLStickLeft, -1, SDL_GAMEPAD_AXIS_LEFTX, false},
+                   {ImGuiKey_GamepadLStickRight, -1, SDL_GAMEPAD_AXIS_LEFTX, true},
+                   {ImGuiKey_GamepadLStickUp, -1, SDL_GAMEPAD_AXIS_LEFTY, false},
+                   {ImGuiKey_GamepadLStickDown, -1, SDL_GAMEPAD_AXIS_LEFTY, true},
+                   {ImGuiKey_GamepadRStickLeft, -1, SDL_GAMEPAD_AXIS_RIGHTX, false},
+                   {ImGuiKey_GamepadRStickRight, -1, SDL_GAMEPAD_AXIS_RIGHTX, true},
+                   {ImGuiKey_GamepadRStickUp, -1, SDL_GAMEPAD_AXIS_RIGHTY, false},
+                   {ImGuiKey_GamepadRStickDown, -1, SDL_GAMEPAD_AXIS_RIGHTY, true}};
+    constexpr int kInputCount = IM_ARRAYSIZE(kInputs);
+    bool held[kInputCount] = {}, plays[kInputCount] = {};
+    const Uint64 now = SDL_GetTicks();
+    int count = 0;
+    SDL_JoystickID* ids = SDL_GetGamepads(&count);
+    for (int i = 0; i < count; i++) {
+        SDL_Gamepad* pad = SDL_GetGamepadFromID(ids[i]);
+        if (!pad) {
+            continue;
+        }
+        for (int n = 0; n < kInputCount; n++) {
+            const auto& one = kInputs[n];
+            const int at = one.axis >= 0 ? SDL_GetGamepadAxis(pad, static_cast<SDL_GamepadAxis>(one.axis)) : 0;
+            const bool down = one.axis >= 0 ? (one.up ? at > 8000 : at < -8000) : SDL_GetGamepadButton(pad, static_cast<SDL_GamepadButton>(one.button));
+            const int input = one.axis >= 0 ? launcher::stick_input(one.axis, one.up) : one.button;
+            held[n] = held[n] || down;
+            plays[n] = launcher::held_at_start().plays(ids[i], input, down, now) || plays[n];
+        }
+    }
+    SDL_free(ids);
+    ImVector<ImGuiInputEvent>& queue = ImGui::GetCurrentContext()->InputEventsQueue;
+    for (int e = queue.Size - 1; e >= 0; e--) {
+        if (queue[e].Type != ImGuiInputEventType_Key || !queue[e].Key.Down) {
+            continue;
+        }
+        for (int n = 0; n < kInputCount; n++) {
+            if (queue[e].Key.Key == kInputs[n].key && held[n] && !plays[n]) {
+                queue.erase(queue.Data + e);
+                break;
+            }
+        }
+    }
+}
+
 // --press: keys as the window would get them, and the buttons of a gamepad that exists only in the program.
 struct Presser {
     SDL_Window* window = nullptr;
@@ -142,6 +209,9 @@ struct Presser {
         desc.nbuttons = SDL_GAMEPAD_BUTTON_COUNT;
         desc.name = "Test gamepad";
         pad = SDL_OpenJoystick(SDL_AttachVirtualJoystick(&desc));
+        if (keys[0] == '!' && keys.size() > 1) {
+            set(keys[1], true);  // (down since before the launcher looked)
+        }
     }
     // A character typed, as a window gets it when its text is being typed in
     void type(char character) {
@@ -469,6 +539,7 @@ int main(int argc, char** argv) {
             drawn = now;
             ImGui_ImplSDLRenderer3_NewFrame();
             ImGui_ImplSDL3_NewFrame();
+            ignore_held();
             ImGui::NewFrame();
             draw_loading_screen();
             render(renderer);
@@ -492,6 +563,12 @@ int main(int argc, char** argv) {
     Presser presser;
     presser.window = window;
     presser.start(press);
+    if (pressing) {
+        launcher::held_at_start().first_look = 0;  // (what is pressed for the picture is a press)
+    }
+    if (press.size() > 1 && press[0] == '!') {
+        press.erase(0, 2);
+    }
     size_t press_at = 0;
     bool typing = false;  // (between quotes in --press)
 
@@ -559,6 +636,7 @@ int main(int argc, char** argv) {
         previous = now;
         ImGui_ImplSDLRenderer3_NewFrame();
         ImGui_ImplSDL3_NewFrame();
+        ignore_held();
         ImGui::NewFrame();
         touch.frame();
         if (!screenshot_prefix.empty() && shot_frames == 0 && !pressing && page_id.empty()) {

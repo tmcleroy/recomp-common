@@ -20,6 +20,7 @@
 #include <algorithm>
 #include <cmath>
 
+#include "held_at_start.h"
 #include "i18n.h"
 #include "ui.h"
 
@@ -316,6 +317,9 @@ bool App::big_picture_event(const SDL_Event& event) {
             return true;
         }
     } else if (event.type == SDL_EVENT_GAMEPAD_BUTTON_DOWN) {
+        if (!launcher::held_at_start().plays(event.gbutton.which, event.gbutton.button, true, SDL_GetTicks())) {
+            return true;
+        }
         // (the directions are looked at as held, each frame: big_picture_frame)
         if (kFront && event.gbutton.button == SDL_GAMEPAD_BUTTON_EAST) {
             close_big_picture();
@@ -381,16 +385,23 @@ void App::big_picture_pads() {
         if (!pad) {
             continue;
         }
-        const Sint16 x = SDL_GetGamepadAxis(pad, SDL_GAMEPAD_AXIS_LEFTX), y = SDL_GetGamepadAxis(pad, SDL_GAMEPAD_AXIS_LEFTY);
-        held |= SDL_GetGamepadButton(pad, SDL_GAMEPAD_BUTTON_DPAD_LEFT) || x < -kTilt ? kLeft : 0;
-        held |= SDL_GetGamepadButton(pad, SDL_GAMEPAD_BUTTON_DPAD_RIGHT) || x > kTilt ? kRight : 0;
-        held |= SDL_GetGamepadButton(pad, SDL_GAMEPAD_BUTTON_DPAD_UP) || y < -kTilt ? kUp : 0;
-        held |= SDL_GetGamepadButton(pad, SDL_GAMEPAD_BUTTON_DPAD_DOWN) || y > kTilt ? kDown : 0;
+        // (not what was down before the launcher: main.cpp asks this of every button each frame, so that it hears them let go)
+        const auto pressed = [&](SDL_GamepadButton button) {
+            return SDL_GetGamepadButton(pad, button) && launcher::held_at_start().plays(ids[i], button, true, SDL_GetTicks());
+        };
+        const auto tilted = [&](SDL_GamepadAxis axis, bool up) {
+            const Sint16 at = SDL_GetGamepadAxis(pad, axis);
+            return (up ? at > kTilt : at < -kTilt) && launcher::held_at_start().plays(ids[i], launcher::stick_input(axis, up), true, SDL_GetTicks());
+        };
+        held |= pressed(SDL_GAMEPAD_BUTTON_DPAD_LEFT) || tilted(SDL_GAMEPAD_AXIS_LEFTX, false) ? kLeft : 0;
+        held |= pressed(SDL_GAMEPAD_BUTTON_DPAD_RIGHT) || tilted(SDL_GAMEPAD_AXIS_LEFTX, true) ? kRight : 0;
+        held |= pressed(SDL_GAMEPAD_BUTTON_DPAD_UP) || tilted(SDL_GAMEPAD_AXIS_LEFTY, false) ? kUp : 0;
+        held |= pressed(SDL_GAMEPAD_BUTTON_DPAD_DOWN) || tilted(SDL_GAMEPAD_AXIS_LEFTY, true) ? kDown : 0;
         // (the player's own buttons for the directions, an arcade stick's that is a gamepad)
         const recomp::BindTable& table = shared_table();
         for (int action = 0; action < table.count; action++) {
             const int button = bindings_.pad[0][action].button;
-            if (button < 0 || !SDL_GetGamepadButton(pad, static_cast<SDL_GamepadButton>(button))) {
+            if (button < 0 || !pressed(static_cast<SDL_GamepadButton>(button))) {
                 continue;
             }
             const std::string name = table.actions[action].name;
