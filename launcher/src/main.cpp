@@ -201,6 +201,13 @@ struct Presser {
                 SDL_PushEvent(&event);
             }
         }
+        if ((key == 'w' || key == 'W') && down) {  // (the mouse's wheel, a notch towards the player or away)
+            SDL_Event event{};
+            event.type = SDL_EVENT_MOUSE_WHEEL;
+            event.wheel.windowID = SDL_GetWindowID(window);
+            event.wheel.y = key == 'w' ? -1.0f : 1.0f;
+            SDL_PushEvent(&event);
+        }
         // (^ v < >: the right stick)
         const int stick = key == '^' || key == 'v' ? SDL_GAMEPAD_AXIS_RIGHTY : key == '<' || key == '>' ? SDL_GAMEPAD_AXIS_RIGHTX : -1;
         if (stick >= 0 && pad) {
