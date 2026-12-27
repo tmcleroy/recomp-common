@@ -46,6 +46,7 @@ capcom-cps = "Capcom CPS"
 snk-neogeo = "SNK Neo Geo"
 sega-naomi = "Sega NAOMI"
 sega-stv = "Sega ST-V"
+sega-model2 = "Sega Model 2"
 cave = "Cave"
 igs = "IGS"
 toaplan = "Toaplan"
@@ -68,6 +69,7 @@ naomi = { label = "NAOMI", family = "sega-naomi" }
 naomi-gd = { label = "NAOMI GD-ROM", family = "sega-naomi" }
 atomiswave = { label = "Atomiswave", family = "sega-naomi" }
 stv = { label = "Sega ST-V", family = "sega-stv" }
+model2 = { label = "Sega Model 2", family = "sega-model2" }
 cv1000 = { label = "CV1000", family = "cave" }
 cave68k = { label = "Cave 68000", family = "cave" }
 pgm = { label = "IGS PGM", family = "igs" }
