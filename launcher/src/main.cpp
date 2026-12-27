@@ -12,7 +12,8 @@
 //                                                       A B the buttons, [ ] the shoulders; 0-9 that page;
 //                                                       . a wait; f Ctrl+F; "text" typed; the mouse:
 //                                                       @X,Y; moved there (in the window), ( and ) its
-//                                                       left button pressed and let go, { and } its right)
+//                                                       left button pressed and let go, { and } its right;
+//                                                       %PATH; that folder or file dropped on it)
 //   <id>-launcher --play                               (straight into the game set up earlier)
 //   <id>-launcher --play ID                            (a collection's: straight into that game)
 //   <id>-launcher --play [ID] -- ARGS...               (and ARGS given to the game after the launcher's own)
@@ -571,6 +572,12 @@ int main(int argc, char** argv) {
                 if (step == 0 && std::sscanf(press.c_str() + press_at + 1, "%f,%f", &x, &y) == 2) {
                     presser.mouse_to(x, y);
                 }
+            } else if (key == '%') {
+                // (%PATH; that file or folder dropped on the window)
+                const size_t end = std::min(press.find(';', press_at), press.size());
+                if (step == 0) {
+                    app.drop(press.substr(press_at + 1, end - press_at - 1));
+                }
             } else if (step == 0 && (key == '(' || key == ')')) {
                 presser.mouse_button(key == '(');
             } else if (step == 0 && (key == '{' || key == '}')) {
@@ -582,7 +589,7 @@ int main(int argc, char** argv) {
             } else if (step == 4) {
                 presser.set(key, false);
             }
-            if (step == 7 && key == '@' && !typing) {
+            if (step == 7 && (key == '@' || key == '%') && !typing) {
                 press_at = std::min(press.find(';', press_at), press.size() - 1);  // (past X,Y)
             }
             if (step == 7 && ++press_at == press.size()) {

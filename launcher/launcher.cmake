@@ -19,6 +19,11 @@
 #   LAUNCHER_UPDATE_REPO  owner/name                optional: the launcher updates its own folder from this
 #   LAUNCHER_VERSION      0.5.0                     GitHub repository's releases (src/update.h); the version
 #                                                   alone (no updates: an Android app) is shown and matched online
+#   LAUNCHER_UPDATE_PARTS ON                        optional, with LAUNCHER_UPDATE_REPO: an update downloads only the
+#                                                   files that changed, from releases made with make_update.py
+#                                                   (src/update.h). Needs zlib
+#   LAUNCHER_PROJECT      mygame                    optional: the port's name in the messages' "for", when it isn't
+#                                                   LAUNCHER_UPDATE_REPO's
 #   LAUNCHER_MESSAGES_URL https://.../messages.json optional, with LAUNCHER_UPDATE_REPO: the maintainer's messages to
 #                                                   the players (src/messages.h). recomp-common's own when not set, for
 #                                                   its maintainer's ports only; OFF: none
@@ -171,12 +176,19 @@ endif()
 if(LAUNCHER_UPDATE_REPO)
     target_sources(launcher PRIVATE ${RECOMP_LAUNCHER_DIR}/src/update.cpp)
     target_compile_definitions(launcher PRIVATE LAUNCHER_UPDATE_REPO="${LAUNCHER_UPDATE_REPO}")
+    if(LAUNCHER_UPDATE_PARTS)
+        find_package(ZLIB REQUIRED)
+        target_link_libraries(launcher PRIVATE ZLIB::ZLIB)
+        target_compile_definitions(launcher PRIVATE LAUNCHER_UPDATE_PARTS=1)
+    endif()
     # (another maintainer's port shows its players none of this one's messages)
     if(NOT DEFINED LAUNCHER_MESSAGES_URL AND LAUNCHER_UPDATE_REPO MATCHES "^tmcleroy/")
         set(LAUNCHER_MESSAGES_URL "https://raw.githubusercontent.com/tmcleroy/recomp-common/messages/messages.json")
     endif()
     if(LAUNCHER_MESSAGES_URL)
-        string(REGEX REPLACE "^.*/" "" LAUNCHER_PROJECT "${LAUNCHER_UPDATE_REPO}")
+        if(NOT LAUNCHER_PROJECT)
+            string(REGEX REPLACE "^.*/" "" LAUNCHER_PROJECT "${LAUNCHER_UPDATE_REPO}")
+        endif()
         target_sources(launcher PRIVATE ${RECOMP_LAUNCHER_DIR}/src/messages.cpp)
         target_compile_definitions(launcher PRIVATE LAUNCHER_MESSAGES_URL="${LAUNCHER_MESSAGES_URL}" LAUNCHER_PROJECT="${LAUNCHER_PROJECT}")
     endif()

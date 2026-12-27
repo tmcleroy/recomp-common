@@ -16,6 +16,10 @@
 #include <sstream>
 #include <system_error>
 
+#ifdef LAUNCHER_UPDATE_PARTS
+#include <zlib.h>
+#endif
+
 #ifdef _WIN32
 #include <windows.h>
 #else
@@ -137,15 +141,59 @@ int fetch_text(const std::string& url, std::string& text) {
                        &text);
 }
 
-int fetch_file(const std::string& url, const fs::path& to) {
+int fetch_file(const std::string& url, const fs::path& to, const std::string& range) {
     if (!url_allowed(url)) {
         return 22;
     }
-    return run_program(curl_program(),
-                       {"-fsSL", "--connect-timeout", "15", "--speed-limit", "1024", "--speed-time", "60", "--retry", "2", "-A", "recomp-launcher", "-o",
-                        to.u8string(), url},
-                       nullptr);
+    std::vector<std::string> args{"-fsSL", "--connect-timeout", "15", "--speed-limit", "1024", "--speed-time", "60", "--retry", "2", "-A",
+                                  "recomp-launcher", "-o", to.u8string()};
+    if (!range.empty()) {
+        args.insert(args.end(), {"-r", range});
+    }
+    args.push_back(url);
+    return run_program(curl_program(), args, nullptr);
 }
+
+#ifdef LAUNCHER_UPDATE_PARTS
+// `packed` bytes of `in`, from where it is, a raw deflate stream, unpacked into `to`: whether it was one, of `size` bytes
+bool inflate_to(std::ifstream& in, uint64_t packed, const fs::path& to, uint64_t size) {
+    std::ofstream out(to, std::ios::binary);
+    z_stream z{};
+    if (!out || inflateInit2(&z, -MAX_WBITS) != Z_OK) {
+        return false;
+    }
+    std::vector<char> from(1 << 16), into(1 << 18);
+    int state = Z_OK;
+    uint64_t written = 0;
+    while (state == Z_OK && packed > 0) {
+        in.read(from.data(), static_cast<std::streamsize>(std::min<uint64_t>(packed, from.size())));
+        if (in.gcount() <= 0) {
+            break;
+        }
+        packed -= static_cast<uint64_t>(in.gcount());
+        z.next_in = reinterpret_cast<Bytef*>(from.data());
+        z.avail_in = static_cast<uInt>(in.gcount());
+        do {
+            z.next_out = reinterpret_cast<Bytef*>(into.data());
+            z.avail_out = static_cast<uInt>(into.size());
+            state = inflate(&z, Z_NO_FLUSH);
+            const size_t got = into.size() - z.avail_out;
+            written += got;
+            if ((state != Z_OK && state != Z_STREAM_END && state != Z_BUF_ERROR) || written > size) {
+                state = Z_DATA_ERROR;
+                break;
+            }
+            out.write(into.data(), static_cast<std::streamsize>(got));
+        } while (z.avail_out == 0 && state != Z_STREAM_END);
+        if (state == Z_BUF_ERROR) {
+            state = Z_OK;  // (it wants more)
+        }
+    }
+    inflateEnd(&z);
+    out.close();
+    return state == Z_STREAM_END && packed == 0 && written == size && out.good();
+}
+#endif
 
 // The archive unpacked into `into` by the system's own program for it (no shell): its exit code
 // (run_program takes its arguments as UTF-8, as every path here is given: a narrow .string() is the system's code page
@@ -252,7 +300,7 @@ bool Updater::parse_manifest(const std::string& text, Manifest& manifest) {
     manifest = {};
     std::stringstream lines(text);
     std::string line;
-    int kind = 0;  // (the header's: 1 or 2)
+    int kind = 0;  // (the header's: 1, 2 or 3)
     std::set<std::string> seen;
     while (std::getline(lines, line)) {
         if (!line.empty() && line.back() == '\r') {
@@ -261,11 +309,11 @@ bool Updater::parse_manifest(const std::string& text, Manifest& manifest) {
         if (line.empty() || line[0] == '#') {
             continue;
         }
-        if (line == "recomp-update 1" || line == "recomp-update 2") {
+        if (line == "recomp-update 1" || line == "recomp-update 2" || line == "recomp-update 3") {
             kind = line.back() - '0';
         } else if (line.rfind("version ", 0) == 0) {
             manifest.version = line.substr(8);
-        } else if (kind == 2 && line.rfind("archive ", 0) == 0) {
+        } else if (kind >= 2 && line.rfind("archive ", 0) == 0) {
             std::istringstream fields(line.substr(8));
             if (!(fields >> manifest.archive_sha256 >> manifest.archive_size)) {
                 return false;
@@ -274,7 +322,7 @@ bool Updater::parse_manifest(const std::string& text, Manifest& manifest) {
             if (!is_sha256(manifest.archive_sha256) || !safe_path(manifest.archive) || manifest.archive.find('/') != std::string::npos) {
                 return false;
             }
-        } else if (kind == 2 && line.rfind("top ", 0) == 0) {
+        } else if (kind >= 2 && line.rfind("top ", 0) == 0) {
             manifest.top = line.substr(4);
             if (!safe_path(manifest.top) || manifest.top.find('/') != std::string::npos) {
                 return false;
@@ -284,7 +332,12 @@ bool Updater::parse_manifest(const std::string& text, Manifest& manifest) {
             Entry entry;
             std::string mode;
             uint64_t packed = 0;  // (the first kind's: its gzipped size)
-            if (!(fields >> entry.sha256 >> entry.size) || (kind == 1 && !(fields >> packed)) || !(fields >> mode)) {
+            if (!(fields >> entry.sha256 >> entry.size) || (kind == 1 && !(fields >> packed)) || !(fields >> mode) ||
+                (kind == 3 && !(fields >> entry.offset >> entry.packed))) {
+                return false;
+            }
+            // (inside the archive, whose line comes before the files')
+            if (kind == 3 && (entry.packed == 0 || entry.packed > manifest.archive_size || entry.offset > manifest.archive_size - entry.packed)) {
                 return false;
             }
             std::getline(fields >> std::ws, entry.path);
@@ -344,6 +397,37 @@ int Updater::compare_versions(const std::string& a, const std::string& b) {
         }
     }
     return pa.size() < pb.size() ? -1 : pa.size() > pb.size() ? 1 : 0;
+}
+
+std::vector<Updater::Range> Updater::ranges_for(const Manifest& manifest, const std::vector<size_t>& needed) {
+    // (a gap this small costs less to download than another request; and past this many requests, or this much of the
+    // archive, one download of it all is as quick)
+    constexpr uint64_t kGap = 256 * 1024;
+    constexpr size_t kMost = 64;
+    std::vector<size_t> order = needed;
+    std::sort(order.begin(), order.end(), [&](size_t a, size_t b) { return manifest.files[a].offset < manifest.files[b].offset; });
+    std::vector<Range> ranges;
+    uint64_t total = 0;
+    for (size_t index : order) {
+        const Entry& entry = manifest.files[index];
+        if (entry.packed == 0) {
+            return {};
+        }
+        const uint64_t to = entry.offset + entry.packed;
+        if (ranges.empty() || entry.offset > ranges.back().to + kGap) {
+            ranges.push_back({entry.offset, entry.offset, {}});
+        }
+        Range& last = ranges.back();
+        if (to > last.to) {
+            total += to - last.to;
+            last.to = to;
+        }
+        last.files.push_back(index);
+    }
+    if (ranges.size() > kMost || total > manifest.archive_size / 10 * 9) {
+        return {};
+    }
+    return ranges;
 }
 
 std::string Updater::sum_in(const std::string& sums, const std::string& name) {
@@ -622,10 +706,20 @@ bool Updater::do_check() {
         }
     }
     const size_t n = needed_.size();
+    uint64_t size = next_.archive_size;
+#ifdef LAUNCHER_UPDATE_PARTS
+    ranges_ = ranges_for(next_, needed_);
+    if (!ranges_.empty()) {
+        size = 0;
+        for (const Range& range : ranges_) {
+            size += range.to - range.from;
+        }
+    }
+#endif
     // (in the player's language: i18n.h)
-    set(State::Available, n == 1 ? recomp::i18n::TrFormat("You have {}. The download is {}; 1 file changes.", {version_, megabytes(next_.archive_size)})
+    set(State::Available, n == 1 ? recomp::i18n::TrFormat("You have {}. The download is {}; 1 file changes.", {version_, megabytes(size)})
                                  : recomp::i18n::TrFormat("You have {}. The download is {}; {} files change.",
-                                                          {version_, megabytes(next_.archive_size), std::to_string(n)}));
+                                                          {version_, megabytes(size), std::to_string(n)}));
     return true;
 }
 
@@ -634,6 +728,12 @@ bool Updater::do_install() {
     const fs::path staging = top_ / ".update";
     fs::remove_all(staging, error);
     if (!fs::create_directories(staging / "old", error) || error) {
+        // (macOS runs a downloaded app that was never moved from a read-only place of its own)
+        if (top_.u8string().find("/AppTranslocation/") != std::string::npos) {
+            set(State::Failed, "Couldn't update: macOS opened this app from a read-only place, as it hasn't been moved since it was "
+                               "downloaded. Quit, move it to Applications in Finder, and open it from there.");
+            return false;
+        }
         set(State::Failed, "Couldn't update: the launcher can't write to its folder (" + top_.u8string() +
                                "). Move it to a folder of your own, or download the new version from the releases page.");
         return false;
@@ -643,21 +743,34 @@ bool Updater::do_install() {
         set(State::Failed, recomp::i18n::TrFormat("Couldn't update: {} Nothing was changed.", {recomp::Tr(why)}));
         return false;
     };
-    // 1. The archive, downloaded and checked, unpacked, and every file that differs checked
+    // 1. The files that differ, from their places in the archive; or the archive, downloaded and checked, and unpacked.
+    // Then every file that differs checked
     const fs::path archive = staging / next_.archive, unpacked = staging / "new";
-    if (const int code = download(archive_url_, archive, next_.archive_size); code != 0) {
-        return fail(curl_problem(code) + ".");
-    }
-    if (fs::file_size(archive, error) != next_.archive_size || sha256_of_file(archive) != next_.archive_sha256) {
-        return fail("the download was not what the release says it is.");
-    }
-    set(State::Installing, "Unpacking…");
-    fs::create_directories(unpacked, error);
-    if (int status = unpack_archive(archive, unpacked); status != 0) {
-        return fail("the download could not be unpacked (" + std::to_string(status) + ").");
-    }
-    fs::remove(archive, error);
     const fs::path from = unpacked / fs::u8path(next_.top);
+    int parts = -2;
+    if (!ranges_.empty()) {
+        parts = download_parts(staging, from);
+        if (parts > 0 || parts == -1) {
+            return fail(curl_problem(parts) + ".");
+        }
+        if (parts != 0) {
+            fs::remove_all(unpacked, error);  // (a server that gives no ranges, say)
+        }
+    }
+    if (parts != 0) {
+        if (const int code = download(archive_url_, archive, next_.archive_size); code != 0) {
+            return fail(curl_problem(code) + ".");
+        }
+        if (fs::file_size(archive, error) != next_.archive_size || sha256_of_file(archive) != next_.archive_sha256) {
+            return fail("the download was not what the release says it is.");
+        }
+        set(State::Installing, "Unpacking…");
+        fs::create_directories(unpacked, error);
+        if (int status = unpack_archive(archive, unpacked); status != 0) {
+            return fail("the download could not be unpacked (" + std::to_string(status) + ").");
+        }
+        fs::remove(archive, error);
+    }
     for (size_t index : needed_) {
         const Entry& entry = next_.files[index];
         const fs::path file = from / fs::u8path(entry.path);
@@ -732,12 +845,52 @@ bool Updater::do_install() {
     return true;
 }
 
-int Updater::download(const std::string& url, const fs::path& to, uint64_t size) {
+int Updater::download_parts(const fs::path& staging, const fs::path& from) {
+#ifdef LAUNCHER_UPDATE_PARTS
+    std::error_code error;
+    uint64_t size = 0, before = 0;
+    for (const Range& range : ranges_) {
+        size += range.to - range.from;
+    }
+    const fs::path part = staging / "part";
+    for (const Range& range : ranges_) {
+        const uint64_t bytes = range.to - range.from;
+        if (const int code = download(archive_url_, part, size, std::to_string(range.from) + "-" + std::to_string(range.to - 1), before); code != 0) {
+            return code;
+        }
+        if (fs::file_size(part, error) != bytes || error) {
+            return -2;
+        }
+        before += bytes;
+        std::ifstream in(part, std::ios::binary);
+        for (size_t index : range.files) {
+            const Entry& entry = next_.files[index];
+            const fs::path file = from / fs::u8path(entry.path);
+            fs::create_directories(file.parent_path(), error);
+            in.clear();
+            in.seekg(static_cast<std::streamoff>(entry.offset - range.from));
+            if (!inflate_to(in, entry.packed, file, entry.size) || sha256_of_file(file) != entry.sha256) {
+                return -2;
+            }
+        }
+    }
+    fs::remove(part, error);
+    return 0;
+#else
+    (void)staging, (void)from;
+    return -2;
+#endif
+}
+
+int Updater::download(const std::string& url, const fs::path& to, uint64_t size, const std::string& range, uint64_t before) {
+    std::error_code gone;
+    fs::remove(to, gone);  // (the range before this one: its size is not this one's progress)
     std::atomic<bool> downloading{true};
     std::thread progress([&] {  // (curl writes the file as it comes)
         while (downloading) {
             std::error_code ignored;
-            const uint64_t got = fs::exists(to, ignored) ? fs::file_size(to, ignored) : 0;
+            const uint64_t here = fs::exists(to, ignored) ? fs::file_size(to, ignored) : 0;
+            const uint64_t got = std::min(before + (here == static_cast<uint64_t>(-1) ? 0 : here), size);  // (-1: gone since)
             {
                 std::lock_guard<std::mutex> lock(mutex_);
                 status_.fraction = size ? std::min(1.0, static_cast<double>(got) / static_cast<double>(size)) : 0.0;
@@ -746,7 +899,7 @@ int Updater::download(const std::string& url, const fs::path& to, uint64_t size)
             std::this_thread::sleep_for(std::chrono::milliseconds(250));
         }
     });
-    const int code = fetch_file(url, to);
+    const int code = fetch_file(url, to, range);
     downloading = false;
     progress.join();
     return code;

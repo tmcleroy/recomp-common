@@ -50,8 +50,8 @@ inline CurlRequest curl_request(const std::vector<std::string>& args) {
         const bool more = i + 1 < args.size();
         int ignored = 0;
         if (a.size() > 1 && a[0] == '-' && a[1] != '-') {
-            // (short ones: -fsSL, -sS, and -X, -H, -A, -o, -w with their value next)
-            if (a.size() == 2 && std::string("XHAow").find(a[1]) != std::string::npos) {
+            // (short ones: -fsSL, -sS, and -X, -H, -A, -o, -w, -r with their value next)
+            if (a.size() == 2 && std::string("XHAowr").find(a[1]) != std::string::npos) {
                 if (!more) {
                     return r;
                 }
@@ -62,6 +62,7 @@ inline CurlRequest curl_request(const std::vector<std::string>& args) {
                 case 'A': r.user_agent = value; break;
                 case 'o': r.output_file = value; break;
                 case 'w': r.write_out = value; break;
+                case 'r': r.headers.push_back("Range: bytes=" + value); break;
                 }
                 continue;
             }
