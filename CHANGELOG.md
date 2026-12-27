@@ -15,6 +15,10 @@ a minor version. A port's copy only changes when it runs `tools/sync-common.sh`.
 - **Launcher: `ui::set_skin`**: a front end gives the launcher's own pages its fonts, a wider column and rounder lists; their headings
   (`layout::section`) are then larger and listed for it (`layout::sections`), `App::page` draws a page of its own in their place, and
   `App::title_head_` the top of a game's page. Without one nothing changes.
+- **Launcher: a front end draws Big Picture too** (`Front::big_picture`, `big_picture_move`, `big_picture_play`): the controls are
+  still read by `App`, with B as Back and the shoulder buttons ten games along. Without a front end Big Picture is as it was.
+- **Launcher: with a front end's look, a long setting says the words of the choice made** (`choice_words.h`), all of them when
+  the mouse rests on it.
 - **Launcher: `ui::set_notice_colors`**: a front end gives the strips under the tabs (an update, a message) a colour of its own.
 - **Launcher: a game's picture chosen one at a time** (`App::choose_cover`, `use_cover`, `clear_cover`, `start_covers`' `only`):
   a front end (`LAUNCHER_FRONT`) can offer a PNG or JPEG of the player's own (made a PNG of at most 1600 pixels), take the

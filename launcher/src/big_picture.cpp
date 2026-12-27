@@ -208,6 +208,10 @@ size_t App::big_picture_version(const BigPictureGame& game) const {
 }
 
 void App::big_picture_move(int games_by, int versions_by) {
+#ifdef LAUNCHER_FRONT
+    launcher::Front::big_picture_move(*this, games_by, versions_by);
+    return;
+#endif
     big_picture_.chosen_at = SDL_GetTicks();
     const std::vector<BigPictureGame> games = big_picture_games();
     if (games.empty()) {
@@ -233,6 +237,10 @@ void App::big_picture_move(int games_by, int versions_by) {
 }
 
 void App::big_picture_play() {
+#ifdef LAUNCHER_FRONT
+    launcher::Front::big_picture_play(*this);
+    return;
+#endif
     const std::vector<BigPictureGame> games = big_picture_games();
     if (games.empty()) {
         return;
@@ -269,6 +277,14 @@ bool App::big_picture_event(const SDL_Event& event) {
     if (!big_picture_.on) {
         return false;
     }
+#ifdef LAUNCHER_FRONT
+    constexpr bool kFront = true;  // (B is Back there, the shoulder buttons go ten games along)
+#else
+    constexpr bool kFront = false;
+#endif
+    if (event.type == SDL_EVENT_KEY_DOWN || event.type == SDL_EVENT_GAMEPAD_BUTTON_DOWN) {
+        big_picture_.pad = event.type == SDL_EVENT_GAMEPAD_BUTTON_DOWN;
+    }
     int action = -1;
     if (event.type == SDL_EVENT_KEY_DOWN) {
         const SDL_Scancode key = event.key.scancode;
@@ -280,6 +296,11 @@ bool App::big_picture_event(const SDL_Event& event) {
         }
         if ((key == SDL_SCANCODE_RETURN && (event.key.mod & SDL_KMOD_ALT)) || key == SDL_SCANCODE_F11) {
             return false;  // (full screen, as anywhere)
+        }
+        if (kFront && (key == SDL_SCANCODE_PAGEUP || key == SDL_SCANCODE_PAGEDOWN || key == SDL_SCANCODE_HOME || key == SDL_SCANCODE_END)) {
+            constexpr int kAll = 1 << 20;
+            big_picture_move(key == SDL_SCANCODE_PAGEUP ? -10 : key == SDL_SCANCODE_PAGEDOWN ? 10 : key == SDL_SCANCODE_HOME ? -kAll : kAll, 0);
+            return true;
         }
         switch (key) {
             case SDL_SCANCODE_LEFT: action = kBigLeft; break;
@@ -296,6 +317,14 @@ bool App::big_picture_event(const SDL_Event& event) {
         }
     } else if (event.type == SDL_EVENT_GAMEPAD_BUTTON_DOWN) {
         // (the directions are looked at as held, each frame: big_picture_frame)
+        if (kFront && event.gbutton.button == SDL_GAMEPAD_BUTTON_EAST) {
+            close_big_picture();
+            return true;
+        }
+        if (kFront && (event.gbutton.button == SDL_GAMEPAD_BUTTON_LEFT_SHOULDER || event.gbutton.button == SDL_GAMEPAD_BUTTON_RIGHT_SHOULDER)) {
+            big_picture_move(event.gbutton.button == SDL_GAMEPAD_BUTTON_LEFT_SHOULDER ? -10 : 10, 0);
+            return true;
+        }
         switch (event.gbutton.button) {
             case SDL_GAMEPAD_BUTTON_DPAD_LEFT:
             case SDL_GAMEPAD_BUTTON_DPAD_RIGHT:
@@ -313,7 +342,13 @@ bool App::big_picture_event(const SDL_Event& event) {
         }
     } else if (event.type == SDL_EVENT_MOUSE_WHEEL) {
         const float by = event.wheel.y != 0 ? -event.wheel.y : event.wheel.x;
-        if (by != 0) {
+        if (kFront) {  // (a trackpad's small turns add up to a game)
+            big_picture_.turned += std::clamp(by, -3.0f, 3.0f);
+            if (const int games = static_cast<int>(big_picture_.turned)) {
+                big_picture_.turned -= static_cast<float>(games);
+                big_picture_move(games, 0);
+            }
+        } else if (by != 0) {
             big_picture_move(by > 0 ? 1 : -1, 0);
         }
         return true;
@@ -373,6 +408,7 @@ void App::big_picture_pads() {
         big_picture_.repeat_at = now + kRepeatFirst;
     }
     big_picture_.held = held;
+    big_picture_.pad = big_picture_.pad || held;
     if (step & kLeft) big_picture_move(-1, 0);
     if (step & kRight) big_picture_move(1, 0);
     if (step & kUp) big_picture_move(0, -1);

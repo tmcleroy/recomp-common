@@ -1,6 +1,7 @@
 // SPDX-License-Identifier: GPL-3.0-only
 // Copyright (C) 2026 Tommy McLeroy. Part of recomp-common: https://github.com/tmcleroy/recomp-common
 #include "app.h"
+#include "choice_words.h"
 
 #include <algorithm>
 #include <cctype>
@@ -3249,7 +3250,11 @@ void App::frame() {
     }
 #endif
     if (big_picture_.on) {
+#ifdef LAUNCHER_FRONT
+        launcher::Front::big_picture(*this);
+#else
         big_picture_frame();
+#endif
         popup_was_open_ = false;
         return;
     }
@@ -7801,7 +7806,7 @@ void App::update_card(float width, bool top, bool always, bool titled) {
     std::string title = status.state == State::Installed ? TrFormat("Version {}, installed", {status.version})
                         : news                            ? TrFormat("Version {} is out", {status.version})
                                                           : TrFormat("Version {}", {LAUNCHER_VERSION});
-    std::string detail = status.state == State::Idle ? Tr("Not checked yet.") : Tr(status.message);
+    std::string detail = status.state == State::Idle ? (ui::skin() ? "" : Tr("Not checked yet.")) : Tr(status.message);
     if ((status.state == State::Available || status.state == State::Downloaded) && running) {
         detail += Tr(" Quit the games that are running first.");
     }
@@ -9072,6 +9077,17 @@ void App::feature_row(float width, const FeatureRow& feature, Set set, Offered o
     ImGui::PushID(static_cast<int>(feature.index));
     // (in the player's language before anything is put after it: the whole is not in the tables)
     std::string detail = Tr(info.description);
+    // (a front end's pages: a long one that goes through its choices, cut to the one chosen. Whole on the mouse resting on it)
+    const std::string whole = detail;
+    if (ui::skin() && detail.size() > 200 && !info.choices.empty()) {
+        std::vector<std::string> names;
+        for (const std::string& one : info.choices) {
+            names.push_back(Tr(one));
+        }
+        detail = launcher::choice_words(detail, names, feature.value);
+    }
+    const bool cut = detail != whole;
+    const ImVec2 row_at = ImGui::GetCursorScreenPos();
     if (!feature.note.empty()) {
         detail += " " + feature.note;
     }
@@ -9113,6 +9129,12 @@ void App::feature_row(float width, const FeatureRow& feature, Set set, Offered o
                 set(feature, numbers[static_cast<size_t>(at)]);
             }
         });
+        const ImVec2 row_end(row_at.x + width - px(230), ImGui::GetCursorScreenPos().y);
+        if (cut && ImGui::IsWindowHovered() && ImGui::IsMouseHoveringRect(row_at, row_end) && ImGui::GetCurrentContext()->MouseStationaryTimer > 0.6f &&
+            ImGui::BeginTooltip()) {
+            ui::text(whole.c_str(), Font::Regular, ui::size::kDetail, ui::palette().text, px(460));
+            ImGui::EndTooltip();
+        }
         if (own_shader_feature(info)) {
             own_shader_rows(width, feature, [&](int value) { set(feature, value); });
         }
