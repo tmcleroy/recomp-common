@@ -148,6 +148,8 @@ private:
         bool was_full_screen = false;  // (the window before it: as it was again after)
         std::string id;                // the game shown ([big_picture] game)
         unsigned held = 0;             // (the gamepads' directions held, and when they next repeat)
+        bool pad = false;              // (a gamepad was used last, not the keyboard)
+        float turned = 0;              // (a front end's: the wheel turned less than a game's worth so far)
         Uint64 repeat_at = 0;
         std::map<std::filesystem::path, BigPicturePicture> pictures;
         std::map<size_t, std::pair<std::filesystem::path, Uint64>> screens;  // (a game's picture's file, and when it was looked for)

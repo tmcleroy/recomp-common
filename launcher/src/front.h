@@ -10,8 +10,13 @@ class App;
 namespace launcher {
 
 struct Front {
-    // The window's contents, each frame (Big Picture is still App's own, and what App does before drawing is done)
+    // The window's contents, each frame (what App does before drawing is done)
     static void frame(App& app);
+    // The same in Big Picture, full screen (App::open_big_picture, close_big_picture), and what its controls do, which App
+    // reads (big_picture.cpp): so many games along, so many versions of the game shown, and its Play. Back leaves it.
+    static void big_picture(App& app);
+    static void big_picture_move(App& app, int games_by, int versions_by);
+    static void big_picture_play(App& app);
     // Its own fonts, added to ImGui's atlas: after each ui::load_fonts, which empties it
     static void fonts();
 };

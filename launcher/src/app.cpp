@@ -3250,7 +3250,11 @@ void App::frame() {
     }
 #endif
     if (big_picture_.on) {
+#ifdef LAUNCHER_FRONT
+        launcher::Front::big_picture(*this);
+#else
         big_picture_frame();
+#endif
         popup_was_open_ = false;
         return;
     }
