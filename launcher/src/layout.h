@@ -34,6 +34,7 @@ struct Section {
 struct Sections {
     std::vector<Section> all;
     std::string wanted;
+    bool on_the_way = false;  // (... has been scrolled to)
     std::string untitled;  // (one not to draw: the page it is on is called that)
     float scroll = 0;   // (how far down the page is)
     bool end = false;   // (at its end, and it has more than fits)
@@ -86,10 +87,16 @@ inline void section(const char* text, ImU32 color = 0, const char* name = nullpt
     const float y = ImGui::GetCursorPosY();
     those.all.push_back({shown, y});
     if (those.wanted == shown) {
-        those.wanted.clear();
-        ImGui::SetScrollY(std::max(0.0f, y - ui::px(14)));
-        if (ui::focus_shown()) {
-            ui::focus_next_item();
+        const float to = std::clamp(y - ui::px(14), 0.0f, ImGui::GetScrollMaxY());
+        if (!those.on_the_way && std::fabs(ImGui::GetScrollY() - to) > 1.0f) {
+            those.on_the_way = true;  // (the ring once it is there: until then what is in view is something else)
+            ImGui::SetScrollY(to);
+        } else {
+            those.wanted.clear();
+            those.on_the_way = false;
+            if (ui::focus_shown()) {
+                ui::focus_next_item();
+            }
         }
         ui::request_frames(3);
     }
