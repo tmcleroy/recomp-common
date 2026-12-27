@@ -980,6 +980,7 @@ private:
     int scrolled_for_ = -1;        // the page shown when it was last scrolled to
     unsigned focus_seen_ = 0;      // what it was on in the last frame
     bool focus_page_ = false;      // put the ring on the first thing in the page
+    bool focus_top_ = false;       // (... when it has scrolled to its top)
     bool right_from_sidebar_ = false;  // Right was pressed in the last frame with the ring in the sidebar
     bool focus_close_ = false;     // put the ring on the close button (the Sidebar layout)
     bool close_focused_ = false;   // the ring was on the close button in the last frame

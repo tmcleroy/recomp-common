@@ -3950,11 +3950,15 @@ void App::page(float width, float height, const std::function<void(float)>& own)
     page_at_top_ = ImGui::GetScrollY() <= 0.0f;
     // A gamepad's right stick scrolls the page (what is only text is not somewhere the ring goes)
     float stick = ImGui::GetKeyData(ImGuiKey_GamepadRStickDown)->AnalogValue - ImGui::GetKeyData(ImGuiKey_GamepadRStickUp)->AnalogValue;
-    if (focus_page_) {
+    if (focus_page_ && ImGui::GetScrollY() > 0.0f) {
+        focus_top_ = true;  // (once it is there: until then the first thing in view is another)
         ImGui::SetScrollY(0.0f);
+        ui::request_frames(2);
+    } else if (focus_page_ || focus_top_) {
         ui::focus_next_item();
-        focus_page_ = false;
+        focus_top_ = false;
     }
+    focus_page_ = false;
     if (stick != 0.0f && !popup_was_open_) {
         ImGui::SetScrollY(std::clamp(ImGui::GetScrollY() + stick * px(1100) * ImGui::GetIO().DeltaTime, 0.0f, ImGui::GetScrollMaxY()));
     }
