@@ -5,6 +5,10 @@ a minor version. A port's copy only changes when it runs `tools/sync-common.sh`.
 
 ## Unreleased
 
+- **Launcher: no IP address is shown unless the player asks** (`Online::address_feature`): this machine's address on the
+  Host row, those of the matches on the network and the one last joined stay off the screen, which players stream. Show IP
+  addresses, off at first, brings them back: a switch of the launcher's with the online settings, or, where a port names
+  its own feature in `address_feature`, that one for the launcher and the game both.
 - **Launcher: `ui::set_skin`**: a front end gives the launcher's own pages its fonts, a wider column and rounder lists; their headings
   (`layout::section`) are then larger and listed for it (`layout::sections`), `App::page` draws a page of its own in their place, and
   `App::title_head_` the top of a game's page. Without one nothing changes.
