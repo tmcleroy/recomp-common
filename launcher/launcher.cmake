@@ -28,6 +28,9 @@
 #                                                   the player chooses (src/menu_buttons.h: guide-stick, recomp-common's
 #                                                   own; guide; chord). Build the game with the same
 #                                                   RECOMP_MENU_BUTTON_DEFAULT, for when it is started on its own
+#   LAUNCHER_FRONT        front.cpp ...             optional, for a collection: the port draws the launcher's window itself
+#                                                   (its sources define launcher::Front, src/front.h) in place of the
+#                                                   layouts here, whose pages it can show in it. Not set: nothing changes
 #
 # It makes the target `launcher` (the program <LAUNCHER_GAME_EXE>-launcher), to which the port may add its
 # own definitions, include folders and libraries. SDL3 is the system's or is built in; Dear ImGui and the
@@ -135,6 +138,10 @@ if(LAUNCHER_COLLECTION)
         target_include_directories(launcher PRIVATE "${CMAKE_CURRENT_BINARY_DIR}/launcher_catalog")
         target_compile_definitions(launcher PRIVATE LAUNCHER_CATALOG=1)
     endif()
+endif()
+if(LAUNCHER_FRONT)
+    target_sources(launcher PRIVATE ${LAUNCHER_FRONT})
+    target_compile_definitions(launcher PRIVATE LAUNCHER_FRONT=1)
 endif()
 if(LAUNCHER_MENU_BUTTON)
     target_compile_definitions(launcher PRIVATE RECOMP_MENU_BUTTON_DEFAULT="${LAUNCHER_MENU_BUTTON}")

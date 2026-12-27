@@ -460,6 +460,8 @@ struct SavedReplay {
     std::string detail;       // what the row says under the game's name (when, how long, whom against)
     long long when = 0;       // (the newest first, all the games' together)
     bool playable = true;     // false: greyed, with no button; `detail` says why
+    const char *argument = nullptr; // what its game is started with before its path, where that is not the collection's
+                                    // Collection::replay_argument (games of more than one kind in a collection)
 };
 
 struct Collection {

@@ -46,6 +46,7 @@ constexpr Palette kMenu = {
 
 bool g_dark = false;
 bool g_menu = false;
+const Palette* g_own = nullptr;
 float g_scale = 1.0f;
 float g_delta = 0.0f;
 bool g_animating = false;
@@ -137,7 +138,11 @@ bool dark() {
 }
 
 const Palette& palette() {
-    return g_menu ? kMenu : g_dark ? kDark : kLight;
+    return g_own ? *g_own : g_menu ? kMenu : g_dark ? kDark : kLight;
+}
+
+void set_palette(const Palette* own) {
+    g_own = own;
 }
 
 ImU32 notice_color() {

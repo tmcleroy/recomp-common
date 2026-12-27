@@ -3192,6 +3192,11 @@ void App::frame() {
         popup_was_open_ = false;
         return;
     }
+#ifdef LAUNCHER_FRONT
+    launcher::Front::frame(*this);
+    popup_was_open_ = ImGui::IsPopupOpen("", ImGuiPopupFlags_AnyPopupId | ImGuiPopupFlags_AnyPopupLevel);
+    return;
+#endif
     navigation();
     const ui::Palette& p = ui::palette();
     ImGuiViewport* viewport = ImGui::GetMainViewport();
@@ -7154,7 +7159,7 @@ void App::replays_card(float width) {
             [&] {
                 if (playable && ui::button(exporting ? "Exporting##watch" : running ? "Running" : "Watch", Kind::Secondary, 110.0f, !running)) {
                     replay_slot_ = one.slot;
-                    play(one.slot, {collection_->replay_argument, one.replay.path.u8string()});
+                    play(one.slot, {one.replay.argument ? one.replay.argument : collection_->replay_argument, one.replay.path.u8string()});
                 }
                 if (exportable) {
                     ImGui::SameLine(0.0f, px(10));

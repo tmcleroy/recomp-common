@@ -26,6 +26,9 @@
 #include <thread>
 #include <vector>
 
+#ifdef LAUNCHER_FRONT
+#include "front.h"
+#endif
 #include "game_process.h"
 #include "launcher.h"
 #include "online.h"
@@ -81,6 +84,10 @@ float saved_ui_scale();
 double title_aspect(const std::filesystem::path& picture);
 
 class App {
+#ifdef LAUNCHER_FRONT
+    friend struct launcher::Front;  // (a front end of the port's own: front.h)
+    friend struct FrontView;        // (... and what it keeps, in the port's sources)
+#endif
 public:
     // waiting: called again and again while the games' programs are asked for their features, on the main thread
     // (the window drawn meanwhile: draw_loading_screen); none, for pictures, which wait without drawing

@@ -51,6 +51,8 @@ void set_dark(bool dark);
 bool dark();
 // The in-game menu's palette (dark, a blue accent) in place of the system's light or dark one: the Tabs layout's
 void set_menu_look(bool on);
+// A palette of the port's own in place of all of those (nullptr: none), for a front end of its own (front.h)
+void set_palette(const Palette* own);
 const Palette& palette();
 // The launcher's first accent colour, a pink: what must not be missed (a new version's banner), and the ink on it
 ImU32 notice_color();

@@ -420,6 +420,9 @@ int main(int argc, char** argv) {
     ImGui::GetCurrentContext()->ConfigNavWindowingKeyNext = 0;
     ImGui::GetCurrentContext()->ConfigNavWindowingKeyPrev = 0;
     ui::load_fonts();
+#ifdef LAUNCHER_FRONT
+    launcher::Front::fonts();
+#endif
     ImGui_ImplSDL3_InitForSDLRenderer(window, renderer);
     ImGui_ImplSDLRenderer3_Init(renderer);
     ImGui_ImplSDL3_SetGamepadMode(ImGui_ImplSDL3_GamepadMode_AutoAll);
@@ -534,6 +537,9 @@ int main(int argc, char** argv) {
             if (std::fabs(asked - ui::scale()) > 0.001f) {
                 ui::apply_style(asked);
                 ui::load_fonts();
+#ifdef LAUNCHER_FRONT
+                launcher::Front::fonts();
+#endif
                 ui::request_frames(3);
             }
         }
