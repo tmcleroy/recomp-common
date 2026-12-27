@@ -57,6 +57,8 @@ const Palette& palette();
 // The launcher's first accent colour, a pink: what must not be missed (a new version's banner), and the ink on it
 ImU32 notice_color();
 ImU32 notice_ink();
+// ... of the port's own in their place, for a front end of its own
+void set_notice_colors(ImU32 fill, ImU32 ink);
 void apply_style(float scale);
 void load_fonts();
 float scale();

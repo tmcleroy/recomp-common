@@ -5,6 +5,7 @@ a minor version. A port's copy only changes when it runs `tools/sync-common.sh`.
 
 ## Unreleased
 
+- **Launcher: `ui::set_notice_colors`**: a front end gives the strips under the tabs (an update, a message) a colour of its own.
 - **Launcher: a game's picture chosen one at a time** (`App::choose_cover`, `use_cover`, `clear_cover`, `start_covers`' `only`):
   a front end (`LAUNCHER_FRONT`) can offer a PNG or JPEG of the player's own (made a PNG of at most 1600 pixels), take the
   picture shown away (`[covers] cleared` in launcher.ini: the start's download does not bring it back; the player's own goes

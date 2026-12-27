@@ -46,6 +46,7 @@ constexpr Palette kMenu = {
 
 bool g_dark = false;
 bool g_menu = false;
+ImU32 g_notice = 0, g_notice_ink = 0;  // (a port's own; 0: none)
 const Palette* g_own = nullptr;
 float g_scale = 1.0f;
 float g_delta = 0.0f;
@@ -145,12 +146,17 @@ void set_palette(const Palette* own) {
     g_own = own;
 }
 
+void set_notice_colors(ImU32 fill, ImU32 ink) {
+    g_notice = fill;
+    g_notice_ink = ink;
+}
+
 ImU32 notice_color() {
-    return kDark.accent;
+    return g_notice ? g_notice : kDark.accent;
 }
 
 ImU32 notice_ink() {
-    return kDark.background;
+    return g_notice ? g_notice_ink : kDark.background;
 }
 
 void set_menu_look(bool on) {
