@@ -7122,7 +7122,7 @@ void App::covers_card(float width) {
                    : "A PNG named after a game (the folder's games.txt lists each one's name, as sf2.png) is its cover, in place of any other. "
         "Tall ones look best, 2:3, as 600 x 900. Shown with Filter & Sort > Pictures > Cover.",
         110.0f, 36.0f, [&] {
-            if (ui::button("Show", Kind::Secondary, 110.0f) && interactive_) {
+            if (ui::button("Show##covers", Kind::Secondary, 110.0f) && interactive_) {
                 std::error_code error;
                 std::filesystem::create_directories(covers, error);
                 std::ofstream list(covers / "games.txt");
@@ -7578,7 +7578,7 @@ void App::folder_card(const char* title, const std::filesystem::path& where, boo
 #else
     std::string shown = ui::fit_start(where.u8string(), Font::Regular, ui::size::kDetail, width - px(18 * 2 + 110 + 24));
     row(width, portable ? "Kept with the launcher (portable)" : "Kept in your user folder", shown.c_str(), 110.0f, 36.0f, [&] {
-        if (ui::button("Show", Kind::Secondary, 110.0f) && interactive_) {  // (pictures for a test open nothing)
+        if (ui::button("Show##files", Kind::Secondary, 110.0f) && interactive_) {  // (pictures for a test open nothing)
             std::error_code error;
             std::filesystem::create_directories(where, error);  // (a game not played yet has none)
             SDL_OpenURL(file_url(where).c_str());
