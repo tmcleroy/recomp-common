@@ -36,7 +36,8 @@ struct Palette {
 
 // (Notice, NoticeQuiet: buttons on a strip of notice_color(), the first filled, the second only outlined)
 enum class Kind { Primary, Secondary, Ghost, Notice, NoticeQuiet, Danger };
-enum class Font { Regular, Semibold };
+// (Medium: a row's name; Regular unless a skin has it)
+enum class Font { Regular, Semibold, Medium };
 
 namespace size {
 constexpr float kDisplay = 40.0f;
@@ -59,6 +60,20 @@ ImU32 notice_color();
 ImU32 notice_ink();
 // ... of the port's own in their place, for a front end of its own
 void set_notice_colors(ImU32 fill, ImU32 ink);
+// The pages' type and shapes, for a front end of its own whose other pages look so (nullptr: as they are without). `em`: what a size
+// is multiplied by for its font; `column`: how wide the pages' cards may be. The lists and fields are then as round as the buttons,
+// and the headings over the cards larger, not in capitals, and known to it (layout.h: sections())
+struct Skin {
+    ImFont* regular;
+    ImFont* medium;
+    ImFont* bold;
+    float em = 1.0f;
+    float column = 900.0f;
+};
+void set_skin(const Skin* own);
+const Skin* skin();
+// The launcher's own fonts' letters behind the font added last (another alphabet's, Korean): for a skin's
+void add_fallback_font();
 void apply_style(float scale);
 void load_fonts();
 float scale();

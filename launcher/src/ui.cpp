@@ -60,7 +60,12 @@ ImVec4 color(ImU32 value) {
     return ImGui::ColorConvertU32ToFloat4(value);
 }
 
+const Skin* g_skin = nullptr;
+
 ImFont* font_for(Font font) {
+    if (g_skin) {
+        return font == Font::Semibold ? g_skin->bold : font == Font::Medium ? g_skin->medium : g_skin->regular;
+    }
     return g_fonts[font == Font::Semibold ? 1 : 0];
 }
 
@@ -157,6 +162,26 @@ ImU32 notice_color() {
 
 ImU32 notice_ink() {
     return g_notice ? g_notice_ink : kDark.background;
+}
+
+void set_skin(const Skin* own) {
+    g_skin = own;
+}
+
+const Skin* skin() {
+    return g_skin;
+}
+
+void add_fallback_font() {
+    ImFontConfig config;
+    config.FontDataOwnedByAtlas = false;
+    config.MergeMode = true;
+    for (const char* name : {"font_regular", "font_korean"}) {
+        const std::string_view data = blob(name);
+        if (!data.empty()) {
+            ImGui::GetIO().Fonts->AddFontFromMemoryTTF(const_cast<char*>(data.data()), static_cast<int>(data.size()), size::kBody, &config);
+        }
+    }
 }
 
 void set_menu_look(bool on) {
@@ -274,7 +299,7 @@ ImU32 fade(ImU32 value, float alpha) {
 }
 
 void push_font(Font font, float value) {
-    ImGui::PushFont(font_for(font), value);
+    ImGui::PushFont(font_for(font), g_skin ? value * g_skin->em : value);
 }
 
 void pop_font() {
@@ -422,6 +447,11 @@ bool link(const char* id, const char* label, float value_size) {
     list->AddLine(ImVec2(at.x + px(2), y), ImVec2(at.x + px(2) + size.x, y), color, std::max(1.0f, px(1)));
     ImGui::SetCursorScreenPos(ImVec2(at.x + box.x, at.y));
     return pressed;
+}
+
+// (a list's or a field's corners)
+static float round_as(float height) {
+    return g_skin ? height * 0.5f : px(10);
 }
 
 bool button(const char* label, Kind kind, float width, bool enabled, float height) {
@@ -646,14 +676,14 @@ bool dropdown(const char* id_text, const std::vector<std::string>& labels, int& 
     ImGuiID popup = id + 7;
     bool open = ImGui::IsPopupOpen(popup, ImGuiPopupFlags_None);
     float hover = animate(id + 1, hovered || open ? 1.0f : 0.0f, 22.0f);
-    window->DrawList->AddRectFilled(rect.Min, rect.Max, mix(p.control, p.control_hover, hover), px(10));
-    push_font(Font::Regular, size::kBody);
+    window->DrawList->AddRectFilled(rect.Min, rect.Max, mix(p.control, p.control_hover, hover), round_as(box.y));
+    push_font(g_skin ? Font::Semibold : Font::Regular, size::kBody);
     const char* current = Tr(index >= 0 && index < static_cast<int>(labels.size()) ? labels[static_cast<size_t>(index)].c_str() : "");
     float line = ImGui::GetFontSize();
     window->DrawList->AddText(ImVec2(rect.Min.x + px(14), std::round(rect.Min.y + (box.y - line) * 0.5f)), p.text, current);
     pop_font();
     chevron(ImVec2(rect.Max.x - px(18), rect.Min.y + box.y * 0.5f), px(8), p.secondary, true);
-    focus_ring(rect, id, px(10));
+    focus_ring(rect, id, round_as(box.y));
     // A long list (the games of a collection, the countries) gets a field at its top that narrows it to the labels
     // with every word typed, as the Games page's search does; Enter takes the first one left. Typed in at once when
     // opened by mouse or keyboard; a gamepad starts on the list as before (no on-screen keyboard unasked).
@@ -806,7 +836,7 @@ bool search_box(const char* id_text, char* buffer, size_t size, const char* hint
     ImGuiID id = window->GetID(id_text);
     bool active = ImGui::GetActiveID() == id;
     float hover = animate(id + 1, active || ImGui::IsMouseHoveringRect(rect.Min, rect.Max) ? 1.0f : 0.0f, 22.0f);
-    window->DrawList->AddRectFilled(rect.Min, rect.Max, mix(p.control, p.control_hover, hover), px(10));
+    window->DrawList->AddRectFilled(rect.Min, rect.Max, mix(p.control, p.control_hover, hover), round_as(box.y));
     // (a magnifying glass at the left, the field after it, and a cross that empties it at the right)
     ImVec2 glass(rect.Min.x + px(19), rect.Min.y + box.y * 0.5f - px(1));
     window->DrawList->AddCircle(glass, px(5), p.secondary, 0, px(1.6f));
@@ -830,7 +860,7 @@ bool search_box(const char* id_text, char* buffer, size_t size, const char* hint
     }
     ImGui::PopStyleColor(4);
     pop_font();
-    focus_ring(rect, id, px(10));
+    focus_ring(rect, id, round_as(box.y));
     if (buffer[0] != '\0') {
         ImRect clear(ImVec2(rect.Max.x - px(34), rect.Min.y), rect.Max);
         ImGuiID clear_id = id + 2;
@@ -862,7 +892,7 @@ bool text_field(const char* id_text, char* buffer, size_t size, const char* hint
     ImGuiID id = window->GetID(id_text);
     bool active = ImGui::GetActiveID() == id;
     float hover = animate(id + 1, active || ImGui::IsMouseHoveringRect(rect.Min, rect.Max) ? 1.0f : 0.0f, 22.0f);
-    window->DrawList->AddRectFilled(rect.Min, rect.Max, mix(p.control, p.control_hover, hover), px(10));
+    window->DrawList->AddRectFilled(rect.Min, rect.Max, mix(p.control, p.control_hover, hover), round_as(box.y));
     push_font(Font::Regular, size::kBody);
     float line = ImGui::GetFontSize();
     ImGui::SetCursorScreenPos(ImVec2(rect.Min.x + px(12), std::round(rect.Min.y + (box.y - line) * 0.5f)));
@@ -881,7 +911,7 @@ bool text_field(const char* id_text, char* buffer, size_t size, const char* hint
     }
     ImGui::PopStyleColor(4);
     pop_font();
-    focus_ring(rect, id, px(10));
+    focus_ring(rect, id, round_as(box.y));
     ImGui::SetCursorScreenPos(origin);
     ImGui::ItemSize(rect);
     return changed;

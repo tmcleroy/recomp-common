@@ -3922,7 +3922,8 @@ void App::close_button(ImVec2 at, ImVec2 cell, bool reachable) {
     }
 }
 
-void App::page(float width, float height) {
+void App::page(float width, float height, const std::function<void(float)>& own) {
+    layout::sections().all.clear();
     page_ = std::clamp(page_, 0, page_count() - 1);  // (a collection's game's page goes when its file does)
     ImGui::PushStyleVar(ImGuiStyleVar_WindowPadding, ImVec2(px(page_padding_x()), px(page_padding_top())));
     ImGui::PushStyleColor(ImGuiCol_ChildBg, ui::palette().background);
@@ -3931,7 +3932,8 @@ void App::page(float width, float height) {
     // (a collection's game's page by the game's id, so that it stays the same page when the game moves in the list)
     size_t shown_game = 0;
     Page shown_kind = own_page(page_, &shown_game);
-    ImGuiID child = shown_kind == Page::Title    ? ImHashStr(slots_[shown_game]->id.c_str())
+    ImGuiID child = own                           ? ImGuiID{99}
+                    : shown_kind == Page::Title    ? ImHashStr(slots_[shown_game]->id.c_str())
                     : shown_kind == Page::Series ? ImHashStr(("series:" + slots_[shown_game]->series).c_str())
                                                  : static_cast<ImGuiID>(page_ + 100);
     // (the Tabs layout: the page and the tabs one place for the arrows and a gamepad, so that Up from the page's top goes
@@ -3951,7 +3953,7 @@ void App::page(float width, float height) {
     if (stick != 0.0f && !popup_was_open_) {
         ImGui::SetScrollY(std::clamp(ImGui::GetScrollY() + stick * px(1100) * ImGui::GetIO().DeltaTime, 0.0f, ImGui::GetScrollMaxY()));
     }
-    float content = std::min(width - px(page_padding_x()) * 2, px(kContentMaxWidth));
+    float content = std::min(width - px(page_padding_x()) * 2, px(layout::content_max()));
     size_t which = 0;
     Page kind = own_page(page_, &which);
     slot_ = kind == Page::Title ? which : 0;
@@ -3962,6 +3964,10 @@ void App::page(float width, float height) {
     if (room_url()) {
         const bool online_page = collection_ || about_.online_page;
         follow_room(kind == (online_page ? Page::Online : Page::Game) && !any_running());
+    }
+    if (own) {
+        own(content);
+        kind = Page::Count;
     }
     switch (kind) {
     case Page::Game:
@@ -4002,6 +4008,8 @@ void App::page(float width, float height) {
     }
     browser();
     ui::gap(40);
+    layout::sections().scroll = ImGui::GetScrollY();
+    layout::sections().end = ImGui::GetScrollMaxY() > 0 && ImGui::GetScrollY() >= ImGui::GetScrollMaxY() - 1;
     ImGui::PopItemFlag();
     ImGui::EndChild();
     ImGui::PopItemFlag();
@@ -4045,7 +4053,7 @@ void App::file_card(size_t which, float width) {
         std::lock_guard<std::mutex> lock(mutex_);
         file = one.file;
     }
-    ui::text(one.about->file_heading, Font::Semibold, ui::size::kDetail, p.secondary);
+    layout::section(one.about->file_heading);
     ui::gap(10);
     Card card(width);
     std::string shown = one.file_path.empty() ? one.about->fileEmpty() : one.file_path;
@@ -4109,7 +4117,7 @@ void App::display_cards(size_t which, float width) {
     auto shown_here = [&](const launcher::Toggle& toggle) { return !(collection_ && toggle.global); };
     if (std::any_of(one.about->display.begin(), one.about->display.end(), shown_here)) {
         ui::gap(24);
-        ui::text("DISPLAY", Font::Semibold, ui::size::kDetail, p.secondary);
+        layout::section("DISPLAY");
         ui::gap(10);
         Card display(width);
         bool first = true;
@@ -4133,7 +4141,7 @@ void App::display_cards(size_t which, float width) {
     }
     if (one.about->mute_argument || !one.about->folders.empty()) {
         ui::gap(24);
-        ui::text("SOUND", Font::Semibold, ui::size::kDetail, p.secondary);
+        layout::section("SOUND");
         ui::gap(10);
         Card sound(width);
         bool first = true;
@@ -4257,7 +4265,7 @@ void App::global_display_card(float width) {
         return;
     }
     ui::gap(24);
-    ui::text("DISPLAY", Font::Semibold, ui::size::kDetail, ui::palette().secondary);
+    layout::section("DISPLAY");
     ui::gap(10);
     Card card(width);
     bool first = true;
@@ -4433,7 +4441,7 @@ void App::play_cards(size_t which, float width, bool ready) {
     static const bool steam = can_add_to_steam();
     if (steam) {
         ui::gap(28);
-        ui::text("STEAM", Font::Semibold, ui::size::kDetail, p.secondary);
+        layout::section("STEAM");
         ui::gap(10);
         Card card(width);
         std::string detail = !steam_message_.empty() ? steam_message_
@@ -4466,7 +4474,7 @@ void App::online_card(size_t which, float width, bool ready) {
     if (collection_ || !about_.online_page) {
         // (on the Game page; on an Online page of its own, the page's heading says it)
         ui::gap(28);
-        ui::text("ONLINE", Font::Semibold, ui::size::kDetail, p.secondary);
+        layout::section("ONLINE");
         if (online.detail && *online.detail) {
             ui::gap(6);
             ui::text(online.detail, Font::Regular, ui::size::kDetail, p.secondary, width);
@@ -4830,7 +4838,7 @@ void App::online_page(float width) {
     // Tabs layout the banner above says it)
     if (update_news() && !tabbed()) {
         const launcher::Updater::Status status = updater_->status();
-        ui::text("NEW VERSION", Font::Semibold, ui::size::kDetail, p.accent);
+        layout::section("NEW VERSION", ui::palette().accent);
         ui::gap(10);
         Card news(width, true);
         const std::string title = TrFormat("Version {} is out", {status.version});
@@ -5551,7 +5559,7 @@ void App::challenge_card(float width) {
     if (ask_.to.empty() && accepted_.from.empty() && !noted) {
         return;
     }
-    ui::text("CHALLENGE", Font::Semibold, ui::size::kDetail, ui::palette().accent);
+    layout::section("CHALLENGE", ui::palette().accent);
     ui::gap(10);
     Card card(width, true);
     const std::string title = !ask_.to.empty()        ? TrFormat("Waiting for {} to accept", {ask_.name})
@@ -5599,7 +5607,7 @@ void App::invitations_card(float width) {
     if (shown.empty()) {
         return;
     }
-    ui::text("INVITATIONS", Font::Semibold, ui::size::kDetail, ui::palette().accent);
+    layout::section("INVITATIONS", ui::palette().accent);
     ui::gap(10);
     Card card(width, true);
     int n = 0;
@@ -6071,7 +6079,7 @@ void App::game_page(float width) {
 // launcher is readable on a big TV or a high-resolution screen. Updates immediately as you choose an option.
 void App::ui_scale_card(float width) {
     const ui::Palette& p = ui::palette();
-    ui::text("INTERFACE", Font::Semibold, ui::size::kDetail, p.secondary);
+    layout::section("INTERFACE");
     ui::gap(10);
     Card card(width);
     std::vector<std::string> labels;
@@ -6099,7 +6107,7 @@ void App::ui_scale_card(float width) {
 void App::language_card(float width) {
     const ui::Palette& p = ui::palette();
     ui::gap(36);
-    ui::text("LANGUAGE", Font::Semibold, ui::size::kDetail, p.secondary);
+    layout::section("LANGUAGE");
     ui::gap(10);
     Card card(width);
     std::vector<std::string> names = {"The system's"};
@@ -6130,7 +6138,7 @@ void App::language_card(float width) {
 void App::startup_card(float width) {
     const ui::Palette& p = ui::palette();
     ui::gap(36);
-    ui::text("START UP", Font::Semibold, ui::size::kDetail, p.secondary);
+    layout::section("START UP");
     ui::gap(10);
     Card card(width);
     if (launcher::can_start_with_computer()) {
@@ -6336,7 +6344,7 @@ void App::notice_card(float width) {
             place = static_cast<int>(i);
         }
     }
-    ui::text(notice.heading.c_str(), Font::Semibold, ui::size::kDetail, ui::palette().accent);
+    layout::section(notice.heading.c_str(), ui::palette().accent);
     ui::gap(10);
     Card card(width, true);
     const bool button = !notice.button.empty() && place >= 0;
@@ -6366,7 +6374,7 @@ void App::single_online_page(float width) {
 // Where the games' files are looked for: a folder the player chooses (Android: the sets themselves)
 void App::find_card(float width) {
     const ui::Palette& p = ui::palette();
-    ui::text("FIND YOUR GAMES", Font::Semibold, ui::size::kDetail, p.secondary);
+    layout::section("FIND YOUR GAMES");
     ui::gap(10);
     Card find(width);
     std::string detail = finding_ ? std::string("Looking…") : find_message_.empty() ? std::string(collection_->find_detail) : find_message_;
@@ -6404,7 +6412,7 @@ void App::library_page(float width) {
     ui::gap(24);
     community_card(width, collection_->community_url, collection_->community_title, collection_->community_detail,
                    collection_->community_button);
-    ui::text("GAMES", Font::Semibold, ui::size::kDetail, p.secondary);
+    layout::section("GAMES");
     ui::gap(10);
     Card games(width);
     bool first = true;
@@ -6667,7 +6675,7 @@ void App::tools_card(float width) {
         return;
     }
     ui::gap(24);
-    ui::text("TOOLS", Font::Semibold, ui::size::kDetail, ui::palette().secondary);
+    layout::section("TOOLS");
     ui::gap(10);
     Card card(width);
     bool first = true;
@@ -7051,7 +7059,7 @@ void App::covers_card(float width) {
     const ui::Palette& p = ui::palette();
     const std::filesystem::path covers = launcher::covers_folder(folder_);
     ui::gap(24);
-    ui::text("COVERS", Font::Semibold, ui::size::kDetail, p.secondary);
+    layout::section("COVERS");
     ui::gap(10);
     Card card(width);
 #ifndef __ANDROID__
@@ -7233,7 +7241,7 @@ static std::string saved_when(std::time_t when) {
 
 void App::scenes_card(float width) {
     const ui::Palette& p = ui::palette();
-    ui::text("SAVED SCENES", Font::Semibold, ui::size::kDetail, p.secondary);
+    layout::section("SAVED SCENES");
     ui::gap(10);
     Card card(width);
     std::vector<const SavedScene*> list;
@@ -7310,7 +7318,7 @@ void App::scenes_card(float width) {
 
 void App::replays_card(float width) {
     const ui::Palette& p = ui::palette();
-    ui::text("REPLAYS", Font::Semibold, ui::size::kDetail, p.secondary);
+    layout::section("REPLAYS");
     ui::gap(10);
     Card card(width);
     std::vector<const SavedReplay*> list;
@@ -7498,7 +7506,7 @@ void App::game_files_card(const Slot& one, float width) {
 void App::folder_card(const char* title, const std::filesystem::path& where, bool portable, bool game, float width) {
     const ui::Palette& p = ui::palette();
     ui::gap(36);
-    ui::text(title, Font::Semibold, ui::size::kDetail, p.secondary);
+    layout::section(title);
     ui::gap(10);
     Card card(width);
 #ifdef __ANDROID__
@@ -7687,7 +7695,7 @@ std::string App::save_problem_report() {
 void App::log_card(const Slot& one, float width) {
     const ui::Palette& p = ui::palette();
     ui::gap(36);
-    ui::text("SEND A LOG", Font::Semibold, ui::size::kDetail, p.secondary);
+    layout::section("SEND A LOG");
     ui::gap(10);
     ImGui::PushID("log-card");
     Card card(width);
@@ -7738,7 +7746,7 @@ void App::update_card(float width, bool top, bool always, bool titled) {
         ui::gap(36);
     }
     if (titled) {
-        ui::text(news ? "NEW VERSION" : "UPDATES", Font::Semibold, ui::size::kDetail, news ? p.accent : p.secondary);
+        layout::section(news ? "NEW VERSION" : "UPDATES", news ? p.accent : p.secondary);
         ui::gap(10);
     }
     Card card(width, news);
@@ -8034,7 +8042,7 @@ void App::controller_features_card(float width) {
             controls_for_ = slots_.size();
         }
         int index = static_cast<int>(std::find(games.begin(), games.end(), controls_for_) - games.begin());
-        ui::text("WHICH GAMES", Font::Semibold, ui::size::kDetail, p.secondary);
+        layout::section("WHICH GAMES");
         ui::gap(10);
         Card card(width);
         row(width, "Set for", "Every game, or one game that keeps its own: autofire off in one game, say, where holding the button does something of its own.", 300.0f,
@@ -8124,15 +8132,20 @@ void App::controller_features_card(float width) {
 void App::title_page(size_t which, float width) {
     const ui::Palette& p = ui::palette();
     Slot& one = *slots_[which];
-    if (tabbed()) {
+    if (tabbed() && !ui::skin()) {  // (a front end has its own way back)
         if (ui::button("< Library", Kind::Ghost, 120.0f)) {
             picked_game_ = which;
             page_ = 0;
         }
         ui::gap(12);
     }
-    layout::heading(one.name.c_str(), one.about->fileIntro().c_str(), width);
-    bool ready = play_button(which, width);
+    bool ready;
+    if (title_head_) {
+        ready = title_head_(which, width);
+    } else {
+        layout::heading(one.name.c_str(), one.about->fileIntro().c_str(), width);
+        ready = play_button(which, width);
+    }
     ui::gap(28);
     file_card(which, width);
     display_cards(which, width);
@@ -8156,7 +8169,7 @@ void App::title_page(size_t which, float width) {
     if (!tabbed() && list.size() > 1 && mod_parent(which) == std::string::npos) {
         int place = static_cast<int>(std::find(list.begin(), list.end(), which) - list.begin());
         ui::gap(36);
-        ui::text("YOUR GAMES", Font::Semibold, ui::size::kDetail, p.secondary);
+        layout::section("YOUR GAMES");
         ui::gap(10);
         Card card(width);
         std::string detail =
@@ -8205,7 +8218,7 @@ void App::title_page(size_t which, float width) {
         return;
     }
     ui::gap(36);
-    ui::text("THIS GAME'S FEATURES", Font::Semibold, ui::size::kDetail, p.secondary);
+    layout::section("THIS GAME'S FEATURES");
     ui::gap(6);
     ui::text("What only this game has. What the games share is on the Features page, set for all of them.", Font::Regular, ui::size::kDetail,
              p.secondary, width);
@@ -8745,6 +8758,21 @@ static void draw_scope_icon(ImDrawList* list, ImVec2 centre, float radius, ImU32
 
 // ---- Features ----------------------------------------------------------------------------
 
+// What is the launcher's own, not the games': its size, its updates, its language, how it starts
+void App::launcher_cards(float width) {
+    ui_scale_card(width);
+    if (tabbed() && collection_) {
+#ifdef LAUNCHER_UPDATE_REPO
+        if (!update_news()) {
+            ui::gap(36);
+        }
+        update_card(width, true, true);  // (near the top, new version or not: below the features nobody saw it)
+#endif
+        language_card(width);  // (every game's: at the top, not below the features)
+        startup_card(width);
+    }
+}
+
 void App::features_page(float width) {
     const ui::Palette& p = ui::palette();
     std::string intro = about_.features_intro
@@ -8771,7 +8799,7 @@ void App::features_page(float width) {
         ui::text(Tr("Loading game features…"), Font::Regular, ui::size::kDetail, p.secondary);
         ui::gap(6);
     }
-    if (tabbed() && collection_) {
+    if (tabbed() && collection_ && !ui::skin()) {
         // (whose these are: every game's, as the Library pane's EVERY GAME box says; a game's own are in its pane)
         int game_count = 0;
         for (size_t i = 0; i < slots_.size(); i++) {
@@ -8802,18 +8830,10 @@ void App::features_page(float width) {
     // (the search first, at the top of the page: above the cards and the preset, not under them)
     feature_search_box(width);
     ui::gap(20);
-    ui_scale_card(width);
-    if (tabbed() && collection_) {
-#ifdef LAUNCHER_UPDATE_REPO
-        if (!update_news()) {
-            ui::gap(36);
-        }
-        update_card(width, true, true);  // (near the top, new version or not: below the features nobody saw it)
-#endif
-        language_card(width);  // (every game's: at the top, not below the features)
-        startup_card(width);
+    if (!ui::skin()) {  // (a front end shows those with its own settings)
+        launcher_cards(width);
+        ui::gap(24);
     }
-    ui::gap(24);
 
     if (about_.presets) {
         std::vector<std::string> labels = {TrFormat("Pure: as {}", {Tr(about_.original)}), "Enhanced: recommended", "Custom"};
@@ -9184,7 +9204,7 @@ void App::feature_list(float width, const std::vector<FeatureRow>& rows, const c
         std::string upper = category;
         std::transform(upper.begin(), upper.end(), upper.begin(), [](unsigned char c) { return static_cast<char>(std::toupper(c)); });
         if (whole) {
-            ui::text(upper.c_str(), Font::Semibold, ui::size::kDetail, p.secondary);
+            layout::section(upper.c_str(), 0, category.c_str());
             ui::gap(10);
         }
         Card card(width);
@@ -9477,13 +9497,13 @@ void App::controllers_page(float width) {
     const int players = shared_table().count > 0 ? shared_table().players : 0;
 #ifdef __ANDROID__
     // (no keyboard to speak of)
-    layout::heading("Controllers",
+    layout::heading(ui::skin() ? "Controls" : "Controllers",
                     players > 0 ? "Gamepads show up here when connected; press buttons and move the sticks to check they work, and choose which "
                                   "player each one is."
                                 : "Gamepads show up here when connected; press buttons and move the sticks to check they work.",
                     width);
 #else
-    layout::heading("Controllers",
+    layout::heading(ui::skin() ? "Controls" : "Controllers",
                     players > 0 ? "The keyboard always works. Gamepads show up here when connected; press buttons and move the sticks to check they "
                                   "work, and choose which player each one is."
                                 : "The keyboard always works. Gamepads show up here when connected; press buttons and move the sticks to check they work.",
@@ -9494,7 +9514,7 @@ void App::controllers_page(float width) {
     SDL_JoystickID* pads = SDL_GetGamepads(&count);
     int whose[recomp::kBindMaxPlayers];  // (each player's, as the game will give them out)
     recomp::AssignPads(pad_choices_, pads, count, players, whose);
-    ui::text("CONNECTED", Font::Semibold, ui::size::kDetail, p.secondary);
+    layout::section("CONNECTED");
     ui::gap(10);
     Card card(width);
     if (count == 0) {
@@ -9625,7 +9645,7 @@ void App::controllers_page(float width) {
         }
 
         // What each key and button does (bindings.h; the game reads the same settings.ini).
-        ui::text("BUTTONS", Font::Semibold, ui::size::kDetail, p.secondary);
+        layout::section("BUTTONS");
         ui::gap(10);
         // A collection's: every game's layout, or a game's, which may be one of its own
         std::vector<size_t> own_able;
@@ -9793,7 +9813,7 @@ void App::controllers_page(float width) {
         int index = std::min(selected_pad_, count - 1);
         SDL_Gamepad* pad = SDL_OpenGamepad(pads[index]);  // stays open while the launcher runs
         if (pad) {
-            ui::text("TEST", Font::Semibold, ui::size::kDetail, p.secondary);
+            layout::section("TEST");
             ui::gap(10);
             Card test(width);
             const bool testing = testing_pad_ == pads[index];
@@ -9836,7 +9856,7 @@ void App::controllers_page(float width) {
 
     // Which of a gamepad's buttons open the in-game menu (menu_buttons.h), in every game: Start and Select together
     // always do (Steam often takes Guide), and the keyboard's Esc and F1 are not this choice's
-    ui::text("IN-GAME MENU", Font::Semibold, ui::size::kDetail, p.secondary);
+    layout::section("IN-GAME MENU");
     ui::gap(10);
     {
         Card menu(width);
@@ -9909,7 +9929,7 @@ void App::controllers_page(float width) {
     controller_features_card(width);
 
     if (!about_.controls.empty()) {
-        ui::text(about_.controls_heading, Font::Semibold, ui::size::kDetail, p.secondary);
+        layout::section(about_.controls_heading);
         ui::gap(10);
         Card layout(width);
         bool first = true;

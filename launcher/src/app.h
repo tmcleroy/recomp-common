@@ -462,7 +462,8 @@ private:
 
     void navigation();
     void sidebar(float height);
-    void page(float width, float height);
+    // (`own`: drawn in the page's place, given the width of its cards: a front end's)
+    void page(float width, float height, const std::function<void(float)>& own = {});
     Page own_page(int index, size_t* which = nullptr) const;
     launcher::PageContext context(float width);
     void game_page(float width);
@@ -470,7 +471,10 @@ private:
     void library_page(float width);
     void title_page(size_t which, float width);
     void series_page(size_t which, float width);  // a series' page (`which`: one of its games)
+    // (a front end's own top of a game's page, with its Play (play_button), whose answer it gives)
+    std::function<bool(size_t which, float width)> title_head_;
     void features_page(float width);
+    void launcher_cards(float width);
     void controllers_page(float width);
     // The rows of a page's features under their categories, with the search box over them; set(row, value)
     // sets one
