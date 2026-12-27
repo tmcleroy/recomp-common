@@ -11,7 +11,7 @@ a minor version. A port's copy only changes when it runs `tools/sync-common.sh`.
   its own feature in `address_feature`, that one for the launcher and the game both.
 - **Launcher: `ui::set_skin`**: a front end gives the launcher's own pages its fonts, a wider column and rounder lists; their headings
   (`layout::section`) are then larger and listed for it (`layout::sections`), `App::page` draws a page of its own in their place, and
-  `App::title_head_` the top of a game's page. Without one nothing changes.
+  `App::title_head_` the top of a game's page, `App::title_more_` cards after its files. Without one nothing changes.
 - **Launcher: a front end draws Big Picture too** (`Front::big_picture`, `big_picture_move`, `big_picture_play`): the controls are
   still read by `App`, with B as Back and the shoulder buttons ten games along. Without a front end Big Picture is as it was.
 - **Launcher: with a front end's look, a long setting says the words of the choice made** (`choice_words.h`), all of them when

@@ -8239,6 +8239,9 @@ void App::title_page(size_t which, float width) {
         card.end();
     }
     game_files_card(one, width);  // (above its features, which can be a long list)
+    if (title_more_) {
+        title_more_(which, width);
+    }
     board_card(which, width);
     if (about_.launcher_features_only) {
         // (its own features the launcher shows, if it has any: the rest are its menu's)
