@@ -74,6 +74,48 @@ int main() {
     CHECK(has(crash, "thread 0") && !has(crash, "ABC") && !has(crash, "another"));
     CHECK(crash_notes(folder / "none", {"tekken"}).empty());
 
+    // What a log must not tell (private_words.h), in the games' own words
+    write(logs / "game.log",
+          "online: the internet sees this machine at 203.0.113.77:7845 now (it was 198.51.100.4:61022)\n"
+          "online: intro 1, stun servers 3, seen as '203.0.113.77:7845'\n"
+          "online: network check: 2 of 3 STUN servers answered in 3 seconds (seen as 203.0.113.77:7845)\n"
+          "online: the router forwards a port: UPnP at 192.""168.1.1, 203.0.113.77:7846 to this machine's UDP port 7845\n"
+          "online: no forward from the router: UPnP: the router's own address outside is 100.72.3.4.\n"
+          "online: relay address 192.0.2.200:50123\n"
+          "relay: to 192.0.2.200:50123 through the relay (52 bytes)\n"
+          "online: the match's code is K7M-2QX (seen at 203.0.113.77:7845)\n"
+          "online: GET https://example.org/v1/host/K7M2QX?secret=0123abcd: curl 0: {\"code\":\"K7M2QX\",\"token\":\"tok-1\",\"addresses\":"
+          "[\"[2001:db8::42]:7845\",\"fe80::1c2:3%en0\",\"10.""0.0.9:7845\"]}\n"
+          "online: Joining 2001:db8:1:2:3:4:5:6:7845 (UDP port 7845)\n"
+          "to ::ffff:203.0.113.77 and ::1, card a4:83:e7:01:02:03\n"
+          "roms /""home/someone/roms/x.zip and C:""\\Users\\Some One\\roms, \"C:""\\\\Users\\\\Some One\\\\x\", \\/""Users\\/someone\\/y\n"
+          "SDL 3.4.16, Windows 10.0.26100, driver 10.""0.26100.0, 12:34:56, std::dead::beef, a::b, frame 7845, set GDL-0010, 00:01:02.5\n");
+    const std::string sent = support_report("", folder, false);
+    for (const char* part : {"203.0.113", "198.51", "192.0.2", "192.""168", "100.72", "10.""0.0.9", "2001", "db8", "fe80", "ffff", "en0", "a4:83", "K7M", "2QX",
+                             "0123abcd", "tok-1", "someone", "Some One"}) {
+        CHECK(!has(sent, part));
+    }
+    // (what helps is there: the kind, the same number for the same address, the ports)
+    CHECK(has(sent, "at [internet address 1]:7845 now (it was [internet address 2]:61022)"));
+    CHECK(has(sent, "seen as '[internet address 1]:7845'"));
+    CHECK(has(sent, "UPnP at [home address 1], [internet address 1]:7846 to this machine's UDP port 7845"));
+    CHECK(has(sent, "outside is [provider's or VPN address 1].\n"));
+    CHECK(has(sent, "relay address [relay's address 1]:50123\n") && has(sent, "to [relay's address 1]:50123 through"));
+    CHECK(has(sent, "code is [match code] (seen at"));
+    CHECK(has(sent, "/v1/host/[match code]?secret=[hidden] curl 0: {\"code\":\"[match code]\",\"token\":\"[hidden]\""));
+    CHECK(has(sent, "[internet address 3]]:7845\",\"[link-local address 1]\",\"[home address 2]:7845\""));
+    CHECK(has(sent, "Joining [internet address 4]:7845 (UDP port 7845)"));
+    CHECK(has(sent, "/""home/[user]/roms/x.zip") && has(sent, "C:""\\Users\\[user]\\roms") && has(sent, "\\/""Users\\/[user]\\/y"));
+    // (and what only looks like an address is left)
+    CHECK(has(sent, "SDL 3.4.16, Windows 10.0.26100, driver 10.""0.26100.0, 12:34:56, std::dead::beef, a::b, frame 7845, set GDL-0010, 00:01:02.5"));
+    // (one address, one number, through all of a report)
+    PrivateWords words;
+    CHECK(words.hide("203.0.113.5") == "[internet address 1]" && words.hide("198.51.100.1 203.0.113.5:80") == "[internet address 2] [internet address 1]:80");
+    CHECK(words.hide(words.hide("at 203.0.113.5")) == "at [internet address 1]");
+    // (a log cut to its end begins with a whole line)
+    write(logs / "game.log", "seen at 203.0.113.5\nthe end\n");
+    CHECK(file_text(logs / "game.log", 14) == "[... the start left out ...]\nthe end\n");
+
     fs::remove_all(folder);
     if (failures == 0) {
         std::printf("report_test: all as it should be\n");

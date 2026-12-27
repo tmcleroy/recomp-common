@@ -5,6 +5,9 @@ a minor version. A port's copy only changes when it runs `tools/sync-common.sh`.
 
 ## Unreleased
 
+- **A log sent for help tells no address** (`launcher/src/private_words.h`): in Copy the log, Save the log as a file and a problem report, IPv4,
+  IPv6 and network cards' addresses, a match's code, the service's secrets and the user's name in a path are taken out. An address keeps its
+  kind and a number (`[internet address 1]:7845`), so that it can still be followed. The log on the player's disk is as it was.
 - **Launcher: no IP address is shown unless the player asks** (`Online::address_feature`): this machine's address on the
   Host row, those of the matches on the network and the one last joined stay off the screen, which players stream. Show IP
   addresses, off at first, brings them back: a switch of the launcher's with the online settings, or, where a port names

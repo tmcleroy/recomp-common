@@ -7726,15 +7726,16 @@ std::string App::save_problem_report() {
     if (played.empty()) {
         text += "\n(no log yet: no game has been played)\n";
     }
+    launcher::PrivateWords words;  // (what is not for a public page: private_words.h)
     for (size_t i = 0; i < played.size() && i < 3; i++) {
-        text += "\n======== " + played[i].second->name + " ========\n" + launcher::support_report("", played[i].second->folder, true);
+        text += "\n======== " + played[i].second->name + " ========\n" + launcher::support_report("", played[i].second->folder, true, 150, &words);
     }
 #ifdef __APPLE__
     text += launcher::crash_notes(fs::path(launcher::home_folder()) / "Library" / "Logs" / "DiagnosticReports", programs);
 #endif
     // (a check's, with no window: beside launcher.ini)
     const fs::path file = interactive_ ? report_file(std::string(LAUNCHER_GAME_NAME) + " problem", folder_) : folder_ / "problem log.txt";
-    return write_report(file, launcher::without_home(text, launcher::home_folder()), interactive_);
+    return write_report(file, words.hide(launcher::without_home(text, launcher::home_folder())), interactive_);
 }
 
 // A log to send for help (report.h): copied, for Discord or an issue, or saved as a file to attach
