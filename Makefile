@@ -240,10 +240,10 @@ $(B)/own_shaders_test20: tests/own_shaders_test.cpp src/own_shaders.h src/folder
 	@mkdir -p $(B)
 	$(CXX) $(CXXFLAGS) -std=c++20 tests/own_shaders_test.cpp src/settings.cpp -o $@
 
-# The launcher's updates (launcher/src/update.h; needs curl and tar, or ditto, to run)
-$(B)/update_test: tests/update_test.cpp launcher/src/update.cpp launcher/src/update.h launcher/src/json.h launcher/src/run_program.cpp launcher/src/run_program.h
+# The launcher's updates (launcher/src/update.h; needs curl, Python 3 and tar, or ditto, to run)
+$(B)/update_test: tests/update_test.cpp launcher/make_update.py launcher/src/update.cpp launcher/src/update.h launcher/src/json.h launcher/src/run_program.cpp launcher/src/run_program.h
 	@mkdir -p $(B)
-	$(CXX) $(CXXFLAGS) -Ilauncher/src -fsanitize=address,undefined tests/update_test.cpp launcher/src/update.cpp launcher/src/run_program.cpp -o $@
+	$(CXX) $(CXXFLAGS) -Ilauncher/src -DLAUNCHER_UPDATE_PARTS=1 -fsanitize=address,undefined tests/update_test.cpp launcher/src/update.cpp launcher/src/run_program.cpp -lz -o $@
 
 # The maintainer's messages (launcher/src/messages.h; needs curl to run)
 $(B)/messages_test: tests/messages_test.cpp launcher/src/messages.cpp launcher/src/messages.h launcher/src/json.h launcher/src/update.cpp launcher/src/update.h launcher/src/run_program.cpp launcher/src/run_program.h

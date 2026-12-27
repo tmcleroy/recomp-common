@@ -25,6 +25,8 @@ int main() {
     auto file = curl_request({"-fsSL", "--connect-timeout", "15", "--speed-limit", "1024", "--speed-time", "60", "--retry", "2", "-A",
                               "recomp-launcher", "-o", "D:\\Jogos\\Zoë\\x.zip", "https://github.com/a/b/releases/download/v1/x.zip"});
     CHECK(file.ok && file.retry == 2 && file.speed_time == 60 && file.output_file == "D:\\Jogos\\Zoë\\x.zip");
+    auto part = curl_request({"-fsSL", "-o", "x", "-r", "100-299", "https://github.com/a/b/releases/download/v1/x.zip"});  // (a part of it)
+    CHECK(part.ok && part.headers.size() == 1 && part.headers[0] == "Range: bytes=100-299");
     // (online.cpp and a game's online play: a status after the body)
     auto post = curl_request({"-sS", "--max-time", "10", "-X", "POST", "-H", "content-type: application/json", "-w", "\\n%{http_code}",
                               "--data-binary", "{\"a\":1}", "https://x.workers.dev/match"});

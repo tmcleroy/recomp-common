@@ -5,6 +5,11 @@ a minor version. A port's copy only changes when it runs `tools/sync-common.sh`.
 
 ## Unreleased
 
+- **Launcher: an update downloads only the files that changed** (`LAUNCHER_UPDATE_PARTS` in `launcher.cmake`, off by default):
+  a release made with `launcher/make_update.py` has the archive as before and a manifest that says where in it each file
+  is, and the launcher asks for those bytes alone. A server that gives no ranges, or an update of nearly everything:
+  the archive whole, as before. Launchers from before this can't read such a manifest (`src/update.h`).
+- **`LAUNCHER_PROJECT`**: a port's name in the messages' `for` when its releases are in a repository of another name.
 - **Launcher: a Developer filter** (`CollectionGame::developer`, `LAUNCHER_CATALOG` in `launcher.cmake`): Filter & Sort has a
   row with a pill for each developer of two games or more, A to Z, and Other for the rest; a game made by two is under
   both. The names are those of the games' catalog entries (`games/<id>/game.toml`): a port sets `LAUNCHER_CATALOG` to that

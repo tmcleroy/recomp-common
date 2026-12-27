@@ -17,6 +17,14 @@
 // the first kind, "recomp-update 1", named each file gzipped as a release file of its own; they are still read for
 // the files the running version had.)
 //
+// A manifest of the third kind, "recomp-update 3" (launcher/make_update.py writes it with its archive), also says where
+// in the archive each file is, so that only the files that changed are downloaded, as ranges of the archive:
+//   file <sha256> <size> <x or -> <offset in the archive> <bytes there> <path>
+// The bytes there are the file as a raw deflate stream (a zip's entry; in a .tar.gz a gzip member of its own). Only a
+// launcher built with LAUNCHER_UPDATE_PARTS (launcher.cmake: it needs zlib) uses them; another, or one whose server
+// doesn't give ranges, downloads the archive whole. Launchers older than this kind can't read it: a port moves to it
+// with its first release, or after one release whose launcher knows it.
+//
 // Checking reads the repository's releases (api.github.com), takes the newest with a manifest for this system
 // (a beta only while this is a beta), and compares the files listed with the ones here. Installing downloads the
 // archive into <top>/.update, checks it against its SHA-256, unpacks it there (the system's ditto on macOS, tar
@@ -89,6 +97,12 @@ public:
         std::string sha256, path;
         uint64_t size = 0;
         bool executable = false;
+        uint64_t offset = 0, packed = 0;  // (the third kind's: where in the archive, and how many bytes; packed 0: not said)
+    };
+    // Bytes of the archive to download in one go: the files (places in Manifest::files) in them, and their first and last + 1
+    struct Range {
+        uint64_t from = 0, to = 0;
+        std::vector<size_t> files;
     };
     struct Manifest {
         std::string version;
@@ -104,14 +118,21 @@ public:
     // name read in binary), or "" if it isn't there
     static std::string sum_in(const std::string& sums, const std::string& name);
     static const char* platform();
+    // The ranges to download for these files, in the archive's order, near ones together; none when the archive is as well
+    // downloaded whole (most of it is needed, or the manifest doesn't say where the files are)
+    static std::vector<Range> ranges_for(const Manifest& manifest, const std::vector<size_t>& needed);
 
 private:
     void set(State state, const std::string& message);
     bool do_check();
     bool do_install();
     bool do_install_apk();  // (Android)
-    // Downloads url to a file, its progress shown against `size`: curl's exit code
-    int download(const std::string& url, const std::filesystem::path& to, uint64_t size);
+    // Downloads url to a file (`range`: "first-last", those bytes of it), its progress shown as `before` and what has
+    // come, of `size`: curl's exit code
+    int download(const std::string& url, const std::filesystem::path& to, uint64_t size, const std::string& range = "", uint64_t before = 0);
+    // The files needed, from their ranges of the archive, into `from` (as unpacking the archive leaves them there). 0, or
+    // curl's exit code; -2: what came is not what the manifest says (the archive whole is tried then)
+    int download_parts(const std::filesystem::path& staging, const std::filesystem::path& from);
     void run(void (Updater::*work)());
     void check_work();
     void install_work();
@@ -127,6 +148,7 @@ private:
     Manifest next_, current_;
     std::string archive_url_;            // the new release's archive
     std::vector<size_t> needed_;         // next_.files that differ here
+    std::vector<Range> ranges_;          // where they are in the archive (none: it is downloaded whole)
 #ifdef __ANDROID__
     // (Android) the new release's APK and its SHA256SUMS.txt, and the APK once it is downloaded and checked
     std::string apk_url_, apk_name_, sums_url_;
