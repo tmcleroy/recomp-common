@@ -4751,10 +4751,16 @@ void App::online_page(float width) {
             ui::gap(16);
         }
     }
-    // (the games that can be played now, in the sidebar's order, for hosting; a game's Online, for its arguments)
+    // (the games that can be played now, in the sidebar's order, for hosting; a game's Online, for its arguments. Only
+    // those whose matches meet at this page's service: a collection of two families, each with a service of its own,
+    // hosts the other's on their own pages, where their lobby is)
     std::vector<size_t> playable;
+    const auto here = [&](const launcher::Online& online) {
+        return !collection_->room || !online.room ||
+               (std::strcmp(online.room, collection_->room) == 0 && online.room_protocol == collection_->room_protocol);
+    };
     for (size_t which : titled()) {
-        if (can_play(which) && slots_[which]->about->online.host_argument) {
+        if (can_play(which) && slots_[which]->about->online.host_argument && here(slots_[which]->about->online)) {
             playable.push_back(which);
         }
     }
