@@ -7108,7 +7108,9 @@ void App::covers_card(float width) {
     Card card(width);
 #ifndef __ANDROID__
     row(width, "Your own covers",
-        "A PNG named after a game (the folder's games.txt lists each one's name, as sf2.png) is its cover, in place of any other. "
+        ui::skin() ? "A PNG named after a game (the folder's games.txt lists each one's name, as sf2.png) is its cover, in place of any other. Tall ones "
+                     "look best, 2:3, as 600 x 900. Or choose one from the \u2026 on a game's picture."
+                   : "A PNG named after a game (the folder's games.txt lists each one's name, as sf2.png) is its cover, in place of any other. "
         "Tall ones look best, 2:3, as 600 x 900. Shown with Filter & Sort > Pictures > Cover.",
         110.0f, 36.0f, [&] {
             if (ui::button("Show", Kind::Secondary, 110.0f) && interactive_) {
@@ -8834,7 +8836,7 @@ void App::features_page(float width) {
                          "there stays that way for that game.",
                          {Tr(about_.original)});
     }
-    layout::heading(about_.features_name, intro.c_str(), width);
+    layout::heading(ui::skin() && collection_ ? "Games" : about_.features_name, intro.c_str(), width);
     if (features_loading_) {
         ui::gap(8);
         const ImVec2 at = ImGui::GetCursorScreenPos();
@@ -8898,8 +8900,17 @@ void App::features_page(float width) {
                 index = i;
             }
         }
-        if (ui::dropdown("##preset", labels, index, 280.0f)) {
-            set_preset(kPresetNames[index]);
+        const auto choose = [&] {
+            if (ui::dropdown("##preset", labels, index, 280.0f)) {
+                set_preset(kPresetNames[index]);
+            }
+        };
+        if (ui::skin()) {
+            Card card(width);
+            row(width, "All of them at once", "Sets everything below.", 280.0f, 36.0f, choose);
+            card.end();
+        } else {
+            choose();
         }
         ui::gap(26);
     }
