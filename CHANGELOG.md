@@ -22,6 +22,8 @@ a minor version. A port's copy only changes when it runs `tools/sync-common.sh`.
 - **Launcher: `ui::set_skin`**: a front end gives the launcher's own pages its fonts, a wider column and rounder lists; their headings
   (`layout::section`) are then larger and listed for it (`layout::sections`), `App::page` draws a page of its own in their place, and
   `App::title_head_` the top of a game's page, `App::title_more_` cards after its files. Without one nothing changes.
+- **Launcher: `CollectionGame::preview_end`**: an argument an older program of a game ends at, given after the live picture's, so
+  that one from before it had a live picture doesn't open its window and play.
 - **Launcher: a front end draws Big Picture too** (`Front::big_picture`, `big_picture_do`, `big_picture_keys`): it is given every
   button and key by name, takes typed text, and can show the launcher's own pages in it at a scale of its own
   (`BigPictureState::scale`). Without a front end Big Picture is as it was.

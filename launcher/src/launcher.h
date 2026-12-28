@@ -402,6 +402,10 @@ struct CollectionGame {
     // entry's (games/<id>/game.toml's `developer`, with LAUNCHER_CATALOG set: launcher.cmake), else, for a version or a
     // mod, its game's. The Library's Filter & Sort has a pill for each developer of two games or more.
     const char *developer = nullptr;
+    // An argument given after Collection::preview_argument (or clip_argument), for a game some of whose programs are from
+    // before they had a live picture: one such a program ends at ("--list-features"), and one with a live picture passes
+    // over. Otherwise the older one, which passes over what it doesn't know, would open its window and play. nullptr: none.
+    const char *preview_end = nullptr;
 };
 
 // A choice of a multi-game mode's: a row of its card on the Multi game page, kept in launcher.ini under

@@ -704,7 +704,7 @@ void App::big_picture_live(size_t which) {
             std::error_code error;
             const std::filesystem::path& own = slots_[which]->folder;
             const std::filesystem::path& start_in = std::filesystem::is_directory(own, error) ? own : folder_;
-            if (!big_picture_.preview.start(slots_[which]->program(), preview_arguments(which), start_in)) {
+            if (!big_picture_.preview.start(slots_[which]->program(), preview_arguments(which, collection_->preview_argument), start_in)) {
                 big_picture_.preview_failed.insert(which);
                 big_picture_.preview_for = static_cast<size_t>(-1);
             }

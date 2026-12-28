@@ -266,7 +266,7 @@ const launcher::Description& the_description() {
 // Who a game is, as the launcher keeps it: a port's one game, or one of a collection's.
 struct Target {
     const launcher::Description* about = nullptr;
-    std::string id, name, folder_name, exe, genre, series, released, added, hardware, orientation, developer, mod_of, file_section = "game", video_section = "video"; // (folder_name: its folder's, a collection's game's)
+    std::string id, name, folder_name, exe, genre, series, released, added, hardware, orientation, developer, mod_of, preview_end, file_section = "game", video_section = "video"; // (folder_name: its folder's, a collection's game's)
     bool version = false;
     std::string mod_author, mod_url;
     std::string cover_name;  // (CollectionGame::cover_name, or "")
@@ -313,6 +313,7 @@ std::vector<Target> targets() {
             target.orientation = game.orientation ? game.orientation : "";
             target.developer = game.developer ? game.developer : catalog_developer(target.id);
             target.mod_of = game.mod_of ? game.mod_of : "";
+            target.preview_end = game.preview_end ? game.preview_end : "";
             if (target.mod_of.empty() && game.version_of && *game.version_of) {
                 target.mod_of = game.version_of;  // (a version is kept with its game as a mod is)
                 target.version = true;
@@ -1005,6 +1006,7 @@ App::App(SDL_Window* window, const std::function<void()>& waiting)
         slot->orientation = target.orientation;
         slot->developer = target.developer;
         slot->mod_of = target.mod_of;
+        slot->preview_end = target.preview_end;
         slot->version = target.version;
         slot->mod_author = target.mod_author;
         slot->mod_url = target.mod_url;
@@ -2734,8 +2736,9 @@ void App::play(size_t which, const std::vector<std::string>& extra, bool full_sc
     one.online_run = hosting ? Slot::Online::Hosting : joining ? Slot::Online::Joined : Slot::Online::None;
 }
 
-// A game's program's arguments for Big Picture's live picture of it (Collection::preview_argument), as it would be started
-std::vector<std::string> App::preview_arguments(size_t which) const {
+// A game's program's arguments for Big Picture's live picture of it (`argument`: Collection::preview_argument, or its
+// clip_argument), as it would be started
+std::vector<std::string> App::preview_arguments(size_t which, const char* argument) const {
     const Slot& one = *slots_[which];
     Target target;
     target.about = one.about;
@@ -2743,7 +2746,10 @@ std::vector<std::string> App::preview_arguments(size_t which) const {
     target.video_section = one.video_section;
     target.folder = one.folder;
     std::vector<std::string> arguments = arguments_for(prefs_, target);
-    arguments.push_back(collection_->preview_argument);
+    arguments.push_back(argument);
+    if (!one.preview_end.empty()) {
+        arguments.push_back(one.preview_end);
+    }
     return arguments;
 }
 
@@ -6920,9 +6926,7 @@ void App::start_clips() {
         if (!one.has_program()) {
             continue;
         }
-        std::vector<std::string> arguments = preview_arguments(which);
-        arguments.back() = collection_->clip_argument;
-        jobs.push_back({one.name, one.program(), one.folder, arguments});
+        jobs.push_back({one.name, one.program(), one.folder, preview_arguments(which, collection_->clip_argument)});
     }
     clips_.total = static_cast<int>(jobs.size());
     clips_.done = clips_.failed = clips_.progress = 0;

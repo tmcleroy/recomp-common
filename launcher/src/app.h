@@ -192,7 +192,7 @@ private:
     void big_picture_live(size_t which);  // (the live picture kept to the game shown: started, stopped, its frame taken)
     void stop_live_picture();
     SDL_Texture* big_picture_clip(size_t which, int& w, int& h);
-    std::vector<std::string> preview_arguments(size_t which) const;
+    std::vector<std::string> preview_arguments(size_t which, const char* argument) const;
     std::vector<BigPictureGame> big_picture_games() const;
     size_t big_picture_place(const std::vector<BigPictureGame>& games) const;
     size_t big_picture_version(const BigPictureGame& game) const;
@@ -221,6 +221,7 @@ private:
         size_t base_index = std::string::npos;  // cached index of mod_of's base game (npos: not a mod)
         std::vector<size_t> mod_children;       // slots whose base_index is this slot, in order_ order
         bool version = false;            // mod_of names the game it is a version of (version_of), not a mod's
+        std::string preview_end;         // (launcher::CollectionGame::preview_end, or "")
         std::string mod_author, mod_url; // (launcher::CollectionGame's: a mod's maker and page, or "")
         std::string exe;                 // its program, beside the launcher
         std::string file_section;        // launcher.ini: where its file is ("game", or "game.<id>")
