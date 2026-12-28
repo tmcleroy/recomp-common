@@ -399,6 +399,7 @@ std::vector<std::string> arguments_for(const recomp::Ini& prefs, const Target& t
     set_variable("RECOMP_LAUNCHER_VIDEO", target.video_section);
     set_variable("RECOMP_LAUNCHER_GLOBAL", global);
     // (the games' menu offers Restart and Shut down the computer, writing the request here: the Start up card's)
+    set_variable("RECOMP_MESSAGE_FILE", launcher::game_mode() ? launcher::message_file(prefs.path().parent_path()).u8string() : std::string());
     set_variable("RECOMP_POWER_FILE",
                  prefs.get("launcher", "power_menu") == "1" ? launcher::power_request_file(prefs.path().parent_path()).u8string() : std::string());
     // (its covers, for a game that shows them beside its picture: its own, else its game's, as its tile's)
@@ -452,6 +453,9 @@ using recomp::i18n::TrFormat;
 // (--play is often typed: what goes wrong is said on the terminal too)
 static void say(SDL_MessageBoxFlags kind, const std::string& title, const std::string& message) {
     std::fprintf(stderr, "%s: %s\n", title.c_str(), message.c_str());
+    if (launcher::game_mode() && launcher::message_screen(title, Tr(message), {Tr("Close")}) >= 0) {
+        return;
+    }
     SDL_ShowSimpleMessageBox(kind, title.c_str(), Tr(message).c_str(), nullptr);
 }
 
@@ -542,7 +546,8 @@ bool prepare_folders(bool ask, bool first) {
     };
     const SDL_MessageBoxData box = {SDL_MESSAGEBOX_INFORMATION, nullptr, LAUNCHER_GAME_NAME, message.c_str(), 2, buttons, nullptr};
     int chosen = 0;
-    if (!SDL_ShowMessageBox(&box, &chosen) || chosen != 1) {
+    const int own = launcher::game_mode() ? launcher::message_screen(LAUNCHER_GAME_NAME, Tr(message), {Tr("Copy them"), Tr("Start afresh")}) : -1;
+    if (own > 0 || (own < 0 && (!SDL_ShowMessageBox(&box, &chosen) || chosen != 1))) {
         return true;
     }
     std::string failed;
@@ -857,6 +862,7 @@ int play_directly(const std::string& id, const std::vector<std::string>& extra, 
     std::vector<std::string> arguments = arguments_for(prefs, *target);
     arguments.insert(arguments.end(), extra.begin(), extra.end());
     launcher::take_power_request(prefs.path().parent_path());  // (one left from before: not this game's)
+    launcher::take_message(prefs.path().parent_path());
     if (!game.start(program_path(target->exe), arguments, target->folder, message, target->folder / "logs" / "game.log")) {
         say(SDL_MESSAGEBOX_ERROR, target->name, message);
         return 1;
@@ -874,6 +880,10 @@ int play_directly(const std::string& id, const std::vector<std::string>& extra, 
     }
     // (stopped with an error: no launcher window is open to say so, so a box says what to send and where)
     const int code = game.exit_code();
+    if (const std::string left = launcher::take_message(prefs.path().parent_path()); !left.empty()) {  // (it said why itself)
+        say(SDL_MESSAGEBOX_ERROR, target->name, left);
+        return code;
+    }
     const bool next = the_collection() && std::any_of(the_collection()->multi.begin(), the_collection()->multi.end(),
                                                        [&](const launcher::MultiMode& m) { return m.next_code == code; });
     if (code != 0 && !next) {
@@ -891,14 +901,22 @@ int play_directly(const std::string& id, const std::vector<std::string>& extra, 
 #endif
         }
         std::fprintf(stderr, "%s\n", text.c_str());
+        if (launcher::game_mode()) {  // (short, to be read from a sofa: what happened, and what to do)
+            std::string words = stopped_meaning(code, kept.reason);
+            words = words.empty() ? TrFormat("It stopped with an error (code {}).", {std::to_string(code)}) : Tr(words);
+            if (!kept.path.empty()) {
+                words += "\n\n" + TrFormat("If it happens again, send us this log: {}", {kept.path.u8string()});
+            }
+            if (launcher::message_screen(target->name, words, {Tr("Close")}) >= 0) {
+                return code;
+            }
+        }
         std::vector<SDL_MessageBoxButtonData> buttons;
 #ifdef LAUNCHER_ISSUES_REPO
-        if (!launcher::game_mode()) {  // (what opens over it can't be left there; the text says where the log is)
-            buttons.push_back({0, 1, "Report on GitHub"});
-        }
+        buttons.push_back({0, 1, "Report on GitHub"});
 #endif
 #ifndef __ANDROID__
-        if (!kept.path.empty() && !launcher::game_mode()) {
+        if (!kept.path.empty()) {
             buttons.push_back({0, 2, "Show the log"});
         }
 #endif
@@ -2762,6 +2780,7 @@ void App::play(size_t which, const std::vector<std::string>& extra, bool full_sc
     // (started from Big Picture: Esc quits the game back to it, menu_sdl.h EscQuits)
     set_variable("RECOMP_ESC_QUITS", big_picture_.on ? "1" : "");
     launcher::take_power_request(folder_);  // (one left from before: not this game's)
+    launcher::take_message(folder_);
     one.stopped_log.clear();
     one.stopped_reason.clear();
     // (seen as running from here: a game that stops before the next frame still has its end noticed, and its log kept)
@@ -3380,6 +3399,10 @@ void App::frame() {
                 multi_after(one.game.exit_code() == collection_->multi[static_cast<size_t>(multi_.mode)].next_code);
             }
             power_after_game();
+            if (std::string left = launcher::take_message(folder_); !left.empty()) {
+                left_message_ = std::move(left);
+                left_message_title_ = one.name;
+            }
         }
         one.was_running = one.game.running();
     }

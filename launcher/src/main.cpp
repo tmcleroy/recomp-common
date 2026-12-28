@@ -39,6 +39,7 @@
 #include <vector>
 
 #include "app.h"
+#include "game_mode.h"
 #include "held_at_start.h"
 #include "proxy.h"  // (and on Windows, windows.h: AttachConsole below)
 #include "imgui_impl_sdl3.h"
@@ -201,6 +202,8 @@ struct Presser {
         }
         // (a window that is not shown is never the one in front, and a gamepad is otherwise heard only there)
         SDL_SetHint(SDL_HINT_JOYSTICK_ALLOW_BACKGROUND_EVENTS, "1");
+        // (and no other: a player's own, in a game beside the test, would press here too)
+        SDL_SetHint(SDL_HINT_GAMECONTROLLER_IGNORE_DEVICES_EXCEPT, "0x0001/0x0001");
         SDL_VirtualJoystickDesc desc;
         SDL_INIT_INTERFACE(&desc);
         desc.type = SDL_JOYSTICK_TYPE_GAMEPAD;
@@ -379,7 +382,159 @@ struct TouchScroll {
     }
 };
 
+// --screenshot and --press, for the screen a message is shown on too
+std::string g_picture, g_press;
+int g_width = 980, g_height = 660;
+
 }  // namespace
+
+// Before the launcher's own window (a game started straight from a Steam shortcut has none), or over it, between two of its frames
+int launcher::message_screen(const std::string& title, const std::string& text, const std::vector<std::string>& buttons) {
+    // (that window's Dear ImGui, given back afterwards with its fonts and its scale)
+    ImGuiContext* const before = ImGui::GetCurrentContext();
+    const float scale_before = before ? ui::scale() : 1.0f;
+    const bool test = !g_picture.empty();
+    if (!SDL_InitSubSystem(SDL_INIT_VIDEO | SDL_INIT_GAMEPAD)) {
+        return -1;
+    }
+    SDL_Window* window = SDL_CreateWindow(title.c_str(), g_width, g_height,
+                                          SDL_WINDOW_HIGH_PIXEL_DENSITY | (test ? SDL_WINDOW_HIDDEN : SDL_WINDOW_FULLSCREEN));
+    SDL_Renderer* renderer = window ? SDL_CreateRenderer(window, nullptr) : nullptr;
+    if (!renderer) {
+        SDL_DestroyWindow(window);
+        SDL_QuitSubSystem(SDL_INIT_VIDEO | SDL_INIT_GAMEPAD);
+        return -1;
+    }
+    SDL_SetRenderVSync(renderer, 1);
+    ImGuiContext* const own = ImGui::CreateContext();
+    ImGui::SetCurrentContext(own);
+    ImGuiIO& io = ImGui::GetIO();
+    io.IniFilename = io.LogFilename = nullptr;
+    io.ConfigFlags |= ImGuiConfigFlags_NavEnableKeyboard | ImGuiConfigFlags_NavEnableGamepad;
+    const char* const confirm = std::getenv("RECOMP_MENU_CONFIRM");  // (which button confirms: use_menu_buttons)
+    io.ConfigNavSwapGamepadButtons = confirm && std::strcmp(confirm, "east") == 0;
+    const auto fonts = [] {
+        ui::load_fonts();
+#ifdef LAUNCHER_FRONT
+        launcher::Front::fonts();
+#endif
+    };
+    int width = 0, height = 0;
+    SDL_SyncWindow(window);
+    SDL_GetWindowSize(window, &width, &height);
+    ui::set_dark(system_dark());
+    // (a TV's size at least: read from a sofa)
+    ui::apply_style(std::max(content_scale(window) * saved_ui_scale(), static_cast<float>(height) / 800.0f));
+    fonts();
+    ImGui_ImplSDL3_InitForSDLRenderer(window, renderer);
+    ImGui_ImplSDLRenderer3_Init(renderer);
+    ImGui_ImplSDL3_SetGamepadMode(ImGui_ImplSDL3_GamepadMode_AutoAll);
+    Presser presser;
+    if (test) {
+        presser.window = window;
+        presser.start(g_press);
+    }
+    int chosen = -1, frames = 0;
+    size_t press_at = 0;
+    bool let_go = false;  // (chosen: shown until the button is up, so that the launcher's window doesn't take it for a press)
+    Uint64 previous = SDL_GetTicksNS();
+    while (!let_go) {
+        SDL_Event event;
+        while (SDL_PollEvent(&event)) {
+            back_is_escape(event);
+            ImGui_ImplSDL3_ProcessEvent(&event);
+            if (event.type == SDL_EVENT_QUIT || event.type == SDL_EVENT_WINDOW_CLOSE_REQUESTED) {
+                chosen = static_cast<int>(buttons.size()) - 1;
+                let_go = true;
+                if (event.type == SDL_EVENT_QUIT) {
+                    SDL_PushEvent(&event);  // (the launcher's to hear as well)
+                    break;
+                }
+            }
+        }
+        if (test && frames >= 20) {  // (a key every eight frames, as the launcher's pages have them)
+            const int step = (frames - 20) % 8;
+            if (step == 0 && press_at == 0) {
+                save_picture(renderer, g_picture + ".png");
+            }
+            if (press_at < g_press.size()) {
+                if (step == 0 || step == 4) {
+                    presser.set(g_press[press_at], step == 0);
+                }
+                press_at += step == 7;
+            } else if (chosen < 0) {
+                std::fprintf(stderr, "message screen: not closed by %s\n", g_press.c_str());
+                chosen = static_cast<int>(buttons.size()) - 1;
+                break;
+            }
+        }
+        const Uint64 now = SDL_GetTicksNS();
+        ui::begin_frame(static_cast<float>(now - previous) / 1e9f);
+        previous = now;
+        ImGui_ImplSDLRenderer3_NewFrame();
+        ImGui_ImplSDL3_NewFrame();
+        ignore_held();  // (down since the game had it)
+        ImGui::NewFrame();
+        const ImGuiViewport* view = ImGui::GetMainViewport();
+        ImGui::SetNextWindowPos(view->Pos);
+        ImGui::SetNextWindowSize(view->Size);
+        ImGui::Begin("##message", nullptr, ImGuiWindowFlags_NoDecoration | ImGuiWindowFlags_NoMove | ImGuiWindowFlags_NoSavedSettings);
+        ImGui::GetWindowDrawList()->AddRectFilled(view->Pos, ImVec2(view->Pos.x + view->Size.x, view->Pos.y + view->Size.y), ui::palette().background);
+        const float wide = std::min(ui::px(680), view->Size.x - ui::px(64)), left = std::floor((view->Size.x - wide) * 0.5f);
+        const float button_high = ui::px(48), words_high = ui::text_size(text.c_str(), ui::Font::Regular, 18.0f, wide).y;
+        const float room = view->Size.y - ui::px(64) - ui::px(26 + 20 + 28) - button_high;
+        const float shown = std::min(words_high + ui::px(4), room);
+        ImGui::SetCursorPos(ImVec2(left, std::max(ui::px(32), std::floor((room - shown) * 0.5f))));
+        ImGui::BeginGroup();
+        ui::text(title.c_str(), ui::Font::Semibold, 26.0f, ui::palette().text);
+        ui::gap(20);
+        ImGui::BeginChild("##words", ImVec2(wide, shown), ImGuiChildFlags_None, ImGuiWindowFlags_NoNav);
+        ui::text(text.c_str(), ui::Font::Regular, 18.0f, ui::palette().text, wide);
+        ImGui::EndChild();
+        ui::gap(28);
+        for (size_t n = 0; n < buttons.size(); n++) {
+            if (n) {
+                ImGui::SameLine(0.0f, ui::px(10));
+            }
+            if (ui::button((buttons[n] + "###" + std::to_string(n)).c_str(), n ? ui::Kind::Secondary : ui::Kind::Primary, 170.0f, true, 48.0f) && chosen < 0) {
+                chosen = static_cast<int>(n);
+            }
+            if (n == 0 && frames < 3) {
+                ui::focus_item();
+            }
+        }
+        ImGui::EndGroup();
+        ImGui::End();
+        const bool swapped = io.ConfigNavSwapGamepadButtons;
+        if (chosen < 0 && (ImGui::IsKeyPressed(ImGuiKey_Escape, false) || ImGui::IsKeyPressed(swapped ? ImGuiKey_GamepadFaceDown : ImGuiKey_GamepadFaceRight, false))) {
+            chosen = static_cast<int>(buttons.size()) - 1;
+        }
+        bool down = false;
+        for (ImGuiKey key : {ImGuiKey_GamepadFaceDown, ImGuiKey_GamepadFaceRight, ImGuiKey_GamepadStart, ImGuiKey_Escape, ImGuiKey_Enter, ImGuiKey_Space}) {
+            down = down || ImGui::IsKeyDown(key);
+        }
+        let_go = let_go || (chosen >= 0 && !down);
+        render(renderer);
+        SDL_RenderPresent(renderer);
+        frames++;
+    }
+    if (test) {
+        std::fprintf(stderr, "message screen: %s\n", buttons[static_cast<size_t>(chosen)].c_str());
+    }
+    ImGui_ImplSDLRenderer3_Shutdown();
+    ImGui_ImplSDL3_Shutdown();
+    ImGui::DestroyContext(own);
+    SDL_DestroyRenderer(renderer);
+    SDL_DestroyWindow(window);
+    ImGui::SetCurrentContext(before);
+    if (before) {
+        ui::apply_style(scale_before);
+        fonts();
+        ui::request_frames(3);
+    }
+    SDL_QuitSubSystem(SDL_INIT_VIDEO | SDL_INIT_GAMEPAD);
+    return chosen;
+}
 
 int main(int argc, char** argv) {
 #ifdef _WIN32
@@ -424,6 +579,12 @@ int main(int argc, char** argv) {
             big_picture = true;
         }
     }
+    if (!screenshot_prefix.empty()) {
+        g_picture = screenshot_prefix;
+        g_press = press;
+        g_width = width;
+        g_height = height;
+    }
     recomp::UseSystemProxy();  // (Windows' proxy, for the curl the launcher and the game start: proxy.h)
     SDL_SetAppMetadata(LAUNCHER_GAME_NAME, "0.1", LAUNCHER_APP_ID ".launcher");
     const bool first = portable_is_new();  // (before a port's front may write there)
@@ -434,6 +595,15 @@ int main(int argc, char** argv) {
         SDL_Quit();
         return 1;
     }
+#if defined(__linux__) && !defined(__ANDROID__)
+    // (started by Steam, as on a Steam Deck in Game Mode: the Deck's own controller through Steam Input's pad, not SDL's
+    // HIDAPI driver for it, which every 200 updates feeds the controller's watchdog with feature reports that wait on
+    // the device, about 8 ms on the main thread; spelunkomp#18. Set by hand, SDL_JOYSTICK_HIDAPI_STEAMDECK wins. A hint,
+    // not the environment: the game started from here decides for itself)
+    if ((std::getenv("SteamGameId") || std::getenv("SteamAppId")) && !std::getenv(SDL_HINT_JOYSTICK_HIDAPI_STEAMDECK)) {
+        SDL_SetHint(SDL_HINT_JOYSTICK_HIDAPI_STEAMDECK, "0");
+    }
+#endif
     if (play) {
         // Straight into the game, e.g. from a Steam shortcut in Game Mode.
         bool needs_setup = false;
@@ -444,15 +614,6 @@ int main(int argc, char** argv) {
         }
         page_id = play_id;
     }
-#if defined(__linux__) && !defined(__ANDROID__)
-    // (started by Steam, as on a Steam Deck in Game Mode: the Deck's own controller through Steam Input's pad, not SDL's
-    // HIDAPI driver for it, which every 200 updates feeds the controller's watchdog with feature reports that wait on
-    // the device, about 8 ms on the main thread; spelunkomp#18. Set by hand, SDL_JOYSTICK_HIDAPI_STEAMDECK wins. A hint,
-    // not the environment: the game started from here decides for itself)
-    if ((std::getenv("SteamGameId") || std::getenv("SteamAppId")) && !std::getenv(SDL_HINT_JOYSTICK_HIDAPI_STEAMDECK)) {
-        SDL_SetHint(SDL_HINT_JOYSTICK_HIDAPI_STEAMDECK, "0");
-    }
-#endif
     if (!SDL_Init(SDL_INIT_VIDEO | SDL_INIT_GAMEPAD)) {
         SDL_ShowSimpleMessageBox(SDL_MESSAGEBOX_ERROR, LAUNCHER_GAME_NAME, SDL_GetError(), nullptr);
         return 1;
@@ -700,6 +861,11 @@ int main(int argc, char** argv) {
             }
         }
         SDL_RenderPresent(renderer);
+        if (!app.left_message_.empty()) {  // (a game's last words, in Game Mode: message_box.h)
+            const std::string left = std::move(app.left_message_);
+            app.left_message_.clear();
+            launcher::message_screen(app.left_message_title_, left, {recomp::Tr("Close")});
+        }
     }
     ImGui_ImplSDLRenderer3_Shutdown();
     ImGui_ImplSDL3_Shutdown();

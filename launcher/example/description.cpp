@@ -70,7 +70,7 @@ const launcher::Description &launcher::describe() {
         d.file_heading = "GAME FILE";
         d.file_intro = "Choose your own copy of the game. It stays where it is: the launcher only reads it.";
         d.file_empty = "No game file chosen. Drop it on this window or choose it.";
-        d.file_not_set_up = "The game isn't set up yet. Open the launcher (without --play) once to choose your game file.";
+        d.file_not_set_up = "No game file yet. Open the launcher and choose it.";
         d.file_filter = {"Game file", "*"};
         d.file_key = "file";
         d.check = check;

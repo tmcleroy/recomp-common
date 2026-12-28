@@ -9,6 +9,9 @@ a minor version. A port's copy only changes when it runs `tools/sync-common.sh`.
   gamepad there, so every button that opened one uses the launcher's own browser. It starts from places (the games' folders, home, drives and
   cards); Back goes up, and closes it from the places. `launcher::open_outside` shows a folder's path or a page's address there, and is
   `SDL_OpenURL` elsewhere. `RECOMP_GAME_MODE=1` turns it on for a test.
+- **Messages in Game Mode** (`src/message_box.h`, `launcher::message_screen`): a gamepad can't close the system's message box there, so the
+  launcher shows its own screen: why a game started straight from a Steam shortcut stopped, and the launcher's other questions and errors. A
+  game that calls `recomp::ShowMessage` just before it ends has its words shown there too, in place of its own box.
 - **Launcher: Download covers** brings back the covers that were cleared and says what came of it. An address that doesn't answer no longer
   stops the others; three in a row do.
 - **Launcher: a game's page stays that game's while the ROM sets are checked.** A collection's page was a row's number, and each set that

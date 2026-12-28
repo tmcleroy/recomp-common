@@ -121,6 +121,8 @@ public:
     bool ready_for_keys() const;
     // A window the player sees (not pictures for a test): with a gamepad connected the ring shows from the start
     void set_interactive();
+    // What a game that ended left for its player (Game Mode: take_message), with its name, for main.cpp to show between two frames
+    std::string left_message_, left_message_title_;
     // While a key or a button is being chosen for an action (and until that button is let go), and while
     // the game runs (its gamepad is the game's), the arrow keys and the gamepad do not move the ring:
     // main.cpp switches them off for those frames. (A collection's launcher, whose games can run several at

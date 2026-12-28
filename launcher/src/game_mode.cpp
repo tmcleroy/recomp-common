@@ -45,6 +45,21 @@ std::vector<Place> drives() {
 #endif
 }
 
+std::string take_message(const std::filesystem::path& folder) {
+    const std::filesystem::path file = message_file(folder);
+    std::stringstream text;
+    {
+        std::ifstream in(file, std::ios::binary);
+        if (!in) {
+            return std::string();
+        }
+        text << in.rdbuf();
+    }
+    std::error_code error;
+    std::filesystem::remove(file, error);
+    return text.str();
+}
+
 namespace {
 std::string g_outside;  // (the address to say, until it is closed)
 bool g_outside_open = false;

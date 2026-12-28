@@ -32,6 +32,16 @@ inline bool game_mode() {
 #endif
 }
 
+// A message in Game Mode, in place of the system's box, which a gamepad can't close there: a screen of the launcher's own, closed
+// with a gamepad, a key or the mouse. The button pressed (0: the first); Back is the last. -1: no window could be made (main.cpp)
+int message_screen(const std::string& title, const std::string& text, const std::vector<std::string>& buttons);
+
+// The words a game left for its player (message_box.h): the file they are in, and what it says ("": nothing; it is then gone)
+inline std::filesystem::path message_file(const std::filesystem::path& folder) {
+    return folder / "message.txt";
+}
+std::string take_message(const std::filesystem::path& folder);
+
 // Where the browser starts from: a name and a folder
 struct Place {
     std::string name;
