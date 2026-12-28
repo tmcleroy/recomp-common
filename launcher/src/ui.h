@@ -61,6 +61,9 @@ float scale();
 float px(float value);
 
 void begin_frame(float delta);
+void row_label(const char* label);
+void describe_item(const char* label);
+void announce_focus(bool in_front);
 bool animating();
 void request_frames(int count);
 float animate(ImGuiID id, float target, float rate = 16.0f);

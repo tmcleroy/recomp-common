@@ -5,6 +5,12 @@
 // Part of recomp-common (https://github.com/tmcleroy/recomp-common); see THIRD_PARTY_NOTICES.md.
 #include "ui.h"
 
+#ifdef LAUNCHER_DBUS
+#include <cstdlib>
+#include <dbus/dbus.h>
+#include "announcement.h"
+#endif
+
 #include <algorithm>
 #include <cctype>
 #include <cmath>
@@ -202,7 +208,64 @@ void load_fonts() {
     add_font(1, "font_semibold");
 }
 
+#ifdef LAUNCHER_DBUS
+static Announcement focus;
+static const char* row_name = nullptr;
+
+static void describe(ImGuiID id, const char* value, const char* state = nullptr) {
+    if (!id || id != GImGui->NavId || !focus_shown()) return;
+    focus.id = id;
+    focus.words = row_name ? recomp::Tr(row_name) : "";
+    for (const char* part : {value, state}) {
+        if (!part || !*part || focus.words == part) continue;
+        if (!focus.words.empty()) focus.words += ", ";
+        focus.words += part;
+    }
+}
+
+void row_label(const char* label) {
+    row_name = label;
+}
+
+void announce_focus(bool in_front) {
+    static Announcement last;
+    if (!in_front || focus.id != GImGui->NavId) focus = {};
+    if (!last.changed(focus.id, focus.words)) return;
+
+    // Linda and Orca expose the same API. Never start a reader or wait for it to speak.
+    if (!std::getenv("DBUS_SESSION_BUS_ADDRESS") || !dbus_validate_utf8(focus.words.c_str(), nullptr)) return;
+    DBusConnection* bus = dbus_bus_get(DBUS_BUS_SESSION, nullptr);
+    if (!bus) return;
+    dbus_connection_set_exit_on_disconnect(bus, false);
+    DBusMessage* call = dbus_message_new_method_call("org.gnome.Orca1.Service", "/org/gnome/Orca1/Service",
+                                                     "org.gnome.Orca1.Service", "PresentMessage");
+    if (call) {
+        dbus_message_set_auto_start(call, false);
+        dbus_message_set_no_reply(call, true);
+        const char* text = focus.words.c_str();
+        if (dbus_message_append_args(call, DBUS_TYPE_STRING, &text, DBUS_TYPE_INVALID)) {
+            dbus_connection_send(bus, call, nullptr);
+            dbus_connection_flush(bus);
+        }
+        dbus_message_unref(call);
+    }
+    dbus_connection_unref(bus);
+}
+#else
+static void describe(ImGuiID, const char*, const char* = nullptr) {}
+void row_label(const char*) {}
+void announce_focus(bool) {}
+#endif
+
+void describe_item(const char* label) {
+    describe(ImGui::GetItemID(), label);
+}
+
 void begin_frame(float delta) {
+#ifdef LAUNCHER_DBUS
+    focus.id = 0;
+    focus.words.clear();
+#endif
     g_delta = std::min(delta, 0.1f);
     g_focus_next = false;
     g_animating = g_frames > 0;
@@ -394,6 +457,7 @@ bool link(const char* id, const char* label, float value_size) {
     const ImVec2 box = size + ImVec2(px(4), px(6));
     ImGui::PushID(id);
     const bool pressed = ImGui::InvisibleButton("##link", box, ImGuiButtonFlags_EnableNav);
+    describe_item(Tr(label));
     ImGui::PopID();
     const bool hovered = ImGui::IsItemHovered();
     const bool focused = ImGui::IsItemFocused() && focus_shown();
@@ -467,6 +531,7 @@ bool button(const char* label, Kind kind, float width, bool enabled, float heigh
     ImVec2 at(std::round(rect.Min.x + (box.x - label_size.x) * 0.5f), std::round(rect.Min.y + (box.y - label_size.y) * 0.5f));
     window->DrawList->AddText(at, fade(ink, alpha), label, end);
     pop_font();
+    describe(id, label);
     focus_ring(rect, id, box.y * 0.5f, false, on_notice ? IM_COL32(255, 255, 255, 255) : 0);
     return pressed;
 }
@@ -490,6 +555,7 @@ bool toggle(const char* id_text, bool value) {
     ImU32 knob_off = g_dark ? p.text : IM_COL32(255, 255, 255, 255);
     window->DrawList->AddCircleFilled(center + ImVec2(0, px(1)), radius, IM_COL32(0, 0, 0, 30), 32);
     window->DrawList->AddCircleFilled(center, radius, mix(knob_off, p.background, on), 32);
+    describe(id, Tr(value ? "On" : "Off"));
     focus_ring(rect, id, box.y * 0.5f);
     return pressed;
 }
@@ -562,6 +628,7 @@ bool slider(const char* id_text, int& value, int lo, int hi, int step, float wid
     window->DrawList->AddText(ImVec2(rect.Max.x - words.x, std::round(y - words.y * 0.5f)), p.text, shown);
     pop_font();
     focus_ring(rect, id, box.y * 0.5f);
+    describe(id, shown);
     return value != before;
 }
 
@@ -588,6 +655,7 @@ bool check_box(const char* id_text, const char* label, bool value, ImU32 ink) {
     push_font(Font::Regular, size::kBody);
     window->DrawList->AddText(ImVec2(end.x + px(8), std::round(rect.GetCenter().y - words.y * 0.5f)), ink, Tr(label));
     pop_font();
+    describe(id, Tr(label), Tr(value ? "On" : "Off"));
     focus_ring(rect, id, px(6), false, IM_COL32(255, 255, 255, 255));
     return pressed;
 }
@@ -641,6 +709,7 @@ bool dropdown(const char* id_text, const std::vector<std::string>& labels, int& 
     float line = ImGui::GetFontSize();
     window->DrawList->AddText(ImVec2(rect.Min.x + px(14), std::round(rect.Min.y + (box.y - line) * 0.5f)), p.text, current);
     pop_font();
+    describe(id, current);
     chevron(ImVec2(rect.Max.x - px(18), rect.Min.y + box.y * 0.5f), px(8), p.secondary, true);
     focus_ring(rect, id, px(10));
     // A long list (the games of a collection, the countries) gets a field at its top that narrows it to the labels
@@ -819,6 +888,7 @@ bool search_box(const char* id_text, char* buffer, size_t size, const char* hint
     }
     ImGui::PopStyleColor(4);
     pop_font();
+    describe(id, Tr(hint));
     focus_ring(rect, id, px(10));
     if (buffer[0] != '\0') {
         ImRect clear(ImVec2(rect.Max.x - px(34), rect.Min.y), rect.Max);
@@ -870,6 +940,7 @@ bool text_field(const char* id_text, char* buffer, size_t size, const char* hint
     }
     ImGui::PopStyleColor(4);
     pop_font();
+    describe(id, Tr(hint));
     focus_ring(rect, id, px(10));
     ImGui::SetCursorScreenPos(origin);
     ImGui::ItemSize(rect);
@@ -909,6 +980,7 @@ bool nav_item(const char* label, bool active, float width, bool reachable, float
             window->DrawList->AddLine(points[i], points[i + 1], mix(p.tertiary, p.secondary, on), std::max(1.0f, px(1.5f)));
         }
     }
+    describe(id, Tr(label));
     focus_ring(rect, id, px(10), true);
     return pressed;
 }
@@ -929,6 +1001,7 @@ bool list_item(const char* label, bool active, float width) {
     float line = ImGui::GetFontSize();
     window->DrawList->AddText(ImVec2(rect.Min.x + px(12), std::round(rect.Min.y + (box.y - line) * 0.5f)), p.text, Tr(label));
     pop_font();
+    describe(id, Tr(label));
     focus_ring(rect, id, px(8), true);
     return pressed;
 }
@@ -951,6 +1024,7 @@ bool key_chip(const char* id_text, const char* label, bool capturing, float widt
     push_font(Font::Regular, size::kDetail + 0.5f);
     float line = ImGui::GetFontSize();
     ImVec2 at(rect.Min.x + px(12), std::round(rect.Min.y + (box.y - line) * 0.5f));
+    describe(id, Tr(label));
     ImVec4 clip(rect.Min.x, rect.Min.y, rect.Max.x - px(8), rect.Max.y);
     window->DrawList->AddText(nullptr, 0.0f, at, capturing ? p.accent : p.text, Tr(label), nullptr, 0.0f, &clip);
     pop_font();

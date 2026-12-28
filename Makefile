@@ -164,7 +164,7 @@ own-pictures-test:
 	@mkdir -p $(B)
 	$(CXX) $(CXXFLAGS) -std=c++20 -fsanitize=address,undefined -isystem $(STB) $(shell pkg-config --cflags sdl3) tests/own_pictures_test.cpp $(shell pkg-config --libs sdl3) -o $(B)/own_pictures_test
 	@$(B)/own_pictures_test
-$(B)/layout_test: tests/layout_test.cpp src/menu_layout.h src/menu.cpp src/menu.h
+$(B)/layout_test: tests/layout_test.cpp launcher/src/announcement.h src/menu_layout.h src/menu.cpp src/menu.h
 	@mkdir -p $(B)
 	$(CXX) $(CXXFLAGS) -fsanitize=address,undefined tests/layout_test.cpp src/menu.cpp -o $@
 

@@ -72,6 +72,7 @@ void row_more(float width, const char* label, const char* detail, float control_
     more(text_width);
     ImGui::EndGroup();
     float bottom = ImGui::GetItemRectMax().y + px(14);
+    ui::row_label(label);
     if (under) {
         ImGui::SetCursorScreenPos(ImVec2(top.x + pad, bottom - px(2)));
         control();
@@ -81,6 +82,7 @@ void row_more(float width, const char* label, const char* detail, float control_
         ImGui::SetCursorScreenPos(ImVec2(top.x + width - pad - px(control_width), top.y + std::round((height - px(control_height)) * 0.5f)));
         control();
     }
+    ui::row_label(nullptr);
     ImGui::SetCursorScreenPos(ImVec2(top.x, bottom));
     ImGui::Dummy(ImVec2(width, 0));
 }

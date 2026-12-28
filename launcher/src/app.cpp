@@ -3832,6 +3832,7 @@ void App::close_button(ImVec2 at, ImVec2 cell, bool reachable) {
     }
     const bool hovered = ImGui::IsItemHovered();
     const bool focused = ImGui::IsItemFocused() && ui::focus_shown();
+    ui::describe_item(Tr("Close"));
     close_focused_ = ImGui::IsItemFocused();
     const ImVec2 mid = at + ImVec2(cell.x / 2, cell.y / 2);
     const ImVec2 half(px(16), px(16));
@@ -9824,6 +9825,7 @@ void App::top_bar(float width) {
             ui::focus_item();  // (Back from a page: onto its tab, as the Sidebar layout's rows)
             focus_sidebar_ = false;
         }
+        ui::describe_item(Tr(label.c_str()));
         if (pressed && page_ != i) {
             page_ = i;
         }
@@ -9858,6 +9860,7 @@ void App::top_bar(float width) {
         if (big_at.x > x + px(16)) {
             ImGui::SetCursorScreenPos(big_at);
             const bool pressed = ImGui::InvisibleButton("##big-picture", big_size, ImGuiButtonFlags_EnableNav);
+            ui::describe_item(big);
             const bool hovered = ImGui::IsItemHovered();
             list->AddRectFilled(big_at, big_at + big_size, hovered ? p.control_hover : p.control, px(8));
             if (ImGui::IsItemFocused() && ui::focus_shown()) {
@@ -9886,6 +9889,7 @@ void App::top_bar(float width) {
     if (prefs_.get("launcher", "power_menu") == "1" && at.x > x + px(16)) {
         ImGui::SetCursorScreenPos(at);
         const bool pressed = ImGui::InvisibleButton("##top-shutdown", size, ImGuiButtonFlags_EnableNav);
+        ui::describe_item(label);
         const bool hovered = ImGui::IsItemHovered();
         const bool focused = ImGui::IsItemFocused() && ui::focus_shown();
         list->AddRectFilled(at, at + size, armed ? p.danger : hovered ? p.control_hover : p.control, px(8));

@@ -2,6 +2,7 @@
 // Copyright (C) 2026 Tommy McLeroy. Part of recomp-common: https://github.com/tmcleroy/recomp-common
 // The standard layout (menu_layout.h): the first page's groups, the pages put where they belong, the speeds.
 #include "menu_layout.h"
+#include "../launcher/src/announcement.h"
 
 #include <cstdio>
 #include <cstdlib>
@@ -28,6 +29,13 @@ namespace {
 } // namespace
 
 int main() {
+    ui::Announcement last;
+    CHECK(last.changed(1, "Sound, On"));
+    CHECK(!last.changed(1, "Sound, On"));
+    CHECK(last.changed(1, "Sound, Off"));
+    CHECK(last.changed(2, "Sound, Off"));
+    CHECK(!last.changed(0, ""));
+    CHECK(last.changed(2, "Sound, Off"));
     MenuConfig c;
     c.features = {{layout::kCheats, "Infinite time", ""}, {layout::kTraining, "Hit boxes", ""}, {layout::kDummy, "Guards", ""},
                   {layout::kDisplay, "Shader", "", {"Off", "CRT"}}};

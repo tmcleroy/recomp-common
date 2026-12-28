@@ -583,6 +583,7 @@ int main(int argc, char** argv) {
             }
         }
         app.frame();
+        ui::announce_focus(in_front && screenshot_prefix.empty());
         render(renderer);
         if (pressing && !press.empty()) {
             shot_frames++;

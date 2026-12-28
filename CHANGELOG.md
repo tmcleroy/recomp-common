@@ -5,6 +5,8 @@ a minor version. A port's copy only changes when it runs `tools/sync-common.sh`.
 
 ## Unreleased
 
+- On Linux, the launcher announces keyboard and gamepad focus and changes to settings through a running Linda or Orca screen reader when built with dbus-1 development files.
+
 - **Launcher: no IP address is shown unless the player asks** (`Online::address_feature`): this machine's address on the
   Host row, those of the matches on the network and the one last joined stay off the screen, which players stream. Show IP
   addresses, off at first, brings them back: a switch of the launcher's with the online settings, or, where a port names
