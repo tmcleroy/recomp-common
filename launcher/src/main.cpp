@@ -9,7 +9,8 @@
 //   <id>-launcher --screenshot PREFIX --press KEYS     (one picture, PREFIX.png, after KEYS are pressed one
 //                                                       by one: u d l r arrow keys, e Enter, s Space, x Esc;
 //                                                       of a gamepad made for the test: U D L R the d-pad,
-//                                                       A B the buttons, [ ] the shoulders; 0-9 that page;
+//                                                       A B X Y the buttons, [ ] the shoulders; 0-9 that page;
+//                                                       b Backspace;
 //                                                       !] first: that one held since before the launcher;
 //                                                       . a wait; f Ctrl+F; "text" typed; the mouse:
 //                                                       @X,Y; moved there (in the window), ( and ) its
@@ -195,7 +196,7 @@ struct Presser {
     SDL_Joystick* pad = nullptr;
 
     void start(const std::string& keys) {
-        if (keys.find_first_of("UDLRAB[]^v<>") == std::string::npos) {
+        if (keys.find_first_of("UDLRABXY[]^v<>") == std::string::npos) {
             return;
         }
         // (a window that is not shown is never the one in front, and a gamepad is otherwise heard only there)
@@ -252,12 +253,13 @@ struct Presser {
             SDL_Keycode keycode;
         } kKeys[] = {{'u', SDL_SCANCODE_UP, SDLK_UP},         {'d', SDL_SCANCODE_DOWN, SDLK_DOWN},   {'l', SDL_SCANCODE_LEFT, SDLK_LEFT},
                      {'r', SDL_SCANCODE_RIGHT, SDLK_RIGHT},   {'e', SDL_SCANCODE_RETURN, SDLK_RETURN}, {'s', SDL_SCANCODE_SPACE, SDLK_SPACE},
-                     {'x', SDL_SCANCODE_ESCAPE, SDLK_ESCAPE}, {'f', SDL_SCANCODE_F, SDLK_F}};
+                     {'x', SDL_SCANCODE_ESCAPE, SDLK_ESCAPE}, {'f', SDL_SCANCODE_F, SDLK_F},     {'b', SDL_SCANCODE_BACKSPACE, SDLK_BACKSPACE}};
         static const struct {
             char key;
             SDL_GamepadButton button;
         } kButtons[] = {{'U', SDL_GAMEPAD_BUTTON_DPAD_UP},   {'D', SDL_GAMEPAD_BUTTON_DPAD_DOWN},    {'L', SDL_GAMEPAD_BUTTON_DPAD_LEFT},
                         {'R', SDL_GAMEPAD_BUTTON_DPAD_RIGHT}, {'A', SDL_GAMEPAD_BUTTON_SOUTH},        {'B', SDL_GAMEPAD_BUTTON_EAST},
+                        {'X', SDL_GAMEPAD_BUTTON_WEST},       {'Y', SDL_GAMEPAD_BUTTON_NORTH},
                         {'[', SDL_GAMEPAD_BUTTON_LEFT_SHOULDER}, {']', SDL_GAMEPAD_BUTTON_RIGHT_SHOULDER}};
         for (const auto& known : kKeys) {
             if (known.key == key) {
@@ -611,7 +613,7 @@ int main(int argc, char** argv) {
             }
             if (event.type == SDL_EVENT_SYSTEM_THEME_CHANGED) {
                 ui::set_dark(system_dark());
-                ui::apply_style(content_scale(window) * app.ui_scale());
+                ui::apply_style(app.scale_on(content_scale(window)));
             }
             ui::request_frames(3);
         }
@@ -622,7 +624,7 @@ int main(int argc, char** argv) {
         }
         // (display scale or the player's Text and UI scale setting changed: re-apply before ImGui::NewFrame so it takes effect immediately)
         {
-            const float asked = content_scale(window) * app.ui_scale();
+            const float asked = app.scale_on(content_scale(window));
             if (std::fabs(asked - ui::scale()) > 0.001f) {
                 ui::apply_style(asked);
                 ui::load_fonts();

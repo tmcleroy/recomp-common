@@ -140,6 +140,9 @@ public:
     // Text and UI scale multiplier chosen on the Settings page ([launcher] ui_scale); main.cpp multiplies the
     // display's content scale by it before each frame so changes apply immediately.
     float ui_scale() const { return ui_scale_; }
+    // The scale to draw at on a display of this content scale: that times the player's, or the one a front end's Big
+    // Picture goes by (its screen's height: it is read from across a room)
+    float scale_on(float content) const { return big_picture_.on && big_picture_.scale > 0.0f ? big_picture_.scale : content * ui_scale_; }
 
 private:
     // Big Picture's: what is shown and how it is moved through
@@ -160,6 +163,8 @@ private:
         std::string id;                // the game shown ([big_picture] game)
         unsigned held = 0;             // (the gamepads' directions held, and when they next repeat)
         bool pad = false;              // (a gamepad was used last, not the keyboard)
+        SDL_JoystickID pad_id = 0;     // (which)
+        float scale = 0;               // (a front end's: what everything is drawn at there; 0: as the launcher's pages)
         float turned = 0;              // (a front end's: the wheel turned less than a game's worth so far)
         Uint64 repeat_at = 0;
         std::map<std::filesystem::path, BigPicturePicture> pictures;

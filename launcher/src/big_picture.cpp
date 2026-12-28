@@ -33,7 +33,7 @@ namespace {
 constexpr Uint64 kRepeatFirst = 380;  // ms a direction is held before it repeats, then every kRepeatNext
 constexpr Uint64 kRepeatNext = 110;
 
-enum : unsigned { kLeft = 1, kRight = 2, kUp = 4, kDown = 8 };
+enum : unsigned { kLeft = 1, kRight = 2, kUp = 4, kDown = 8, kFastBack = 16, kFastOn = 32 };
 
 ImTextureRef ref(SDL_Texture* texture) { return ImTextureRef(static_cast<ImTextureID>(reinterpret_cast<intptr_t>(texture))); }
 
@@ -178,6 +178,7 @@ void App::close_big_picture() {
         return;
     }
     big_picture_.on = false;
+    big_picture_.scale = 0.0f;
     stop_live_picture();
     big_picture_.clip.close();
     if (interactive_ && !big_picture_.was_full_screen) {
@@ -210,9 +211,15 @@ size_t App::big_picture_version(const BigPictureGame& game) const {
 
 void App::big_picture_move(int games_by, int versions_by) {
 #ifdef LAUNCHER_FRONT
-    launcher::Front::big_picture_move(*this, games_by, versions_by);
-    return;
-#endif
+    using Do = launcher::Front::Do;
+    big_picture_.chosen_at = SDL_GetTicks();
+    for (; games_by; games_by += games_by < 0 ? 1 : -1) {
+        launcher::Front::big_picture_do(*this, games_by < 0 ? Do::Left : Do::Right);
+    }
+    for (; versions_by; versions_by += versions_by < 0 ? 1 : -1) {
+        launcher::Front::big_picture_do(*this, versions_by < 0 ? Do::Up : Do::Down);
+    }
+#else
     big_picture_.chosen_at = SDL_GetTicks();
     const std::vector<BigPictureGame> games = big_picture_games();
     if (games.empty()) {
@@ -235,13 +242,13 @@ void App::big_picture_move(int games_by, int versions_by) {
         prefs_.set("games", "version." + slots_[games[at].base]->id, slots_[next]->id);
         prefs_.save();
     }
+#endif
 }
 
 void App::big_picture_play() {
 #ifdef LAUNCHER_FRONT
-    launcher::Front::big_picture_play(*this);
-    return;
-#endif
+    launcher::Front::big_picture_do(*this, launcher::Front::Do::Accept);
+#else
     const std::vector<BigPictureGame> games = big_picture_games();
     if (games.empty()) {
         return;
@@ -251,6 +258,7 @@ void App::big_picture_play() {
         stop_live_picture();  // (one copy of the game at a time: its settings and saves)
         play(which, {}, true);
     }
+#endif
 }
 
 // The player's own keys and buttons for player 1's directions and first two buttons (the port's table names them up,
@@ -274,15 +282,123 @@ int App::big_picture_action(SDL_Scancode key, int button) const {
     return -1;
 }
 
+#ifdef LAUNCHER_FRONT
+// A front end's: each key and button by its name in Front::Do (the directions are looked at as held: big_picture_pads)
+bool App::big_picture_event(const SDL_Event& event) {
+    using Front = launcher::Front;
+    using Do = Front::Do;
+    if (!big_picture_.on) {
+        return false;
+    }
+    if (event.type == SDL_EVENT_KEY_DOWN || event.type == SDL_EVENT_GAMEPAD_BUTTON_DOWN) {
+        big_picture_.pad = event.type == SDL_EVENT_GAMEPAD_BUTTON_DOWN;
+        big_picture_.pad_id = big_picture_.pad ? event.gbutton.which : big_picture_.pad_id;
+    }
+    const Front::Keys keys = Front::big_picture_keys(*this);
+    if (keys == Front::Keys::Page) {
+        return false;
+    }
+    const bool typing = keys == Front::Keys::Text;
+    const auto send = [&](Do control, int what = 0) {
+        Front::big_picture_do(*this, control, what);
+        return true;
+    };
+    // (the player's own for a direction or a button)
+    const auto own = [&](int action) {
+        switch (action) {
+            case kBigLeft: return send(Do::Left);
+            case kBigRight: return send(Do::Right);
+            case kBigUp: return send(Do::Up);
+            case kBigDown: return send(Do::Down);
+            case kBigPlay: return send(Do::Accept);
+            case kBigVersion: return send(Do::Back);
+            default: return true;
+        }
+    };
+    if (event.type == SDL_EVENT_KEY_DOWN) {
+        const SDL_Scancode key = event.key.scancode;
+        const bool command = (event.key.mod & (SDL_KMOD_CTRL | SDL_KMOD_GUI)) != 0;
+        if ((key == SDL_SCANCODE_RETURN && (event.key.mod & SDL_KMOD_ALT)) || key == SDL_SCANCODE_F11) {
+            return false;  // (full screen, as anywhere)
+        }
+        if (command) {
+            return event.key.key == SDLK_F || event.key.key == SDLK_K ? send(Do::Search) : false;
+        }
+        switch (key) {
+            case SDL_SCANCODE_LEFT: return send(Do::Left);
+            case SDL_SCANCODE_RIGHT: return send(Do::Right);
+            case SDL_SCANCODE_UP: return send(Do::Up);
+            case SDL_SCANCODE_DOWN: return send(Do::Down);
+            case SDL_SCANCODE_PAGEUP: return send(Do::LettersBack);
+            case SDL_SCANCODE_PAGEDOWN: return send(Do::LettersOn);
+            case SDL_SCANCODE_HOME: return send(Do::First);
+            case SDL_SCANCODE_END: return send(Do::Last);
+            case SDL_SCANCODE_BACKSPACE: return send(Do::Erase);
+            default: break;
+        }
+        if (typing && event.key.key >= SDLK_SPACE && event.key.key < SDLK_DELETE) {
+            // (none where the window gets its text too)
+            return SDL_TextInputActive(window_) ? true : send(Do::Type, static_cast<int>(event.key.key));
+        }
+        if (event.key.repeat) {
+            return true;
+        }
+        switch (key) {
+            case SDL_SCANCODE_ESCAPE:
+            case SDL_SCANCODE_AC_BACK: return send(Do::Back);
+            case SDL_SCANCODE_RETURN:
+            case SDL_SCANCODE_KP_ENTER: return send(typing ? Do::Start : Do::Accept);
+            case SDL_SCANCODE_SPACE: return send(Do::Accept);
+            case SDL_SCANCODE_TAB: return send(Do::Filter);
+            default: return own(big_picture_action(key, -1));
+        }
+    }
+    if (event.type == SDL_EVENT_TEXT_INPUT) {
+        for (const char* at = event.text.text; typing && at && *at; at++) {
+            if (*at >= ' ' && *at < 127) {
+                send(Do::Type, *at);
+            }
+        }
+        return true;
+    }
+    if (event.type == SDL_EVENT_GAMEPAD_BUTTON_DOWN) {
+        if (!launcher::held_at_start().plays(event.gbutton.which, event.gbutton.button, true, SDL_GetTicks())) {
+            return true;
+        }
+        switch (event.gbutton.button) {
+            case SDL_GAMEPAD_BUTTON_DPAD_LEFT:
+            case SDL_GAMEPAD_BUTTON_DPAD_RIGHT:
+            case SDL_GAMEPAD_BUTTON_DPAD_UP:
+            case SDL_GAMEPAD_BUTTON_DPAD_DOWN: return true;
+            case SDL_GAMEPAD_BUTTON_SOUTH: return send(Do::Accept);
+            case SDL_GAMEPAD_BUTTON_EAST:
+            case SDL_GAMEPAD_BUTTON_BACK: return send(Do::Back);
+            case SDL_GAMEPAD_BUTTON_WEST: return send(Do::West);
+            case SDL_GAMEPAD_BUTTON_NORTH: return send(Do::North);
+            case SDL_GAMEPAD_BUTTON_START: return send(Do::Start);
+            case SDL_GAMEPAD_BUTTON_LEFT_SHOULDER: return send(Do::LettersBack);
+            case SDL_GAMEPAD_BUTTON_RIGHT_SHOULDER: return send(Do::LettersOn);
+            default: break;
+        }
+        const int action = big_picture_action(SDL_SCANCODE_UNKNOWN, event.gbutton.button);
+        return action == kBigPlay || action == kBigVersion ? own(action) : true;
+    }
+    if (event.type == SDL_EVENT_MOUSE_WHEEL) {
+        // (a trackpad's small turns add up to a game)
+        big_picture_.turned += std::clamp(event.wheel.y != 0 ? -event.wheel.y : event.wheel.x, -3.0f, 3.0f);
+        if (const int by = static_cast<int>(big_picture_.turned)) {
+            big_picture_.turned -= static_cast<float>(by);
+            send(Do::Along, by);
+        }
+        return true;
+    }
+    return event.type == SDL_EVENT_KEY_UP;
+}
+#else
 bool App::big_picture_event(const SDL_Event& event) {
     if (!big_picture_.on) {
         return false;
     }
-#ifdef LAUNCHER_FRONT
-    constexpr bool kFront = true;  // (B is Back there, the shoulder buttons go ten games along)
-#else
-    constexpr bool kFront = false;
-#endif
     if (event.type == SDL_EVENT_KEY_DOWN || event.type == SDL_EVENT_GAMEPAD_BUTTON_DOWN) {
         big_picture_.pad = event.type == SDL_EVENT_GAMEPAD_BUTTON_DOWN;
     }
@@ -297,11 +413,6 @@ bool App::big_picture_event(const SDL_Event& event) {
         }
         if ((key == SDL_SCANCODE_RETURN && (event.key.mod & SDL_KMOD_ALT)) || key == SDL_SCANCODE_F11) {
             return false;  // (full screen, as anywhere)
-        }
-        if (kFront && (key == SDL_SCANCODE_PAGEUP || key == SDL_SCANCODE_PAGEDOWN || key == SDL_SCANCODE_HOME || key == SDL_SCANCODE_END)) {
-            constexpr int kAll = 1 << 20;
-            big_picture_move(key == SDL_SCANCODE_PAGEUP ? -10 : key == SDL_SCANCODE_PAGEDOWN ? 10 : key == SDL_SCANCODE_HOME ? -kAll : kAll, 0);
-            return true;
         }
         switch (key) {
             case SDL_SCANCODE_LEFT: action = kBigLeft; break;
@@ -321,14 +432,6 @@ bool App::big_picture_event(const SDL_Event& event) {
             return true;
         }
         // (the directions are looked at as held, each frame: big_picture_frame)
-        if (kFront && event.gbutton.button == SDL_GAMEPAD_BUTTON_EAST) {
-            close_big_picture();
-            return true;
-        }
-        if (kFront && (event.gbutton.button == SDL_GAMEPAD_BUTTON_LEFT_SHOULDER || event.gbutton.button == SDL_GAMEPAD_BUTTON_RIGHT_SHOULDER)) {
-            big_picture_move(event.gbutton.button == SDL_GAMEPAD_BUTTON_LEFT_SHOULDER ? -10 : 10, 0);
-            return true;
-        }
         switch (event.gbutton.button) {
             case SDL_GAMEPAD_BUTTON_DPAD_LEFT:
             case SDL_GAMEPAD_BUTTON_DPAD_RIGHT:
@@ -346,13 +449,7 @@ bool App::big_picture_event(const SDL_Event& event) {
         }
     } else if (event.type == SDL_EVENT_MOUSE_WHEEL) {
         const float by = event.wheel.y != 0 ? -event.wheel.y : event.wheel.x;
-        if (kFront) {  // (a trackpad's small turns add up to a game)
-            big_picture_.turned += std::clamp(by, -3.0f, 3.0f);
-            if (const int games = static_cast<int>(big_picture_.turned)) {
-                big_picture_.turned -= static_cast<float>(games);
-                big_picture_move(games, 0);
-            }
-        } else if (by != 0) {
+        if (by != 0) {
             big_picture_move(by > 0 ? 1 : -1, 0);
         }
         return true;
@@ -372,6 +469,8 @@ bool App::big_picture_event(const SDL_Event& event) {
     }
     return true;
 }
+
+#endif
 
 // The gamepads' directions, held: one step, then more while held (the keyboard's come as its own repeats)
 void App::big_picture_pads() {
@@ -407,6 +506,11 @@ void App::big_picture_pads() {
             const std::string name = table.actions[action].name;
             held |= name == "left" ? kLeft : name == "right" ? kRight : name == "up" ? kUp : name == "down" ? kDown : 0;
         }
+#ifdef LAUNCHER_FRONT
+        held |= tilted(SDL_GAMEPAD_AXIS_LEFT_TRIGGER, true) ? kFastBack : 0;
+        held |= tilted(SDL_GAMEPAD_AXIS_RIGHT_TRIGGER, true) ? kFastOn : 0;
+        big_picture_.pad_id = held && !big_picture_.held ? ids[i] : big_picture_.pad_id;
+#endif
     }
     SDL_free(ids);
     const Uint64 now = SDL_GetTicks();
@@ -424,6 +528,10 @@ void App::big_picture_pads() {
     if (step & kRight) big_picture_move(1, 0);
     if (step & kUp) big_picture_move(0, -1);
     if (step & kDown) big_picture_move(0, 1);
+#ifdef LAUNCHER_FRONT
+    if (step & kFastBack) launcher::Front::big_picture_do(*this, launcher::Front::Do::FastBack);
+    if (step & kFastOn) launcher::Front::big_picture_do(*this, launcher::Front::Do::FastOn);
+#endif
 }
 
 // A picture for Big Picture, loaded once and again when its file changes (looked at every few seconds); its blurred

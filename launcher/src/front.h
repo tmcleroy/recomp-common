@@ -16,11 +16,23 @@ namespace launcher {
 struct Front {
     // The window's contents, each frame (what App does before drawing is done)
     static void frame(App& app);
-    // The same in Big Picture, full screen (App::open_big_picture, close_big_picture), and what its controls do, which App
-    // reads (big_picture.cpp): so many games along, so many versions of the game shown, and its Play. Back leaves it.
+    // The same in Big Picture, full screen (App::open_big_picture, close_big_picture), and its controls, the keyboard's and a
+    // gamepad's, as they are pressed or held (big_picture.cpp). What Back does is its own to say: close_big_picture leaves it.
+    enum class Do {
+        Left, Right, Up, Down, Accept, Back,
+        LettersBack, LettersOn, // (the shoulder buttons, Page Up and Down)
+        FastBack, FastOn,       // (the triggers)
+        First, Last,            // (Home and End)
+        West, North, Start,     // (those buttons)
+        Search, Filter,         // (Ctrl+F, Tab)
+        Erase, Type,            // (while it takes text: Backspace, and `what`, a character)
+        Along,                  // (the wheel: `what` games along)
+    };
     static void big_picture(App& app);
-    static void big_picture_move(App& app, int games_by, int versions_by);
-    static void big_picture_play(App& app);
+    static void big_picture_do(App& app, Do control, int what = 0);
+    // What takes the keys and buttons there: its controls; its controls and text; or Dear ImGui, for one of App's own pages
+    enum class Keys { Controls, Text, Page };
+    static Keys big_picture_keys(const App& app);
     // Its own fonts, added to ImGui's atlas: after each ui::load_fonts, which empties it
     static void fonts();
     // Before anything of the player's is read, moved or written, --play's start too: `home`, the collection's folder;

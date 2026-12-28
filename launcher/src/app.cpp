@@ -1333,7 +1333,11 @@ bool App::any_running() const {
 }
 
 bool App::navigation_paused() const {
-    if (capture_action_ >= 0 || nav_hold_ || pad_setup_on_ || big_picture_.on) {
+    bool apart = big_picture_.on;  // (its controls are not Dear ImGui's)
+#ifdef LAUNCHER_FRONT
+    apart = apart && launcher::Front::big_picture_keys(*this) != launcher::Front::Keys::Page;
+#endif
+    if (capture_action_ >= 0 || nav_hold_ || pad_setup_on_ || apart) {
         return true;
     }
     if (collection_) {
