@@ -69,11 +69,16 @@ void ScreenLetters::Begin(int columns, int lines) {
     m_lines.clear();
     m_across = m_width / static_cast<float>(std::max(1, columns));
     m_down = m_height / static_cast<float>(std::max(1, lines));
+    m_times = std::max(1.0f, static_cast<float>(lines) / 240);
+}
+
+int ScreenLetters::LineHeight(Size size) const {
+    return static_cast<int>(std::lround(static_cast<float>(Layer::LineHeight(size)) * m_times));
 }
 
 float ScreenLetters::Em(Size size) const {
     const float times = size == Size::ExtraLarge ? 2.0f : size == Size::Large ? 1.5f : 1.0f;
-    const float em = kCapital * times / m_font->capital * m_down;
+    const float em = kCapital * m_times * times / m_font->capital * m_down;
     if (m_font->dots > 0) {
         return m_font->dots * std::max(1.0f, std::round(em / m_font->dots));
     }

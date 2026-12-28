@@ -32,13 +32,14 @@ public:
     // What is written on it, taken out for a while (Take) and given back
     struct Kept {
         std::vector<Written> lines;
-        float across, down;
+        float across, down, times;
     };
-    Kept Take() { return {m_lines, m_across, m_down}; }
+    Kept Take() { return {m_lines, m_across, m_down, m_times}; }
     void Give(const Kept &kept) {
         m_lines = kept.lines;
         m_across = kept.across;
         m_down = kept.down;
+        m_times = kept.times;
     }
 
     ScreenLetters();
@@ -53,6 +54,7 @@ public:
 
     void Begin(int columns, int lines) override;
     int Width(const std::string &text, Size size) override;
+    int LineHeight(Size size) const override;
     void Line(float x, float y, Size size, text::Color colour, const std::string &text) override;
 
     // What it holds, for telling whether the layer has to be painted again
@@ -80,6 +82,7 @@ private:
     std::map<std::pair<uint32_t, int>, Letter> m_letters; // (by letter and size, in quarters of a pixel)
     std::vector<Written> m_lines;
     float m_width = 0, m_height = 0, m_across = 1, m_down = 1; // (the picture on the layer; a pixel of the game's)
+    float m_times = 1; // (a picture of more lines than 240, an upright one: the letters as much larger, as tall on the screen)
 };
 
 } // namespace recomp::overlay

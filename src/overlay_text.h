@@ -30,7 +30,7 @@ struct Layer {
     virtual void Begin(int columns, int lines) = 0; // (a picture of that size, to be written over from the start)
     virtual int Width(const std::string &text, Size size) = 0;
     virtual void Line(float x, float y, Size size, text::Color colour, const std::string &text) = 0;
-    static int LineHeight(Size size) { return size == Size::ExtraLarge ? 15 : size == Size::Large ? 12 : 8; }
+    virtual int LineHeight(Size size) const { return size == Size::ExtraLarge ? 15 : size == Size::Large ? 12 : 8; }
 };
 inline Layer *g_layer = nullptr;
 
@@ -40,7 +40,7 @@ constexpr int CharWidth(Size size) {
 }
 inline int LineHeight(Size size) {
     if (g_layer) {
-        return Layer::LineHeight(size);
+        return g_layer->LineHeight(size);
     }
     return size == Size::Small || size == Size::Medium ? 10 : 17;
 }
