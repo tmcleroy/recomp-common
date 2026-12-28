@@ -404,6 +404,7 @@ inline constexpr Entry kSpanish[] = {
     {"{} covers downloaded.", "{} carátulas descargadas."},
     {"None found for {}.", "No hay para {}."},
     {"None found for {} games.", "No hay para {} juegos."},
+    {"Some didn't download. Try again later.", "Algunas no se descargaron. Inténtalo más tarde."},
     {"You have every cover.", "Tienes todas las carátulas."},
     {"Pure plays the game exactly as it was {}. Enhanced turns on the improvements; or pick your own.", "El modo original reproduce el juego tal como era {}. Puedes activar las mejoras o elegir tus propios ajustes."},
     {"For every game that has them. Pure plays each game exactly as it was {}. Enhanced turns on the improvements; or pick your own. What only one game has is on that game's page.", "Para todos los juegos que las tienen. Puro: cada juego exactamente como era {}. Mejorado activa las mejoras; o elige las tuyas. Lo que solo tiene un juego está en la página de ese juego."},

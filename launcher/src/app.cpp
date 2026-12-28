@@ -7359,7 +7359,9 @@ void App::covers_card(float width) {
                 detail = Tr("You have every cover.");
             }
             if (!note.empty()) {
-                say(covers_unkept_ > 0 && covers_done_ == covers_total_ ? TrFormat("{} could not be kept: press Download to try again.", {std::to_string(covers_unkept_.load())})
+                // (to the end, but for one or two that did not answer; or stopped)
+                say(covers_unkept_ == 0 && covers_done_ == covers_total_ ? Tr("Some didn't download. Try again later.")
+                    : covers_unkept_ > 0 && covers_done_ == covers_total_ ? TrFormat("{} could not be kept: press Download to try again.", {std::to_string(covers_unkept_.load())})
                                                                                     : TrFormat("Stopped: {}.", {Tr(note)}));
             }
         }
@@ -7371,7 +7373,8 @@ void App::covers_card(float width) {
                         covers_stop_ = true;  // (after the game it is on)
                     }
                 } else if (ui::button("Download", Kind::Secondary, 150.0f)) {
-                    download_covers(ImGui::GetIO().KeyShift);  // (with Shift: every downloaded one again)
+                    // (with Shift: every downloaded one again. For pictures too, so that a test can press it: it really downloads)
+                    download_covers(ImGui::GetIO().KeyShift);
                 }
             },
             [&](float text_width) {

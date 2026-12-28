@@ -403,6 +403,7 @@ inline constexpr Entry kKorean[] = {
     {"{} covers downloaded.", "커버 {}개 다운로드됨."},
     {"None found for {}.", "{}의 커버를 찾지 못했습니다."},
     {"None found for {} games.", "게임 {}개의 커버를 찾지 못했습니다."},
+    {"Some didn't download. Try again later.", "일부를 다운로드하지 못했습니다. 나중에 다시 시도하세요."},
     {"You have every cover.", "모든 커버가 있습니다."},
     {"Pure plays the game exactly as it was {}. Enhanced turns on the improvements; or pick your own.", "원본은 {} 그대로 실행합니다. 개선 기능을 켜거나 직접 설정할 수도 있습니다."},
     {"For every game that has them. Pure plays each game exactly as it was {}. Enhanced turns on the improvements; or pick your own. What only one game has is on that game's page.", "해당 기능이 있는 모든 게임에 적용됩니다. 원본은 {} 그대로 실행하고 개선은 추가 기능을 켭니다. 직접 설정할 수도 있습니다. 한 게임에만 있는 기능은 해당 게임 페이지에 있습니다."},
