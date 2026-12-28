@@ -3498,7 +3498,7 @@ void App::set_interactive() {
     show_focus_ = SDL_HasGamepad();
     // The Start up card's: the launcher full screen, its sign-in entry made again for wherever it now is, and its game
     if (prefs_.get("launcher", "fullscreen") == "1") {
-        SDL_SetWindowFullscreen(window_, true);
+        full_screen(true);
     }
     if (prefs_.get("launcher", "big_picture") == "1") {
         open_big_picture();  // (the Start up card's Open in Big Picture)
@@ -6384,7 +6384,7 @@ void App::startup_card(float width) {
                 prefs_.set("launcher", "fullscreen", on ? "0" : "1");
                 prefs_.save();
                 if (interactive_) {
-                    SDL_SetWindowFullscreen(window_, !on);
+                    full_screen(!on);
                 }
             }
         });

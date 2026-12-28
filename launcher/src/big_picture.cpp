@@ -19,6 +19,8 @@
 
 #include <algorithm>
 #include <cmath>
+#include <cstdlib>
+#include <cstring>
 
 #include "held_at_start.h"
 #include "i18n.h"
@@ -159,14 +161,37 @@ std::string App::big_picture_name(const BigPictureGame& game) const {
     return name.empty() ? own : name;
 }
 
+void App::full_screen(bool on) {
+#if defined(__linux__) && !defined(__ANDROID__)
+    // Steam's Game Mode (gamescope) fills the screen with any window, enlarged, and does not say that one is full screen: SDL
+    // then never took it back, and the window stayed as large as the screen, all in it smaller at the same scale. There the
+    // window is only made as large as the screen, and then what it was
+    const char* desktop = std::getenv("XDG_CURRENT_DESKTOP");
+    if (desktop && std::strcmp(desktop, "gamescope") == 0) {
+        SDL_Rect screen;
+        if (on && !window_w_ && SDL_GetDisplayBounds(SDL_GetDisplayForWindow(window_), &screen)) {
+            SDL_GetWindowSize(window_, &window_w_, &window_h_);
+            SDL_SetWindowPosition(window_, screen.x, screen.y);
+            SDL_SetWindowSize(window_, screen.w, screen.h);
+        } else if (!on && window_w_) {
+            SDL_SetWindowSize(window_, window_w_, window_h_);
+            SDL_SetWindowPosition(window_, SDL_WINDOWPOS_CENTERED, SDL_WINDOWPOS_CENTERED);
+            window_w_ = window_h_ = 0;
+        }
+        return;
+    }
+#endif
+    SDL_SetWindowFullscreen(window_, on);
+}
+
 void App::open_big_picture() {
     if (!collection_ || big_picture_.on) {
         return;
     }
     big_picture_.on = true;
-    big_picture_.was_full_screen = !interactive_ || (SDL_GetWindowFlags(window_) & SDL_WINDOW_FULLSCREEN) != 0;
+    big_picture_.was_full_screen = !interactive_ || window_w_ || (SDL_GetWindowFlags(window_) & SDL_WINDOW_FULLSCREEN) != 0;
     if (interactive_ && !big_picture_.was_full_screen) {
-        SDL_SetWindowFullscreen(window_, true);
+        full_screen(true);
     }
     big_picture_.held = 0;
     big_picture_.id = prefs_.get("big_picture", "game");
@@ -182,7 +207,7 @@ void App::close_big_picture() {
     stop_live_picture();
     big_picture_.clip.close();
     if (interactive_ && !big_picture_.was_full_screen) {
-        SDL_SetWindowFullscreen(window_, false);
+        full_screen(false);
     }
     show_focus_ = interactive_ && SDL_HasGamepad();
     ImGui::SetMouseCursor(ImGuiMouseCursor_Arrow);

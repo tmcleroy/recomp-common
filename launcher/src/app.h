@@ -138,6 +138,8 @@ public:
     // Big Picture (big_picture.cpp): a collection's games full screen, for a TV or a cabinet, with a stick and buttons
     // alone. Opened from the top bar, the Start up card ([launcher] big_picture) or --big-picture; Esc leaves it.
     void open_big_picture();
+    // Full screen, or a window again as large as it was
+    void full_screen(bool on);
     bool in_big_picture() const { return big_picture_.on; }
     // Text and UI scale multiplier chosen on the Settings page ([launcher] ui_scale); main.cpp multiplies the
     // display's content scale by it before each frame so changes apply immediately.
@@ -841,6 +843,7 @@ private:
     std::string covers_note_;  // (under mutex_: how the last fetch ended, or why it stopped)
     std::filesystem::path folder_;          // the player's (a collection's: its own, with its launcher.ini)
     recomp::Ini prefs_;     // launcher.ini: where each game's file is, the Display switches
+    int window_w_ = 0, window_h_ = 0;  // (the window's size before full screen, in Steam's Game Mode)
     float ui_scale_ = 1.0f;  // [launcher] ui_scale multiplier (0.75 .. 3.0)
     std::filesystem::path program_folder_;  // the launcher's
     std::vector<std::unique_ptr<Slot>> slots_;
