@@ -10639,7 +10639,7 @@ SDL_Texture* App::tile_picture(size_t which, int& w, int& h) {
         const bool cleared = cover_pictures() && cover_cleared(cover_of(which)) && !launcher::own_cover(covers, one.id);
         if (cover_pictures() && !cleared) {
             consider(launcher::find_cover(covers, one.id, cover_choice(one.id)));
-            if (best.empty() && base != std::string::npos) {
+            if (best.empty() && base != std::string::npos && !cover_cleared(slots_[base]->id)) {
                 consider(launcher::find_cover(covers, slots_[base]->id, cover_choice(slots_[base]->id)));
             }
             cover = !best.empty();
