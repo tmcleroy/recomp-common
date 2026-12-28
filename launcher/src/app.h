@@ -69,7 +69,10 @@ int play_directly(const std::string& id, const std::vector<std::string>& extra =
 // Portable mode (folders.h), before anything is read: its folder made, or the player told that it cannot be, and
 // false (the launcher then stops: their things never go elsewhere without their knowing). The first time, the
 // player is asked (`ask`) whether what the system's folders have is copied there; nothing is moved or written over.
-bool prepare_folders(bool ask);
+bool prepare_folders(bool ask, bool first);
+// Whether portable mode starts for the first time: its folder is not there yet. Asked before anything can make it, for
+// prepare_folders' `first`
+bool portable_is_new();
 
 #ifdef LAUNCHER_FRONT
 // Front::before_folders (front.h), told where the player's folders are; before prepare_folders

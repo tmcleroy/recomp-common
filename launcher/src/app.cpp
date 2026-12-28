@@ -471,7 +471,16 @@ void tell_folders(bool shown) {
 }
 #endif
 
-bool prepare_folders(bool ask) {
+bool portable_is_new() {
+    if (const char* home = std::getenv(LAUNCHER_HOME_ENV); home && *home) {
+        return false;
+    }
+    const std::filesystem::path portable = recomp::PortableFolder(base_path());
+    std::error_code error;
+    return !portable.empty() && !std::filesystem::exists(portable, error);
+}
+
+bool prepare_folders(bool ask, bool first) {
     if (const char* home = std::getenv(LAUNCHER_HOME_ENV); home && *home) {
         return true;  // (a test's folder)
     }
@@ -480,7 +489,6 @@ bool prepare_folders(bool ask) {
         return true;
     }
     std::error_code error;
-    const bool first = !std::filesystem::exists(portable, error);
     std::filesystem::create_directories(portable, error);
     // (a drive that is read-only, or a folder the player may not write to, such as Program Files)
     const std::filesystem::path probe = portable / ".writable";

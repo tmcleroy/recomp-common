@@ -187,8 +187,8 @@ static void parts(const fs::path& root) {
             wait(updater);
             CHECK(asked == 1);
         } else {
-        updater.install();
-        wait(updater);
+            updater.install();
+            wait(updater);
         }
         const bool works = harm != Harm::ChangedFile;
         CHECK(updater.status().state == (works ? Updater::State::Installed : Updater::State::Failed));
