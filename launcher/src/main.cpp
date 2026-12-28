@@ -748,7 +748,9 @@ int main(int argc, char** argv) {
     touch.app = &app;
     Presser presser;
     presser.window = window;
-    presser.start(press);
+    if (pressing || !screenshot_prefix.empty()) {  // (never for a player: it leaves out every real gamepad)
+        presser.start(press);
+    }
     if (pressing) {
         launcher::held_at_start().first_look = 0;  // (what is pressed for the picture is a press)
     }
