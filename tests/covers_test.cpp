@@ -2,6 +2,8 @@
 // Copyright (C) 2026 Tommy McLeroy. Part of recomp-common: https://github.com/tmcleroy/recomp-common
 #include "../launcher/src/covers.cpp"
 #include "game_covers.h"
+#include <chrono>
+#include <set>
 #include <cassert>
 #include <iostream>
 
@@ -71,16 +73,25 @@ int main() {
     std::ofstream(dir / "b.png") << "<html>not one</html>";
     std::string error;
     const std::string base = "file://" + dir.string() + "/";
+    // (what is in the folder: a download leaves nothing but its picture, whatever its own file was called)
+    const auto left = [&] {
+        std::set<std::string> names;
+        for (const auto& one : std::filesystem::directory_iterator(dir / "got")) {
+            names.insert(one.path().filename().string());
+        }
+        return names;
+    };
+    using Names = std::set<std::string>;
     assert(launcher::download_cover(base + "a.png", dir / "got" / "a.png", error) == launcher::Downloaded::Got);
     assert(std::filesystem::file_size(dir / "got" / "a.png") == sizeof png - 1);
     assert(launcher::download_cover(base + "b.png", dir / "got" / "b.png", error) == launcher::Downloaded::NotFound);
     // (not an address: that game's alone, the others are still downloaded)
     assert(launcher::download_cover("https://example.org/ https://example.org/a.png", dir / "got" / "b.png", error) == launcher::Downloaded::NotFound);
-    assert(!std::filesystem::exists(dir / "got" / "b.png") && !std::filesystem::exists(dir / "got" / "b.png.part"));
+    assert(!std::filesystem::exists(dir / "got" / "b.png") && left() == Names({"a.png"}));
     // (one whose place can't be taken, here by a folder with something in it: said apart, and nothing left behind)
     std::filesystem::create_directories(dir / "got" / "taken.png" / "x");
     assert(launcher::download_cover(base + "a.png", dir / "got" / "taken.png", error) == launcher::Downloaded::NotKept);
-    assert(error.rfind("it could not be kept", 0) == 0 && !std::filesystem::exists(dir / "got" / "taken.png.part"));
+    assert(error.rfind("it could not be kept", 0) == 0 && left() == Names({"a.png", "taken.png"}));
     // (a JPEG: not kept with nothing to make it a PNG; made one with something, which is given it and the PNG to make)
     const char jpeg[] = "\xFF\xD8\xFF\xE0rest";
     std::ofstream(dir / "c.png", std::ios::binary).write(jpeg, sizeof jpeg - 1);
@@ -95,14 +106,23 @@ int main() {
     };
     assert(launcher::download_cover(base + "c.png", dir / "got" / "c.png", error, made) == launcher::Downloaded::Got);
     assert(std::filesystem::file_size(dir / "got" / "c.png") == 12);
-    assert(!std::filesystem::exists(dir / "got" / "c.png.part") && !std::filesystem::exists(dir / "got" / "c.png.made"));
+    assert(left() == Names({"a.png", "taken.png", "c.png"}));
     const auto fails = [](const std::filesystem::path&, const std::filesystem::path& to, std::string& why) {
         std::ofstream(to) << "half";
         why = "not a picture that could be read";
         return false;
     };
     assert(launcher::download_cover(base + "c.png", dir / "got" / "d.png", error, fails) == launcher::Downloaded::NotFound);
-    assert(!std::filesystem::exists(dir / "got" / "d.png") && !std::filesystem::exists(dir / "got" / "d.png.made"));
+    assert(left() == Names({"a.png", "taken.png", "c.png"}));
+    // (what downloads that were cut off left: cleared once it is old; another's that may be running, or of another picture, is not)
+    for (const char* name : {"a.png.part", "a.png.1-2.part", "a.png.1-2.made", "a.png.3-4.part", "c.png.5-6.part"}) {
+        std::ofstream(dir / "got" / name) << "half";
+        if (std::string(name) != "a.png.3-4.part") {
+            std::filesystem::last_write_time(dir / "got" / name, std::filesystem::file_time_type::clock::now() - std::chrono::minutes(11));
+        }
+    }
+    assert(launcher::download_cover(base + "a.png", dir / "got" / "a.png", error) == launcher::Downloaded::Got);
+    assert(left() == Names({"a.png", "taken.png", "c.png", "a.png.3-4.part", "c.png.5-6.part"}));
     std::filesystem::remove_all(dir);
     std::cout << "ok: a downloaded cover kept only if it is a PNG, or a JPEG made one\n";
 }

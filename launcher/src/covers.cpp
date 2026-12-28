@@ -3,9 +3,13 @@
 #include "covers.h"
 
 #include <cctype>
+#include <chrono>
 #include <cstdlib>
 #include <cstring>
 #include <fstream>
+#include <random>
+#include <string>
+#include <vector>
 
 #include "put_in_place.h"
 #include "run_program.h"
@@ -115,11 +119,37 @@ std::string cover_url(const std::string& place, const std::string& name) {
     return place + (place.empty() || place.back() == '/' ? "" : "/") + url_encoded(name) + ".png";
 }
 
+// What a download that was cut off left beside `to` (the program was closed): anything not written to for ten minutes, when a
+// download has a minute
+static void clear_parts(const std::filesystem::path& to) {
+    const std::string start = to.filename().u8string() + ".";
+    std::error_code error;
+    std::vector<std::filesystem::path> old;
+    for (std::filesystem::directory_iterator it(to.parent_path(), error), end; !error && it != end; it.increment(error)) {
+        const std::string name = it->path().filename().u8string();
+        const std::string ending = it->path().extension().u8string();
+        std::error_code unread;
+        const auto written = std::filesystem::last_write_time(it->path(), unread);
+        if (!unread && name.compare(0, start.size(), start) == 0 && (ending == ".part" || ending == ".made") &&
+            std::filesystem::file_time_type::clock::now() - written > std::chrono::minutes(10)) {
+            old.push_back(it->path());
+        }
+    }
+    for (const std::filesystem::path& one : old) {
+        std::filesystem::remove(one, error);
+    }
+}
+
 Downloaded download_cover(const std::string& url, const std::filesystem::path& to, std::string& error, const JpegToPng& to_png) {
     std::error_code fs_error;
     std::filesystem::create_directories(to.parent_path(), fs_error);
+    clear_parts(to);
+    // (a name of its own: another download of the same picture may be running, in this program or one closed since, and
+    // must not write into this one's)
+    std::random_device random;
+    const std::string own = "." + std::to_string(random()) + "-" + std::to_string(random());
     std::filesystem::path part = to;
-    part += ".part";
+    part += own + ".part";
     std::string status;
     const int code = run_program(curl_program(), {"-sS", "-L", "--max-time", "60", "-o", part.u8string(), "-w", "%{http_code}", url}, &status);
     int http = std::atoi(status.c_str());
@@ -143,7 +173,7 @@ Downloaded download_cover(const std::string& url, const std::filesystem::path& t
     }
     if (jpeg) {
         std::filesystem::path made = to;
-        made += ".made";
+        made += own + ".made";
         const bool made_one = to_png(part, made, error);
         std::filesystem::remove(part, fs_error);
         if (!made_one) {
