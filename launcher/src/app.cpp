@@ -4190,6 +4190,22 @@ void App::page(float width, float height, const std::function<void(float)>& own)
     }
     browser();
     ui::gap(40);
+    // What the arrows or a gamepad come to is shown with room around it: Dear ImGui scrolls only as far as the button
+    // itself, at the edge, its row's words cut off
+    ImGuiContext& g = *GImGui;
+    ImGuiWindow* here = ImGui::GetCurrentWindow();
+    if (!ui::focus_shown() || g.NavWindow != here) {
+        in_view_ = 0;
+    } else if (g.NavId != in_view_) {
+        in_view_ = g.NavId;
+        const ImRect at = ImGui::WindowRectRelToAbs(here, here->NavRectRel[ImGuiNavLayer_Main]);
+        const float room = std::min(px(110), here->InnerRect.GetHeight() * 0.3f);
+        const float above = at.Min.y - room - here->InnerRect.Min.y, below = at.Max.y + room - here->InnerRect.Max.y;
+        if (const float by = above < 0.0f ? above : below > 0.0f ? below : 0.0f; by != 0.0f) {
+            ImGui::SetScrollY(std::clamp(ImGui::GetScrollY() + by, 0.0f, ImGui::GetScrollMaxY()));
+            ui::request_frames(2);
+        }
+    }
     layout::sections().scroll = ImGui::GetScrollY();
     layout::sections().end = ImGui::GetScrollMaxY() > 0 && ImGui::GetScrollY() >= ImGui::GetScrollMaxY() - 1;
     ImGui::PopItemFlag();
@@ -4249,18 +4265,19 @@ void App::file_card(size_t which, float width) {
     ImVec2 row_top = ImGui::GetCursorScreenPos();
     const bool clearable = !one.file_path.empty() && !one.checking && !one.game.running();
     row(width, shown.c_str(), status.c_str(), clearable ? 230.0f : 130.0f, 36.0f, [&] {
-        if (clearable) {
-            if (ui::button("Clear", Kind::Secondary, 90.0f)) {
-                clear_game_file(which);
-            }
-            ImGui::SameLine(0.0f, px(10));
-        }
+        // (Choose first: the arrows and a gamepad come to a row's first button)
         if (ui::button("Choose…", Kind::Secondary, 130.0f, !one.checking)) {
             // (the system's file dialog wants a mouse or a keyboard)
             if (ui::gamepad_in_use()) {
                 open_browser(which, false);
             } else {
                 choose_game_file(which);
+            }
+        }
+        if (clearable) {
+            ImGui::SameLine(0.0f, px(10));
+            if (ui::button("Clear", Kind::Secondary, 90.0f)) {
+                clear_game_file(which);
             }
         }
     });
@@ -4395,12 +4412,6 @@ void App::display_cards(size_t which, float width) {
                     }
                     ImGui::SameLine(0.0f, px(10));
                 }
-                if (!chosen.empty()) {
-                    if (ui::button("Clear", Kind::Secondary, 90.0f, !making)) {
-                        set_folder_choice(which, static_cast<int>(n), "");
-                    }
-                    ImGui::SameLine(0.0f, px(10));
-                }
                 if (ui::button("Choose…", Kind::Secondary, 130.0f)) {
                     // (the system's folder dialog wants a mouse or a keyboard)
                     // (Android's picker takes a gamepad too, and the app's own browser cannot see a tree)
@@ -4416,6 +4427,12 @@ void App::display_cards(size_t which, float width) {
                         }
                     } else {
                         choose_folder_for(which, static_cast<int>(n));
+                    }
+                }
+                if (!chosen.empty()) {
+                    ImGui::SameLine(0.0f, px(10));
+                    if (ui::button("Clear", Kind::Secondary, 90.0f, !making)) {
+                        set_folder_choice(which, static_cast<int>(n), "");
                     }
                 }
             });
@@ -5440,7 +5457,7 @@ void App::join_code_card(float width) {
     // (open when the player has a code typed, or a lookup said something)
     if (!join_code_open_ && !join_code_[0] && join_said_.empty()) {
         if (ui::button("Have a code or an address for a match?", Kind::Ghost, 0.0f)) {
-            join_code_open_ = true;
+            join_code_open_ = join_code_now_ = true;
         }
         return;
     }
@@ -5464,6 +5481,10 @@ void App::join_code_card(float width) {
                            : join_said_.c_str(),
         330.0f, 36.0f,
         [&] {
+            if (join_code_now_) { // (typed in at once: the button pressed for it is gone)
+                join_code_now_ = false;
+                ImGui::SetKeyboardFocusHere();
+            }
             if (ui::text_field("##join_code", join_code_, sizeof(join_code_), "Code or address", 190.0f)) {
                 join_said_.clear();
                 join_needs_ = -1;

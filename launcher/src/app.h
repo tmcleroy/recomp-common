@@ -917,6 +917,7 @@ private:
     char online_name_[64] = {};
     // (the Online page's Join with a code: what is typed, the lookup of which game it is for, and what it said)
     char join_code_[32] = {};
+    bool join_code_now_ = false;   // (just opened: its field is next)
     bool join_code_open_ = false;  // (shown folded, under the page's other cards: the lobby's matches join without one)
     bool name_up_top_ = false;     // (no name when the page was first opened: its field at the top, until the launcher closes)
     std::future<launcher::CodeLookup> join_lookup_;
@@ -1018,6 +1019,7 @@ private:
     bool show_focus_ = false;      // show the ring as soon as there is something for it to be round
     bool starting_ = true;         // (the first time that is done)
     unsigned start_focus_ = 0;     // what the ring was first on, while it is still there: it goes to Play when Play can be pressed
+    unsigned int in_view_ = 0;     // what the arrows or a gamepad last came to, with its row and the next in view
     bool nav_hold_ = false;        // a button was just chosen for an action: nothing moves until it is let go
     bool focus_sidebar_ = false;   // put the ring on the sidebar's row for the page shown
     bool in_sidebar_ = false;      // the ring was in the sidebar in the last frame

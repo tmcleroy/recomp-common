@@ -718,6 +718,7 @@ bool dropdown(const char* id_text, const std::vector<std::string>& labels, int& 
         const bool opening = ImGui::IsWindowAppearing();
         std::vector<size_t> left;  // (the labels shown, in the list's order)
         bool take_first = false;
+        bool searched = false;
         if (searchable) {
             const ImGuiID field_id = ImGui::GetID("##dropdown-search");
             take_first = ImGui::GetActiveID() == field_id && (ImGui::IsKeyPressed(ImGuiKey_Enter, false) || ImGui::IsKeyPressed(ImGuiKey_KeypadEnter, false));
@@ -725,7 +726,7 @@ bool dropdown(const char* id_text, const std::vector<std::string>& labels, int& 
                 type_now = false;
                 ImGui::SetKeyboardFocusHere();
             }
-            search_box("##dropdown-search", typed, sizeof typed, "Search", (popup_width - px(12)) / scale());
+            searched = search_box("##dropdown-search", typed, sizeof typed, "Search", (popup_width - px(12)) / scale());
             ImGui::Dummy(ImVec2(0, px(6)));
         }
         // (letters and digits only, lower case: "x-men" finds "X-Men", "xmen" too)
@@ -792,6 +793,9 @@ bool dropdown(const char* id_text, const std::vector<std::string>& labels, int& 
         if (searchable) {
             const float list_height = std::max(item, std::min(static_cast<float>(labels.size()) * item, room - px(12) - field));
             ImGui::BeginChild("##dropdown-list", ImVec2(popup_width - px(12), list_height), ImGuiChildFlags_NavFlattened);
+            if (searched) {
+                ImGui::SetScrollY(0.0f);  // (what is found, from its first)
+            }
         }
         for (size_t i : left) {
             ImGui::PushID(static_cast<int>(i));
