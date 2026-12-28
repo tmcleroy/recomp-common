@@ -27,6 +27,9 @@ public:
         return !(one.ignored & bit);
     }
 
+    // Looked at anew (a game has just ended: what is still down is the game's)
+    void forget() { pads_.clear(); }
+
 private:
     struct Pad {
         std::uint64_t since, ignored;

@@ -21,6 +21,11 @@ int main() {
     assert(h.plays(1, 0, true, 3700000));
     assert(!h.plays(1, launcher::stick_input(5, true), false, 3700000));
     static_assert(launcher::stick_input(5, true) < 64);
+    assert(h.plays(1, 0, true, 3800000));
+    h.forget();
+    assert(!h.plays(1, 0, true, 3800001));  // (held as a game ended, on a gamepad seen long before)
+    assert(!h.plays(1, 0, false, 3800400));
+    assert(h.plays(1, 0, true, 3800401));
     std::cout << "ok: a button held since before the launcher\n";
 
     // A file moved to its place: tried again while another program has it, not for ever, nor when it can't help

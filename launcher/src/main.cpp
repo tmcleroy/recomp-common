@@ -197,13 +197,13 @@ struct Presser {
     SDL_Joystick* pad = nullptr;
 
     void start(const std::string& keys) {
+        // (no gamepad but the test's: a player's own, in a game beside it, would press here too)
+        SDL_SetHint(SDL_HINT_GAMECONTROLLER_IGNORE_DEVICES_EXCEPT, "0x0001/0x0001");
         if (keys.find_first_of("UDLRABXY[]^v<>") == std::string::npos) {
             return;
         }
         // (a window that is not shown is never the one in front, and a gamepad is otherwise heard only there)
         SDL_SetHint(SDL_HINT_JOYSTICK_ALLOW_BACKGROUND_EVENTS, "1");
-        // (and no other: a player's own, in a game beside the test, would press here too)
-        SDL_SetHint(SDL_HINT_GAMECONTROLLER_IGNORE_DEVICES_EXCEPT, "0x0001/0x0001");
         SDL_VirtualJoystickDesc desc;
         SDL_INIT_INTERFACE(&desc);
         desc.type = SDL_JOYSTICK_TYPE_GAMEPAD;
@@ -429,13 +429,16 @@ int launcher::message_screen(const std::string& title, const std::string& text, 
     ImGui_ImplSDL3_InitForSDLRenderer(window, renderer);
     ImGui_ImplSDLRenderer3_Init(renderer);
     ImGui_ImplSDL3_SetGamepadMode(ImGui_ImplSDL3_GamepadMode_AutoAll);
+    launcher::held_at_start().forget();  // (a button still down from the game, on a gamepad the launcher has long known)
     Presser presser;
     if (test) {
+        launcher::held_at_start().first_look = g_press[0] == '!' ? 250 : 0;
         presser.window = window;
         presser.start(g_press);
     }
     int chosen = -1, frames = 0;
-    size_t press_at = 0;
+    size_t press_at = 0, ring = 0;
+    bool lost = false;
     bool let_go = false;  // (chosen: shown until the button is up, so that the launcher's window doesn't take it for a press)
     Uint64 previous = SDL_GetTicksNS();
     while (!let_go) {
@@ -454,7 +457,7 @@ int launcher::message_screen(const std::string& title, const std::string& text, 
         }
         if (test && frames >= 20) {  // (a key every eight frames, as the launcher's pages have them)
             const int step = (frames - 20) % 8;
-            if (step == 0 && press_at == 0) {
+            if (step == 0 && chosen < 0) {  // (the last one stays: as it was when it was answered)
                 save_picture(renderer, g_picture + ".png");
             }
             if (press_at < g_press.size()) {
@@ -490,8 +493,17 @@ int launcher::message_screen(const std::string& title, const std::string& text, 
         ui::gap(20);
         ImGui::BeginChild("##words", ImVec2(wide, shown), ImGuiChildFlags_None, ImGuiWindowFlags_NoNav);
         ui::text(text.c_str(), ui::Font::Regular, 18.0f, ui::palette().text, wide);
+        if (words_high > shown) {  // (up and down scroll them: the buttons are side by side)
+            const auto down = [](ImGuiKey a, ImGuiKey b, ImGuiKey c) { return ImGui::IsKeyDown(a) || ImGui::IsKeyDown(b) || ImGui::IsKeyDown(c); };
+            const int way = down(ImGuiKey_GamepadDpadDown, ImGuiKey_GamepadLStickDown, ImGuiKey_DownArrow) -
+                            down(ImGuiKey_GamepadDpadUp, ImGuiKey_GamepadLStickUp, ImGuiKey_UpArrow);
+            if (way) {
+                ImGui::SetScrollY(std::clamp(ImGui::GetScrollY() + static_cast<float>(way) * ui::px(600) * io.DeltaTime, 0.0f, ImGui::GetScrollMaxY()));
+            }
+        }
         ImGui::EndChild();
         ui::gap(28);
+        bool on_button = false;
         for (size_t n = 0; n < buttons.size(); n++) {
             if (n) {
                 ImGui::SameLine(0.0f, ui::px(10));
@@ -499,10 +511,14 @@ int launcher::message_screen(const std::string& title, const std::string& text, 
             if (ui::button((buttons[n] + "###" + std::to_string(n)).c_str(), n ? ui::Kind::Secondary : ui::Kind::Primary, 170.0f, true, 48.0f) && chosen < 0) {
                 chosen = static_cast<int>(n);
             }
-            if (n == 0 && frames < 3) {
+            if (ImGui::IsItemFocused()) {
+                ring = n;
+                on_button = true;
+            } else if (n == ring && (frames < 3 || lost)) {
                 ui::focus_item();
             }
         }
+        lost = !on_button;  // (up or down took the ring off the buttons, to the words: back, or A would press nothing)
         ImGui::EndGroup();
         ImGui::End();
         const bool swapped = io.ConfigNavSwapGamepadButtons;
@@ -528,6 +544,9 @@ int launcher::message_screen(const std::string& title, const std::string& text, 
     SDL_DestroyWindow(window);
     ImGui::SetCurrentContext(before);
     if (before) {
+        // (what happened to them meanwhile was told to the other: a gamepad connected, a key let go)
+        ImGui_ImplSDL3_SetGamepadMode(ImGui_ImplSDL3_GamepadMode_AutoAll);
+        ImGui::GetIO().ClearInputKeys();
         ui::apply_style(scale_before);
         fonts();
         ui::request_frames(3);
