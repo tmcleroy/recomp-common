@@ -107,3 +107,7 @@ test or use it.
 ### Korean fonts
 
 The launcher embeds [Gowun Dodum](https://github.com/yangheeryu/Gowun-Dodum), copyright 2021 The Gowun Dodum Project Authors. The menu uses the Hangul syllables from [Galmuri7](https://github.com/quiple/galmuri), copyright 2019–2025 Lee Minseo. The rows in `src/hangul.inc` are the seven bitmap rows of each syllable in Galmuri7.bdf, in Unicode order, padded below with zeros. Both fonts use the SIL Open Font License 1.1. See `launcher/GowunDodum-OFL.txt` and `src/Galmuri-OFL.txt`. Distribute both notices with binaries.
+
+### The text over the game
+
+The letters in `src/overlay_font.inc` are the Latin ones of [Inter](https://github.com/rsms/inter) SemiBold, copyright 2020 The Inter Project Authors, and those in `src/overlay_font_retro.inc` the Latin ones of [Jersey 10](https://github.com/scfried/soft-type-jersey), copyright 2023 The Soft Type Project Authors. Both use the SIL Open Font License 1.1. See `src/Inter-OFL.txt` and `src/Jersey10-OFL.txt`. Distribute both notices with binaries. They are drawn with stb_truetype (https://github.com/nothings/stb, public domain or MIT), downloaded with stb_image.

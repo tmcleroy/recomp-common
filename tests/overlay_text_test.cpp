@@ -74,6 +74,23 @@ int main() {
         }
     }
     CHECK(inside);
+    // (a layer: measured in its widths and written there, in the game's pixels, not on the picture)
+    struct Fake : Layer {
+        float x = 0, y = 0;
+        void Begin(int, int) override {}
+        int Width(const std::string &text, Size) override { return static_cast<int>(text.size()) * 3; }
+        void Line(float atX, float atY, Size, recomp::text::Color, const std::string &) override { x = atX; y = atY; }
+    } fake;
+    std::vector<uint32_t> blank(30 * 30, 0xFF808080u);
+    g_layer = &fake;
+    CHECK(Width("FOUR", Size::Large) == 12);
+    CHECK(WordsWidth("FOUR", 2, 3) == 36);
+    CHECK(Number("7", 3).size() == 9);
+    Draw({blank.data(), 30, 30}, 9, 6, Size::Medium, {255, 255, 255, 255}, "A", 3);
+    CHECK(fake.x == 3 && fake.y == 2);
+    CHECK(blank == std::vector<uint32_t>(30 * 30, 0xFF808080u));
+    g_layer = nullptr;
+    CHECK(Number("7", 3) == "  7" && Width("FOUR", Size::Small) == 23);
     if (!failed) std::printf("overlay_text_test: ok\n");
     return failed != 0;
 }

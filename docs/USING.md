@@ -325,6 +325,12 @@ or so): four sizes, each letter with a dark outline. `Width` and `LineHeight` me
 fits, `Lines` breaks a line at its spaces, `Draw` draws one. Offer the player the size, Medium first, and draw a match's
 code, which is read out or typed elsewhere, as large as fits.
 
+`overlay_letters.h` (`ScreenLetters`) writes the same text in letters of the screen's own size, Retro or Smooth. Call `Retro` and
+`Fit` (the picture's place on the screen; false: too small, draw as before), `Begin` (the game's columns and lines), set
+`overlay::g_layer` to it, lay the text out as ever, unset it, and `Paint` onto a layer shown over the picture. Build
+`overlay_letters.cpp` in a target `recomp_own_pictures` was called for (stb_truetype), and ship `Inter-OFL.txt` and
+`Jersey10-OFL.txt`. Not for an arcade monitor, whose dots are the game's.
+
 ## The frame time graph
 
 `frame_time.h` (`recomp::FrameTimeGraph`) shows how close the port is to dropping frames: a bar for each eight frames, as
