@@ -119,6 +119,16 @@ int main() {
             CHECK(text(mine / "Games" / "Set" / "settings.ini") == "old" && text(mine / "Games" / "Set" / "saves" / "sram.bin") == "records");
             CHECK(text(mine / "Games" / "Set" / "earlier" / "settings.ini") == "new" && !fs::exists(mine / "Games" / "Set.new"));
         }
+        // (nothing to be moved: the one there is, or the collection's of two)
+        put(all / "Stay" / "settings.ini", "old");
+        put(all / "Two" / "settings.ini", "old");
+        put(mine / "Games" / "Two" / "settings.ini", "new");
+        recomp::FoldersStay() = true;
+        CHECK(recomp::CollectionGameFolder(slash, "Stay") == all / "Stay" && !fs::exists(mine / "Games" / "Stay"));
+        CHECK(recomp::CollectionGameFolder(slash, "Two") == mine / "Games" / "Two" && text(all / "Two" / "settings.ini") == "old");
+        CHECK(text(mine / "Games" / "Two" / "settings.ini") == "new" && !fs::exists(mine / "Games" / "Two" / "earlier"));
+        recomp::FoldersStay() = false;
+        CHECK(recomp::CollectionGameFolder(slash, "Stay") == mine / "Games" / "Stay" && !fs::exists(all / "Stay"));
         // (played since: what it has stays, what it has not got comes)
         put(all / "Both" / "settings.ini", "old");
         put(all / "Both" / "saves" / "sram.bin", "old");

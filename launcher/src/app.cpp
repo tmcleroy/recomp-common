@@ -453,6 +453,24 @@ static void say(SDL_MessageBoxFlags kind, const std::string& title, const std::s
     SDL_ShowSimpleMessageBox(kind, title.c_str(), Tr(message).c_str(), nullptr);
 }
 
+#ifdef LAUNCHER_FRONT
+void tell_folders(bool shown) {
+    const std::filesystem::path home = player_folder(LAUNCHER_GAME_NAME, LAUNCHER_HOME_ENV);
+    std::vector<std::filesystem::path> beside;
+    const char* test = std::getenv(LAUNCHER_HOME_ENV);
+    if (const launcher::Collection* collection = the_collection(); collection && !(test && *test)) {
+        for (const launcher::CollectionGame& game : collection->games) {
+            const std::string name = recomp::FolderName(game.folder && *game.folder ? game.folder : game.name);
+            const std::filesystem::path one = recomp::NoEndSlash(home).parent_path() / std::filesystem::u8path(name);
+            if (one != recomp::NoEndSlash(home)) {
+                beside.push_back(one);  // (not asked of the system, which would make it)
+            }
+        }
+    }
+    launcher::Front::before_folders(home, beside, base_path(), shown);
+}
+#endif
+
 bool prepare_folders(bool ask) {
     if (const char* home = std::getenv(LAUNCHER_HOME_ENV); home && *home) {
         return true;  // (a test's folder)
@@ -1202,6 +1220,9 @@ App::App(SDL_Window* window, const std::function<void()>& waiting)
     const char* launcher_name = LAUNCHER_GAME_EXE "-launcher";
 #endif
     updater_ = std::make_unique<launcher::Updater>(program_folder_, launcher_name, LAUNCHER_VERSION, LAUNCHER_UPDATE_REPO, wake);
+#ifdef LAUNCHER_FRONT
+    updater_->before_replacing = launcher::Front::before_update;
+#endif
     if (std::getenv("RECOMP_UPDATE_RELEASES")) {
         updater_->check();  // (a test's list of releases: checked for pictures too)
     }
@@ -7620,6 +7641,9 @@ void App::tools_page(float width) {
     }
     find_card(width);
     tools_card(width);
+#ifdef LAUNCHER_FRONT
+    launcher::Front::tools_cards(*this, width);
+#endif
     covers_card(width);
     files_card(width);
 }

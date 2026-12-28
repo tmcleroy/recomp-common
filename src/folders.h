@@ -115,6 +115,13 @@ namespace detail {
     }
 }  // namespace detail
 
+// Set, CollectionGameFolder only finds folders and moves none: a port that copies the player's files before a new version
+// touches them sets it when it could make no copy. Of a game with both folders, the collection's; the one beside waits.
+inline bool &FoldersStay() {
+    static bool stay = false;
+    return stay;
+}
+
 // A collection's game's folder, `<collection>/Games/<name>`: so the system's folder holds one folder for the whole
 // collection and not one for each of its games. Nothing makes it until the game is played or set up. A game's folder
 // beside the collection's (`<name>` there: where the launchers before kept it) is moved in, once; if it can't be, it is
@@ -130,6 +137,9 @@ inline std::filesystem::path CollectionGameFolder(const std::filesystem::path &c
     std::error_code error;
     if (before == collection || !fs::is_directory(before, error)) {
         return folder;
+    }
+    if (FoldersStay()) {
+        return fs::exists(folder, error) ? folder : before;
     }
     if (!fs::exists(folder, error)) {
         fs::create_directories(folder.parent_path(), error);

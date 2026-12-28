@@ -71,6 +71,11 @@ int play_directly(const std::string& id, const std::vector<std::string>& extra =
 // player is asked (`ask`) whether what the system's folders have is copied there; nothing is moved or written over.
 bool prepare_folders(bool ask);
 
+#ifdef LAUNCHER_FRONT
+// Front::before_folders (front.h), told where the player's folders are; before prepare_folders
+void tell_folders(bool shown);
+#endif
+
 // The launcher's start, while its games' programs are asked for their features (App::App): the window's whole page a
 // "Loading games…" line, so the window shows at once (on Windows each program's first start is scanned, and a
 // collection's dozens took half a minute, with no window until they were done)

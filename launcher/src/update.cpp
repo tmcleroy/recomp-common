@@ -779,6 +779,11 @@ bool Updater::do_install() {
             return fail(entry.path + " was not what the release says it is.");
         }
     }
+    if (before_replacing) {
+        if (const std::string why = before_replacing(); !why.empty()) {
+            return fail(why);
+        }
+    }
     // 2. All of them put in place: what was there is moved aside first (a running program can be moved, on Windows
     // too, but not written over), and moved back if any of them can't be
     set(State::Installing, "Putting the new files in place…");

@@ -92,6 +92,10 @@ public:
     // The folder the download was unpacked to (the app on macOS)
     const std::filesystem::path& top() const { return top_; }
 
+    // Called on the thread that installs, with everything downloaded and checked and nothing replaced yet: "" to go on, or a
+    // sentence saying why the update stops there. None: it goes on
+    std::function<std::string()> before_replacing;
+
     // (used inside, and by the tests)
     struct Entry {
         std::string sha256, path;

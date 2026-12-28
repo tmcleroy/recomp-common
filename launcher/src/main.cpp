@@ -424,6 +424,9 @@ int main(int argc, char** argv) {
     }
     recomp::UseSystemProxy();  // (Windows' proxy, for the curl the launcher and the game start: proxy.h)
     SDL_SetAppMetadata(LAUNCHER_GAME_NAME, "0.1", LAUNCHER_APP_ID ".launcher");
+#ifdef LAUNCHER_FRONT
+    tell_folders(screenshot_prefix.empty());
+#endif
     if (!prepare_folders(screenshot_prefix.empty())) {  // (portable mode's folder; pictures for a test ask nothing)
         SDL_Quit();
         return 1;
