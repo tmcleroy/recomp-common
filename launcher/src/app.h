@@ -810,7 +810,7 @@ private:
     // One game's picture (a front end's menu on it): the player's own, chosen as a file (with the launcher's browser when a
     // gamepad is in use); the picture shown taken away: the player's own first, and then the downloaded one is back, else
     // whatever it is ([covers] cleared: the ids, kept, so that the start's download does not bring it back)
-    std::string cover_of(size_t which) const;  // (the id its cover is kept by: its game's, unless a version has its own)
+    std::string cover_of(size_t which) const;  // (the id its cover is kept by: its game's, unless a version has its own, or a cover_name of its own)
     bool cover_cleared(const std::string& id) const;
     void set_cover_cleared(const std::string& id, bool cleared);
     void choose_cover(size_t which);

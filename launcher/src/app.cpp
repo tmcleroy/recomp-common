@@ -7197,7 +7197,7 @@ void App::covers_changed() {
 std::string App::cover_of(size_t which) const {
     const size_t base = mod_base(which);
     const std::string& own = slots_[which]->id;
-    return base == std::string::npos || launcher::own_cover(launcher::covers_folder(folder_), own) ? own : slots_[base]->id;
+    return base == std::string::npos || !slots_[which]->cover_name.empty() || launcher::own_cover(launcher::covers_folder(folder_), own) ? own : slots_[base]->id;
 }
 
 bool App::cover_cleared(const std::string& id) const {
@@ -10636,7 +10636,7 @@ SDL_Texture* App::tile_picture(size_t which, int& w, int& h) {
         const size_t base = mod_base(which);
         const std::filesystem::path covers = launcher::covers_folder(folder_);
         // (its picture taken away, clear_cover: none, but for a version with one of its own)
-        const bool cleared = cover_pictures() && cover_cleared(slots_[base == std::string::npos ? which : base]->id) && !launcher::own_cover(covers, one.id);
+        const bool cleared = cover_pictures() && cover_cleared(cover_of(which)) && !launcher::own_cover(covers, one.id);
         if (cover_pictures() && !cleared) {
             consider(launcher::find_cover(covers, one.id, cover_choice(one.id)));
             if (best.empty() && base != std::string::npos) {

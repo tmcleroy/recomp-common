@@ -16,6 +16,8 @@ a minor version. A port's copy only changes when it runs `tools/sync-common.sh`.
   stops the others; three in a row do.
 - **Launcher: two downloads of one cover at once** (`download_cover`) no longer write into the same file, which could keep a broken picture. What
   a download that was cut off left behind is cleared by a later one.
+- **Launcher: a version with a cover of its own** (its `cover_name`) has its own choice of cover and its own picture. The player's picture for it
+  went to its game, and was not shown.
 - **Launcher: a running game can be asked to stop** (`GameProcess::stop`), as closing its window does, and ended if it doesn't answer. A stop
   asked for is no crash: its exit code is 0, unless the game does crash while it stops.
 - **Launcher: a game's page stays that game's while the ROM sets are checked.** A collection's page was a row's number, and each set that
