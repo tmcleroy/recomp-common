@@ -209,6 +209,8 @@ void App::close_big_picture() {
     if (interactive_ && !big_picture_.was_full_screen) {
         full_screen(false);
     }
+    // (the key that opened it was let go in here, unseen by Dear ImGui: still down to it, it never opened it again)
+    ImGui::GetIO().ClearInputKeys();
     show_focus_ = interactive_ && SDL_HasGamepad();
     ImGui::SetMouseCursor(ImGuiMouseCursor_Arrow);
 }
