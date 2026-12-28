@@ -7990,6 +7990,38 @@ void App::log_card(const Slot& one, float width) {
     ImGui::PopID();
 }
 
+// A strip of notice_color() under the tabs, with its words and, at the right (`roomy`) or under them where there's no
+// room beside them, its controls, `controls` wide and drawn by `draw` from their top left corner. Returns its height.
+float App::notice_strip(const char* name, float width, const std::string& title, const std::string& detail, bool roomy, float controls,
+                        float control_height, const std::function<void(ImVec2)>& draw) {
+    const float open = ui::animate(ImHashStr(name), 1.0f, 10.0f);
+    const float side = roomy ? px(24) : px(16);
+    const float words = roomy ? width - side * 2 - controls - px(24) : width - side * 2;
+    const ImVec2 title_size = ui::text_size(title.c_str(), Font::Semibold, 16.0f, words);
+    const ImVec2 detail_size = detail.empty() ? ImVec2(0, -px(2)) : ui::text_size(detail.c_str(), Font::Regular, ui::size::kDetail, words);
+    const float text_height = title_size.y + px(2) + detail_size.y;
+    const float height = std::round(roomy ? std::max(text_height, std::max(px(36), control_height)) + px(22) : text_height + px(10) + control_height + px(22));
+    const float visible = std::round(height * open);
+    const ImVec2 origin = ImGui::GetCursorScreenPos();
+    const ImVec2 at = origin - ImVec2(0, height - visible);  // (it comes down from behind the tabs)
+    ImGui::PushClipRect(origin, origin + ImVec2(width, visible), true);
+    ImGui::GetWindowDrawList()->AddRectFilled(at, at + ImVec2(width, height), ui::notice_color());
+    const float text_top = roomy ? std::round((height - text_height) / 2) : px(11);
+    ImGui::SetCursorScreenPos(at + ImVec2(side, text_top));
+    ui::text(title.c_str(), Font::Semibold, 16.0f, ui::notice_ink(), words);
+    if (!detail.empty()) {
+        ImGui::SetCursorScreenPos(at + ImVec2(side, text_top + title_size.y + px(2)));
+        ui::text(detail.c_str(), Font::Regular, ui::size::kDetail, ui::notice_ink(), words);
+    }
+    const ImVec2 control = at + (roomy ? ImVec2(width - side - controls, std::round((height - control_height) / 2)) : ImVec2(side, px(11) + text_height + px(10)));
+    ImGui::SetCursorScreenPos(control);
+    ImGui::PushID(name);
+    draw(control);
+    ImGui::PopID();
+    ImGui::PopClipRect();
+    return visible;
+}
+
 #ifdef LAUNCHER_UPDATE_REPO
 // The version, whether there is a newer one, and getting it. While there is one (or it is being installed) the card
 // is at the top of the first page; otherwise at its end, with the switch for checking when the launcher opens (a
@@ -8073,38 +8105,6 @@ void App::update_card(float width, bool top, bool always, bool titled) {
     if (top) {
         ui::gap(24);
     }
-}
-
-// A strip of notice_color() under the tabs, with its words and, at the right (`roomy`) or under them where there's no
-// room beside them, its controls, `controls` wide and drawn by `draw` from their top left corner. Returns its height.
-float App::notice_strip(const char* name, float width, const std::string& title, const std::string& detail, bool roomy, float controls,
-                        float control_height, const std::function<void(ImVec2)>& draw) {
-    const float open = ui::animate(ImHashStr(name), 1.0f, 10.0f);
-    const float side = roomy ? px(24) : px(16);
-    const float words = roomy ? width - side * 2 - controls - px(24) : width - side * 2;
-    const ImVec2 title_size = ui::text_size(title.c_str(), Font::Semibold, 16.0f, words);
-    const ImVec2 detail_size = detail.empty() ? ImVec2(0, -px(2)) : ui::text_size(detail.c_str(), Font::Regular, ui::size::kDetail, words);
-    const float text_height = title_size.y + px(2) + detail_size.y;
-    const float height = std::round(roomy ? std::max(text_height, std::max(px(36), control_height)) + px(22) : text_height + px(10) + control_height + px(22));
-    const float visible = std::round(height * open);
-    const ImVec2 origin = ImGui::GetCursorScreenPos();
-    const ImVec2 at = origin - ImVec2(0, height - visible);  // (it comes down from behind the tabs)
-    ImGui::PushClipRect(origin, origin + ImVec2(width, visible), true);
-    ImGui::GetWindowDrawList()->AddRectFilled(at, at + ImVec2(width, height), ui::notice_color());
-    const float text_top = roomy ? std::round((height - text_height) / 2) : px(11);
-    ImGui::SetCursorScreenPos(at + ImVec2(side, text_top));
-    ui::text(title.c_str(), Font::Semibold, 16.0f, ui::notice_ink(), words);
-    if (!detail.empty()) {
-        ImGui::SetCursorScreenPos(at + ImVec2(side, text_top + title_size.y + px(2)));
-        ui::text(detail.c_str(), Font::Regular, ui::size::kDetail, ui::notice_ink(), words);
-    }
-    const ImVec2 control = at + (roomy ? ImVec2(width - side - controls, std::round((height - control_height) / 2)) : ImVec2(side, px(11) + text_height + px(10)));
-    ImGui::SetCursorScreenPos(control);
-    ImGui::PushID(name);
-    draw(control);
-    ImGui::PopID();
-    ImGui::PopClipRect();
-    return visible;
 }
 
 // The Tabs layout's word of a new version: in a drawer of the Library's, or a card, players didn't notice it

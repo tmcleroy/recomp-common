@@ -728,6 +728,8 @@ private:
     };
     MultiRun multi_;
     std::string multi_message_;      // why the last run stopped
+    float notice_strip(const char* name, float width, const std::string& title, const std::string& detail, bool roomy, float controls,
+                       float control_height, const std::function<void(ImVec2)>& draw);
 #ifdef LAUNCHER_UPDATE_REPO
     // Updates (update.h): the card on the first page, where it is drawn when there is a new version (`top`) or
     // at the page's end when there is not (`always`: at the top either way)
@@ -735,8 +737,6 @@ private:
     // The Tabs layout: a new version said in a strip under the tabs, on every page, with its Update button (and the
     // download's progress, and why it failed). Returns the height it takes, 0 with nothing to say.
     float update_banner(float width);
-    float notice_strip(const char* name, float width, const std::string& title, const std::string& detail, bool roomy, float controls,
-                       float control_height, const std::function<void(ImVec2)>& draw);
 #ifdef LAUNCHER_MESSAGES_URL
     // The maintainer's messages, in a strip of the same kind: the height it takes, 0 with none (`below_another`: a line
     // between it and the strip above)
