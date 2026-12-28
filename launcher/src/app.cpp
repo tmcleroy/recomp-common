@@ -8937,7 +8937,9 @@ static void draw_scope_icon(ImDrawList* list, ImVec2 centre, float radius, ImU32
 
 // What is the launcher's own, not the games': its size, its updates, its language, how it starts
 void App::launcher_cards(float width) {
-    ui_scale_card(width);
+    if (!ui::skin()) {  // (a front end of its own puts it where it wants)
+        ui_scale_card(width);
+    }
     if (tabbed() && collection_) {
 #ifdef LAUNCHER_UPDATE_REPO
         if (!update_news()) {
