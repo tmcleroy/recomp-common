@@ -5,6 +5,8 @@ a minor version. A port's copy only changes when it runs `tools/sync-common.sh`.
 
 ## Unreleased
 
+- **Launcher: Keep and Delete for a replay** (`SavedReplay::kept`, `other`, `removable`): Keep gives its file the name a port never lets go, Delete asks
+  first, on the row. A port that sets neither has its rows as before.
 - **Launcher: files in SteamOS's Game Mode** (`launcher/src/game_mode.h`): a file dialog or file manager over the launcher can't be left with a
   gamepad there, so every button that opened one uses the launcher's own browser. It starts from places (the games' folders, home, drives and
   cards); Back goes up, and closes it from the places. `launcher::open_outside` shows a folder's path or a page's address there, and is

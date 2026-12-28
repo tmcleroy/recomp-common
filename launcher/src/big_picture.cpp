@@ -377,6 +377,7 @@ bool App::big_picture_event(const SDL_Event& event) {
             case SDL_SCANCODE_KP_ENTER: return send(typing ? Do::Start : Do::Accept);
             case SDL_SCANCODE_SPACE: return send(Do::Accept);
             case SDL_SCANCODE_TAB: return send(Do::Filter);
+            case SDL_SCANCODE_DELETE: return send(Do::Remove);
             default: return own(big_picture_action(key, -1));
         }
     }

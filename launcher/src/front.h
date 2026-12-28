@@ -25,6 +25,7 @@ struct Front {
         First, Last,            // (Home and End)
         West, North, Start,     // (those buttons)
         Search, Filter,         // (Ctrl+F, Tab)
+        Remove,                 // (Delete)
         Erase, Type,            // (while it takes text: Backspace, and `what`, a character)
         Along,                  // (the wheel: `what` games along)
     };

@@ -671,6 +671,14 @@ private:
     void tools_page(float width);
     void scenes_card(float width);
     void replays_card(float width);
+    // A replay kept, or no longer (SavedReplay::other); deleted, its file alone. `path`: which. False: it could not be, and
+    // replay_said_ says so. saved_ has it at once
+    bool keep_replay(const std::filesystem::path& path);
+    bool remove_replay(const std::filesystem::path& path);
+    std::string replay_said_;
+    std::filesystem::path replay_asked_;  // (Delete pressed on it: asked first, on its row)
+    bool replay_asked_now_ = false;       // (... this frame: Cancel is chosen)
+    bool saved_anew_ = false;             // (what a thread is reading is from before a change: read again)
     void saved_look();
     void saved_step();
     void open_scene(const recomp::scenes::Saved& scene);

@@ -471,6 +471,11 @@ struct SavedReplay {
     bool playable = true;     // false: greyed, with no button; `detail` says why
     const char *argument = nullptr; // what its game is started with before its path, where that is not the collection's
                                     // Collection::replay_argument (games of more than one kind in a collection)
+    // Keep and Delete, for a port that lets the oldest go by themselves: one it saved by itself is kept by the name `other`,
+    // which the port never lets go, and is its own again by the one before. `other` empty: no Keep.
+    bool kept = false;
+    std::filesystem::path other;
+    bool removable = false;   // Delete is offered
 };
 
 struct Collection {

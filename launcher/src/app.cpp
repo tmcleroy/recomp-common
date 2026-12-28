@@ -7461,7 +7461,11 @@ void App::saved_step() {
     const auto ready = [](const auto& future) {
         return future.valid() && future.wait_for(std::chrono::seconds(0)) == std::future_status::ready;
     };
-    if (ready(saved_looking_)) {
+    if (ready(saved_looking_) && saved_anew_) {
+        saved_looking_.get();
+        saved_anew_ = false;
+        saved_looked_ = 0;
+    } else if (ready(saved_looking_)) {
         saved_ = saved_looking_.get();
         videos_made_.clear();
         saved_known_ = true;
@@ -7601,6 +7605,56 @@ void App::scenes_card(float width) {
     ui::gap(24);
 }
 
+bool App::keep_replay(const std::filesystem::path& path) {
+    replay_said_.clear();
+    for (SavedReplay& one : saved_.replays) {
+        if (one.replay.path != path || one.replay.other.empty()) {
+            continue;
+        }
+        std::error_code error;
+        if (std::filesystem::exists(one.replay.other, error)) {  // (a rename would put it over that one)
+            error = std::make_error_code(std::errc::file_exists);
+        }
+        if (!error) {
+            std::filesystem::rename(path, one.replay.other, error);
+        }
+        if (error) {
+            replay_said_ = Tr("Couldn't change this recording.");
+            return false;
+        }
+        const std::filesystem::path video = replay_video(path);  // (its video is found by its name)
+        if (std::filesystem::exists(video, error)) {
+            std::filesystem::rename(video, replay_video(one.replay.other), error);
+        }
+        std::swap(one.replay.path, one.replay.other);
+        one.replay.kept = !one.replay.kept;
+        videos_made_.clear();
+        saved_anew_ = saved_looking_.valid();
+        return true;
+    }
+    return false;
+}
+
+bool App::remove_replay(const std::filesystem::path& path) {
+    replay_said_.clear();
+    replay_asked_.clear();
+    const auto one = std::find_if(saved_.replays.begin(), saved_.replays.end(), [&](const SavedReplay& it) { return it.replay.path == path; });
+    if (one == saved_.replays.end() || !one->replay.removable) {
+        return false;
+    }
+    std::error_code error;
+    if (std::filesystem::is_regular_file(path, error)) {
+        std::filesystem::remove(path, error);
+    }
+    if (std::filesystem::exists(path, error)) {
+        replay_said_ = Tr("Couldn't delete this recording.");
+        return false;
+    }
+    saved_.replays.erase(one);
+    saved_anew_ = saved_looking_.valid();
+    return true;
+}
+
 void App::replays_card(float width) {
     const ui::Palette& p = ui::palette();
     layout::section("REPLAYS");
@@ -7629,21 +7683,77 @@ void App::replays_card(float width) {
         if (one.replay.playable && !playable) {
             detail += "\n" + std::string(Tr("This game isn't set up: choose its file first."));
         }
+        if (one.replay.kept) {
+            const size_t end = detail.find('\n');
+            detail.insert(end == std::string::npos ? detail.size() : end, std::string("  \u2022  ") + Tr("Kept"));
+        }
         const bool exporting = exporting_.slot == one.slot && running;
         const bool exportable = playable && collection_->export_argument;
+        const std::filesystem::path path = one.replay.path;
+        if (path == replay_asked_ && !running) {  // (asked first, Cancel chosen)
+            bool gone = false;
+            row(width, Tr("Delete this recording?"), one.replay.detail.substr(0, one.replay.detail.find('\n')).c_str(), 210.0f, 36.0f, [&] {
+                // (Cancel where the row's Delete was: a double click on that deletes nothing)
+                gone = ui::button("Delete##sure", Kind::Danger, 100.0f);
+                ImGui::SameLine(0.0f, px(10));
+                if (replay_asked_now_) {
+                    ImGui::SetKeyboardFocusHere();
+                    replay_asked_now_ = false;
+                }
+                if (ui::button("Cancel##sure", Kind::Secondary, 100.0f)) {
+                    replay_asked_.clear();
+                }
+            });
+            ImGui::PopID();
+            if (gone) {
+                remove_replay(path);
+                break;  // (the list is another now)
+            }
+            continue;
+        }
+        bool keep = false;
+        const bool keeps = !one.replay.other.empty(), removable = one.replay.removable;
+        float room = 0;  // (the buttons', and the gaps between)
+        for (const auto& [there, wide] : {std::pair(playable, 110.0f), std::pair(exportable, 110.0f), std::pair(keeps, 120.0f), std::pair(removable, 90.0f)}) {
+            room += there ? wide + (room > 0 ? 10.0f : 0.0f) : 0.0f;
+        }
         row(
-            width, game.name.c_str(), detail.c_str(), playable ? (exportable ? 230.0f : 110.0f) : 0.0f, 36.0f,
+            width, game.name.c_str(), detail.c_str(), room, 36.0f,
             [&] {
+                bool first = true;
+                const auto beside = [&first] {
+                    if (!first) {
+                        ImGui::SameLine(0.0f, px(10));
+                    }
+                    first = false;
+                };
+                if (playable) {
+                    beside();
+                }
                 if (playable && ui::button(exporting ? "Exporting##watch" : running ? "Running" : "Watch", Kind::Secondary, 110.0f, !running)) {
                     replay_slot_ = one.slot;
                     play(one.slot, {one.replay.argument ? one.replay.argument : collection_->replay_argument, one.replay.path.u8string()});
                 }
                 if (exportable) {
-                    ImGui::SameLine(0.0f, px(10));
+                    beside();
                     export_button(one, running);
+                }
+                if (keeps) {
+                    beside();
+                    keep = ui::button(one.replay.kept ? "Don't keep" : "Keep", Kind::Secondary, 120.0f, !running);
+                }
+                if (removable) {
+                    beside();
+                    if (ui::button("Delete", Kind::Secondary, 90.0f, !running)) {
+                        replay_asked_ = path;
+                        replay_asked_now_ = true;
+                    }
                 }
             },
             !playable);
+        if (keep) {
+            keep_replay(path);
+        }
         ImGui::PopID();
     }
     if (list.size() > kSavedRows) {
@@ -7655,6 +7765,10 @@ void App::replays_card(float width) {
         });
     }
     card.end();
+    if (!replay_said_.empty()) {
+        ui::gap(10);
+        ui::text(replay_said_.c_str(), Font::Regular, ui::size::kDetail, p.danger, width);
+    }
     if (replay_slot_ < slots_.size()) {
         Slot& game = *slots_[replay_slot_];
         if (!game.play_error.empty()) {
