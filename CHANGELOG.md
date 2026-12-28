@@ -14,6 +14,8 @@ a minor version. A port's copy only changes when it runs `tools/sync-common.sh`.
   game that calls `recomp::ShowMessage` just before it ends has its words shown there too, in place of its own box.
 - **Launcher: Download covers** brings back the covers that were cleared and says what came of it. An address that doesn't answer no longer
   stops the others; three in a row do.
+- **Launcher: a running game can be asked to stop** (`GameProcess::stop`), as closing its window does, and ended if it doesn't answer. A stop
+  asked for is no crash: its exit code is 0, unless the game does crash while it stops.
 - **Launcher: a game's page stays that game's while the ROM sets are checked.** A collection's page was a row's number, and each set that
   passed its check added a row: `--page ID`, or a page opened just after the start, could turn into another game's, with its Play. The page is
   now remembered by its game (`App::follow_page`), opens before its own set is checked, and goes back to the first page if the set is no good.

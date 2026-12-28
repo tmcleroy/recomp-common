@@ -18,6 +18,7 @@
 #include <windows.h>
 #else
 #include <fcntl.h>
+#include <signal.h>
 #include <spawn.h>
 #include <sys/wait.h>
 #include <unistd.h>
@@ -115,6 +116,10 @@ bool GameProcess::start(const std::filesystem::path& program, const std::vector<
     return true;
 }
 
+bool GameProcess::stop(bool) {
+    return false;
+}
+
 // No program to run: --list-features is asked of the game's library itself, which has
 //   extern "C" char* RecompListFeatures(void)   the text --list-features writes, for the caller to free()
 std::string GameProcess::output_of(const std::filesystem::path& program, const std::vector<std::string>& args) {
@@ -177,17 +182,41 @@ bool GameProcess::start(const std::filesystem::path& program, const std::vector<
         error = "The game could not be started (" + std::to_string(result) + ").";
         return false;
     }
+    asked_ = false;
+    process_ = pid;
     running_ = true;
     waiter_ = std::thread([this, pid] {
+        // (its end seen first, and its id taken back only then: stop() must not reach another program that got the same id)
+        siginfo_t ended{};
+        while (waitid(P_PID, static_cast<id_t>(pid), &ended, WEXITED | WNOWAIT) < 0 && errno == EINTR) {
+        }
+        {
+            std::lock_guard<std::mutex> lock(process_lock_);
+            process_ = 0;
+        }
         int status = 0;
-        waitpid(pid, &status, 0);
-        exit_code_ = WIFEXITED(status) ? WEXITSTATUS(status) : WIFSIGNALED(status) ? -WTERMSIG(status) : -1;  // (a crash: minus its signal)
+        while (waitpid(pid, &status, 0) < 0 && errno == EINTR) {
+        }
+        // (a crash: minus its signal, also in one asked to stop)
+        const int signal = WIFSIGNALED(status) ? WTERMSIG(status) : 0;
+        exit_code_ = asked_ && (!signal || signal == SIGTERM || signal == SIGKILL) ? 0 : WIFEXITED(status) ? WEXITSTATUS(status) : signal ? -signal : -1;
         running_ = false;
         SDL_Event event{};
         event.type = SDL_EVENT_USER;
         SDL_PushEvent(&event);  // redraw the launcher
     });
     return true;
+}
+
+// (SDL makes SDL_EVENT_QUIT of a SIGTERM)
+bool GameProcess::stop(bool now) {
+    std::lock_guard<std::mutex> lock(process_lock_);
+    if (!process_) {
+        return false;
+    }
+    const bool sent = kill(static_cast<pid_t>(process_), now ? SIGKILL : SIGTERM) == 0;  // (its end waits for process_lock_)
+    asked_ = asked_ || sent;
+    return sent;
 }
 
 std::string GameProcess::output_of(const std::filesystem::path& program, const std::vector<std::string>& args) {
@@ -313,21 +342,59 @@ bool GameProcess::start(const std::filesystem::path& program, const std::vector<
         return false;
     }
     CloseHandle(process.hThread);
-    running_ = true;
     HANDLE handle = process.hProcess;
+    asked_ = false;
+    process_ = reinterpret_cast<std::intptr_t>(handle);
+    running_ = true;
     waiter_ = std::thread([this, handle] {
         WaitForSingleObject(handle, INFINITE);
         DWORD code = 0;
         GetExitCodeProcess(handle, &code);
+        {
+            std::lock_guard<std::mutex> lock(process_lock_);
+            process_ = 0;
+        }
         CloseHandle(handle);
         // (STATUS_CONTROL_C_EXIT: ended from outside, by its console closing or Windows signing out. It was quit, no crash)
-        exit_code_ = code == 0xC000013Au ? 0 : static_cast<int>(code);
+        // (from 0xC0000000: an exception, a crash also in one asked to stop)
+        exit_code_ = (asked_ && code < 0xC0000000u) || code == 0xC000013Au ? 0 : static_cast<int>(code);
         running_ = false;
         SDL_Event event{};
         event.type = SDL_EVENT_USER;
         SDL_PushEvent(&event);  // redraw the launcher
     });
     return true;
+}
+
+bool GameProcess::stop(bool now) {
+    std::lock_guard<std::mutex> lock(process_lock_);
+    if (!process_) {
+        return false;
+    }
+    const HANDLE handle = reinterpret_cast<HANDLE>(process_);
+    if (now) {
+        const bool ended = TerminateProcess(handle, 0) != 0;  // (its end waits for process_lock_)
+        asked_ = asked_ || ended;
+        return ended;
+    }
+    // (each window it shows is asked to close, as its own X does)
+    struct Search {
+        DWORD process;
+        bool found;
+    } search{GetProcessId(handle), false};
+    EnumWindows(
+        [](HWND window, LPARAM given) -> BOOL {
+            Search& of = *reinterpret_cast<Search*>(given);
+            DWORD owner = 0;
+            GetWindowThreadProcessId(window, &owner);
+            if (owner == of.process && IsWindowVisible(window)) {
+                of.found = PostMessageW(window, WM_CLOSE, 0, 0) || of.found;
+            }
+            return TRUE;
+        },
+        reinterpret_cast<LPARAM>(&search));
+    asked_ = asked_ || search.found;
+    return search.found;
 }
 
 std::string GameProcess::output_of(const std::filesystem::path& program, const std::vector<std::string>& args) {

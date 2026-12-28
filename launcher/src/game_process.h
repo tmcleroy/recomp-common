@@ -4,7 +4,9 @@
 // Running the game: the port binary next to the launcher, in the player's data folder.
 
 #include <atomic>
+#include <cstdint>
 #include <filesystem>
+#include <mutex>
 #include <string>
 #include <thread>
 #include <vector>
@@ -17,6 +19,9 @@ public:
     bool start(const std::filesystem::path& program, const std::vector<std::string>& args, const std::filesystem::path& folder, std::string& error,
                const std::filesystem::path& log = {});
     bool running() const { return running_; }
+    // Asks the game to quit, as closing its window does: it saves and ends by itself. `now`: ended at once, for one that
+    // doesn't answer. Either way its exit code is then 0, unless it crashes. False: nothing to ask, or not on this system (Android)
+    bool stop(bool now = false);
     int exit_code() const { return exit_code_; }  // (ended by a signal: minus the signal, e.g. -11 for SIGSEGV)
     // Runs `program args...` and returns its standard output (for --list-features).
     static std::string output_of(const std::filesystem::path& program, const std::vector<std::string>& args);
@@ -25,4 +30,7 @@ private:
     std::thread waiter_;
     std::atomic<bool> running_{false};
     std::atomic<int> exit_code_{0};
+    std::atomic<bool> asked_{false};  // (to stop)
+    std::mutex process_lock_;
+    std::intptr_t process_ = 0;  // (the game's id, on Windows its handle, while it can still be asked; under process_lock_)
 };
