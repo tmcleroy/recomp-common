@@ -131,10 +131,11 @@ Downloaded download_cover(const std::string& url, const std::filesystem::path& t
     std::ifstream(part, std::ios::binary).read(magic, sizeof magic);
     const bool png = std::memcmp(magic, "\x89PNG\r\n\x1a\n", 8) == 0;
     const bool jpeg = std::memcmp(magic, "\xFF\xD8\xFF", 3) == 0 && to_png;
+    const bool no_address = code == 3;  // (curl: not an address at all)
     if (code != 0 || http != 200 || !(png || jpeg)) {
         std::filesystem::remove(part, fs_error);
-        if (code == 0 && (http == 404 || http == 200)) {
-            error = http == 404 ? "not there" : "not a PNG or JPEG";  // (one game's: the others are still downloaded)
+        if (no_address || (code == 0 && (http == 404 || http == 200))) {
+            error = no_address || http == 404 ? "not there" : "not a PNG or JPEG";  // (one game's: the others are still downloaded)
             return Downloaded::NotFound;
         }
         error = code != 0 ? "no answer" : "the answer was " + std::to_string(http);

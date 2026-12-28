@@ -43,6 +43,7 @@
 #include "countries.h"
 #include "covers.h"
 #include "flags.h"
+#include "game_mode.h"
 #include "startup.h"
 #include "steam.h"
 #include "ui.h"
@@ -892,10 +893,12 @@ int play_directly(const std::string& id, const std::vector<std::string>& extra, 
         std::fprintf(stderr, "%s\n", text.c_str());
         std::vector<SDL_MessageBoxButtonData> buttons;
 #ifdef LAUNCHER_ISSUES_REPO
-        buttons.push_back({0, 1, "Report on GitHub"});
+        if (!launcher::game_mode()) {  // (what opens over it can't be left there; the text says where the log is)
+            buttons.push_back({0, 1, "Report on GitHub"});
+        }
 #endif
 #ifndef __ANDROID__
-        if (!kept.path.empty()) {
+        if (!kept.path.empty() && !launcher::game_mode()) {
             buttons.push_back({0, 2, "Show the log"});
         }
 #endif
@@ -2122,6 +2125,12 @@ std::filesystem::path imported_folder() {
 }
 #endif
 
+// Whether files are chosen in the launcher's own browser: the system's dialog wants a mouse or a keyboard, and can't be left in
+// Game Mode
+bool App::own_browser() const {
+    return ui::gamepad_in_use() || launcher::game_mode();
+}
+
 void App::choose_game_file(size_t which) {
 #ifdef __ANDROID__
     picked_for_ = which;
@@ -2170,6 +2179,10 @@ void App::choose_game_file(size_t which) {
     }).detach();
     return;
 #endif
+    if (own_browser()) {
+        open_browser(which, false);
+        return;
+    }
     const Slot& one = *slots_[which];
     std::string start = one.file_path.empty() ? std::string() : std::filesystem::u8path(one.file_path).parent_path().u8string();
     picked_for_ = which;
@@ -2200,6 +2213,10 @@ void App::choose_folder() {
     }).detach();
     return;
 #endif
+    if (own_browser()) {
+        open_browser(kAnyGame, true);
+        return;
+    }
     SDL_ShowOpenFolderDialog(
         [](void* self, const char* const* files, int) {
             if (files && files[0]) {
@@ -2216,6 +2233,16 @@ void App::choose_folder() {
 void App::choose_folder_for(size_t which, int choice) {
     const Slot& one = *slots_[which];
     std::string start = prefs_.get(one.file_section, one.about->folders[static_cast<size_t>(choice)].key);
+#ifndef __ANDROID__
+    if (own_browser()) {
+        open_browser(which, true);
+        browse_choice_ = choice;
+        if (!start.empty()) {
+            list_folder(std::filesystem::u8path(start));
+        }
+        return;
+    }
+#endif
     picked_for_ = which;
     {
         std::lock_guard<std::mutex> lock(mutex_);
@@ -2286,6 +2313,12 @@ void App::add_folder_files(size_t which, int choice) {
 // A Sound card's folder made from a file of the player's (FolderChoice::make_button): the file asked for first
 void App::choose_make_file(size_t which, int choice) {
     const launcher::FolderChoice& folder = slots_[which]->about->folders[static_cast<size_t>(choice)];
+    if (own_browser()) {
+        open_browser(which, false);
+        browse_make_ = choice;
+        list_folder(browse_folder_);  // (again, with that file's endings)
+        return;
+    }
     picked_for_ = which;
     {
         std::lock_guard<std::mutex> lock(mutex_);
@@ -4533,7 +4566,7 @@ void App::stopped_note(Slot& one, float width) {
 #ifndef __ANDROID__
     ui::gap(8);
     if (ui::button("Show the log", Kind::Secondary, 150.0f) && interactive_) {
-        SDL_OpenURL(file_url(one.stopped_log.parent_path()).c_str());
+        launcher::open_outside(file_url(one.stopped_log.parent_path()));
     }
     row = true;
 #endif
@@ -4548,7 +4581,7 @@ void App::stopped_note(Slot& one, float width) {
         ui::gap(8);
     }
     if (ui::button("Report on GitHub", Kind::Secondary, 180.0f) && interactive_) {
-        SDL_OpenURL(issue_url(stopped_text(collection_ ? one.name : std::string(LAUNCHER_GAME_NAME), one.game.exit_code(),
+        launcher::open_outside(issue_url(stopped_text(collection_ ? one.name : std::string(LAUNCHER_GAME_NAME), one.game.exit_code(),
                                            one.stopped_reason)).c_str());
     }
 #endif
@@ -4966,7 +4999,7 @@ void App::community_card(float width, const char* url, const char* title, const 
     Card community(width, true);
     row(width, title, detail, 150.0f, 36.0f, [&] {
         if (ui::button(button, Kind::Primary, 150.0f)) {
-            SDL_OpenURL(url);
+            launcher::open_outside(url);
         }
     });
     community.end();
@@ -6892,7 +6925,7 @@ void App::tools_card(float width) {
         } else {
             row(width, tool->title, tool->detail, 150.0f, 36.0f, [&] {
                 if (ui::button(tool->button, Kind::Secondary, 150.0f)) {
-                    SDL_OpenURL(file_url(path).c_str());
+                    launcher::open_outside(file_url(path));
                 }
             });
         }
@@ -7028,7 +7061,11 @@ void App::start_covers(bool again, size_t only) {
         covers_thread_.join();
     }
     const std::filesystem::path covers = launcher::covers_folder(folder_);
-    std::vector<std::pair<std::filesystem::path, std::string>> games;  // (where it goes, its cover's address)
+    struct Wanted {
+        std::filesystem::path to;
+        std::string from, name;  // (its cover's address, the game's name)
+    };
+    std::vector<Wanted> games;
     cover_asked_ = only < slots_.size() ? slots_[only]->name : std::string();
     for (const auto& one : slots_) {
         if ((only < slots_.size() && one != slots_[only]) || (only >= slots_.size() && cover_cleared(one->id))) {
@@ -7043,7 +7080,7 @@ void App::start_covers(bool again, size_t only) {
             const std::filesystem::path to = launcher::downloaded_cover(covers, one->id, static_cast<int>(n));
             std::error_code error;
             if (again || !std::filesystem::is_regular_file(to, error)) {
-                games.emplace_back(to, launcher::cover_url(collection_->covers_url, names[n]));
+                games.push_back({to, launcher::cover_url(collection_->covers_url, names[n]), one->name});
             }
         }
     }
@@ -7052,6 +7089,7 @@ void App::start_covers(bool again, size_t only) {
         covers_note_.clear();
     }
     covers_done_ = covers_got_ = covers_missing_ = covers_unkept_ = 0;
+    covers_none_.clear();
     covers_total_ = static_cast<int>(games.size());
     if (games.empty()) {
         return;
@@ -7060,27 +7098,35 @@ void App::start_covers(bool again, size_t only) {
     covers_running_ = true;
     covers_thread_ = std::thread([this, games] {
         std::string stopped;
-        int unkept = 0;  // (in a row)
+        int unkept = 0, unanswered = 0;  // (in a row)
         for (const auto& game : games) {
             if (stopping_ || covers_stop_) {
                 break;
             }
             std::string error;
-            const launcher::Downloaded got = launcher::download_cover(game.second, game.first, error, launcher::jpeg_to_png);
+            const launcher::Downloaded got = launcher::download_cover(game.from, game.to, error, launcher::jpeg_to_png);
             if (got == launcher::Downloaded::Got) {
                 covers_got_++;
             } else if (got == launcher::Downloaded::NotFound) {
                 covers_missing_++;
+                std::lock_guard<std::mutex> lock(mutex_);
+                if (std::find(covers_none_.begin(), covers_none_.end(), game.name) == covers_none_.end()) {
+                    covers_none_.push_back(game.name);
+                }
             } else if (got == launcher::Downloaded::NotKept && ++unkept < 5) {
                 covers_unkept_++;  // (that one's alone; it is asked for again the next time)
                 stopped = error;
                 covers_done_++;
                 continue;
+            } else if (got == launcher::Downloaded::Failed && ++unanswered < 3) {
+                covers_done_++;  // (one address that does not answer stops no other game's; it is asked for again the next time)
+                stopped = error;
+                continue;
             } else {
-                stopped = error;  // (no answer, or a folder nothing can be kept in: the rest would be the same)
+                stopped = error;  // (no answer, again and again, or a folder nothing can be kept in: the rest would be the same)
                 break;
             }
-            unkept = 0;
+            unkept = unanswered = 0;
             covers_done_++;
         }
         {
@@ -7150,10 +7196,10 @@ void App::set_cover_cleared(const std::string& id, bool cleared) {
 }
 
 void App::choose_cover(size_t which) {
-    if (ui::gamepad_in_use()) {
+    if (own_browser()) {
         browse_for_ = which;
         browse_folders_ = false;
-        browse_choice_ = -1;
+        browse_choice_ = browse_make_ = -1;
         browse_cover_ = true;
         std::error_code error;
         const char* from = SDL_GetUserFolder(SDL_FOLDER_PICTURES);
@@ -7213,13 +7259,29 @@ void App::clear_cover(size_t which) {
     covers_changed();
 }
 
+// The download the player asks for: every picture taken away with clear_cover is wanted again (those still in the folder are back
+// at once: covers_restored_), and the missing ones are fetched
+void App::download_covers(bool again) {
+    int back = 0;
+    const std::filesystem::path covers = launcher::covers_folder(folder_);
+    for (const auto& one : slots_) {
+        back += cover_cleared(one->id) && !launcher::find_cover(covers, one->id).empty();
+    }
+    prefs_.set("covers", "cleared", "");
+    prefs_.save();
+    covers_changed();
+    covers_pressed_ = true;
+    covers_restored_ = back;
+    start_covers(again);
+}
+
 std::vector<size_t> App::covers_missing() const {
     std::vector<size_t> games;
     const std::filesystem::path covers = launcher::covers_folder(folder_);
     for (size_t which = 0; which < slots_.size(); which++) {
         const Slot& one = *slots_[which];
-        if (collection_ && collection_->covers_url && one.has_program() && one.mod_of.empty() && !one.cover_name.empty() && !cover_cleared(one.id) &&
-            launcher::find_cover(covers, one.id).empty()) {
+        if (collection_ && collection_->covers_url && one.has_program() && one.mod_of.empty() && !one.cover_name.empty() &&
+            (cover_cleared(one.id) || launcher::find_cover(covers, one.id).empty())) {
             games.push_back(which);
         }
     }
@@ -7255,7 +7317,7 @@ void App::covers_card(float width) {
                         list << one.id << ".png  " << one.name << "\n";
                     }
                 }
-                SDL_OpenURL(file_url(covers).c_str());
+                launcher::open_outside(file_url(covers));
             }
         });
 #else
@@ -7268,17 +7330,36 @@ void App::covers_card(float width) {
         std::string detail = TrFormat("The games' covers are downloaded from {} when the Library first shows covers. They are "
                                       "not part of this launcher.",
                                       {Tr(collection_->covers_from)});
-        std::string note;
+        std::string note, none;
+        size_t many_none = 0;
         {
             std::lock_guard<std::mutex> lock(mutex_);
             note = covers_note_;
+            many_none = covers_none_.size();
+            for (const std::string& name : covers_none_) {
+                none += (none.empty() ? "" : ", ") + name;
+            }
         }
         if (covers_running_) {
             detail = TrFormat("{} of {} games", {std::to_string(covers_done_.load()), std::to_string(covers_total_.load())});
-        } else if (covers_total_ > 0 || !note.empty()) {
-            detail = TrFormat("Downloaded {} covers; {} games have none there.", {std::to_string(covers_got_.load()), std::to_string(covers_missing_.load())});
+        } else if (covers_pressed_ || covers_total_ > 0 || !note.empty()) {
+            // (what came of it: always something, once Download was pressed)
+            detail.clear();
+            auto say = [&](const std::string& words) { detail += (detail.empty() ? "" : " ") + words; };
+            if (covers_restored_ > 0) {
+                say(covers_restored_ == 1 ? Tr("1 cover restored.") : TrFormat("{} covers restored.", {std::to_string(covers_restored_)}));
+            }
+            if (covers_got_ > 0) {
+                say(covers_got_ == 1 ? Tr("1 cover downloaded.") : TrFormat("{} covers downloaded.", {std::to_string(covers_got_.load())}));
+            }
+            if (many_none > 0) {
+                say(many_none > 3 ? TrFormat("None found for {} games.", {std::to_string(many_none)}) : TrFormat("None found for {}.", {none}));
+            }
+            if (detail.empty() && note.empty()) {
+                detail = Tr("You have every cover.");
+            }
             if (!note.empty()) {
-                detail += " " + (covers_unkept_ > 0 && covers_done_ == covers_total_ ? TrFormat("{} could not be kept: press Download to try again.", {std::to_string(covers_unkept_.load())})
+                say(covers_unkept_ > 0 && covers_done_ == covers_total_ ? TrFormat("{} could not be kept: press Download to try again.", {std::to_string(covers_unkept_.load())})
                                                                                     : TrFormat("Stopped: {}.", {Tr(note)}));
             }
         }
@@ -7289,8 +7370,8 @@ void App::covers_card(float width) {
                     if (ui::button(covers_stop_ ? "Stopping..." : "Stop", Kind::Secondary, 150.0f)) {
                         covers_stop_ = true;  // (after the game it is on)
                     }
-                } else if (ui::button("Download", Kind::Secondary, 150.0f) && interactive_) {
-                    start_covers(ImGui::GetIO().KeyShift);  // (with Shift: every downloaded one again)
+                } else if (ui::button("Download", Kind::Secondary, 150.0f)) {
+                    download_covers(ImGui::GetIO().KeyShift);  // (with Shift: every downloaded one again)
                 }
             },
             [&](float text_width) {
@@ -7368,7 +7449,7 @@ void App::saved_step() {
         if (opened.why.empty()) {
             if (!interactive_) {  // (pictures for a test open nothing)
                 std::fprintf(stderr, "scene viewer: %s\n", opened.page.u8string().c_str());
-            } else if (!SDL_OpenURL(file_url(opened.page).c_str())) {
+            } else if (!launcher::open_outside(file_url(opened.page))) {
                 scene_error_ = SDL_GetError();
             }
         }
@@ -7603,7 +7684,7 @@ void App::export_button(const SavedReplay& one, bool running) {
     }
     if (made->second) {
         if (ui::button("Show video", Kind::Secondary, 110.0f)) {
-            SDL_OpenURL(file_url(video).c_str());
+            launcher::open_outside(file_url(video));
         }
     } else if (ui::button("Export", Kind::Secondary, 110.0f, !running && exporting_.slot == std::string::npos)) {
         replay_slot_ = one.slot;
@@ -7707,7 +7788,7 @@ void App::folder_card(const char* title, const std::filesystem::path& where, boo
         if (ui::button("Show##files", Kind::Secondary, 110.0f) && interactive_) {  // (pictures for a test open nothing)
             std::error_code error;
             std::filesystem::create_directories(where, error);  // (a game not played yet has none)
-            SDL_OpenURL(file_url(where).c_str());
+            launcher::open_outside(file_url(where));
         }
     });
     card.end();
@@ -7825,7 +7906,7 @@ static std::string write_report(const std::filesystem::path& file, const std::st
 #elif defined(_WIN32)
         launcher::run_program("C:\\Windows\\explorer.exe", {"/select," + file.u8string()}, nullptr);
 #else
-        SDL_OpenURL(file_url(file.parent_path()).c_str());
+        launcher::open_outside(file_url(file.parent_path()));
 #endif
     }
     return TrFormat("Saved as {}.", {launcher::without_home(file.u8string(), launcher::home_folder())});
@@ -7948,13 +8029,13 @@ void App::update_card(float width, bool top, bool always, bool titled) {
             // (the release's page: what is new, and its downloads)
             if (ui::button(status.state == State::NotInstalled ? "Releases" : "What's new", Kind::Secondary, 120.0f, !status.notes_url.empty()) &&
                 interactive_) {  // (pictures for a test open nothing)
-                SDL_OpenURL(status.notes_url.c_str());
+                launcher::open_outside(status.notes_url);
             }
             ImGui::SameLine(0.0f, px(10));
             if (status.state == State::NotInstalled && !status.download_url.empty()) {
                 // (Android, a release without checksums: the new APK, which the browser downloads, for the system's installer)
                 if (ui::button("Download", Kind::Primary, 120.0f) && interactive_) {
-                    SDL_OpenURL(status.download_url.c_str());
+                    launcher::open_outside(status.download_url);
                 }
             } else if (status.state == State::Downloaded) {
                 // (Android: the installer again, if the player said not now or had to allow it in Settings first)
@@ -8069,13 +8150,13 @@ float App::update_banner(float width) {
         } else {
             const bool releases = status.state == State::NotInstalled;
             if (ui::button(releases ? "Releases" : "What's new", Kind::NoticeQuiet, 120.0f, !status.notes_url.empty()) && interactive_) {
-                SDL_OpenURL(status.notes_url.c_str());  // (pictures for a test open nothing)
+                launcher::open_outside(status.notes_url);  // (pictures for a test open nothing)
             }
             ImGui::SameLine(0.0f, px(10));
             if (releases) {
                 // (Android, a release without checksums: the new APK, for the browser to download)
                 if (!status.download_url.empty() && ui::button("Download", Kind::Notice, 120.0f) && interactive_) {
-                    SDL_OpenURL(status.download_url.c_str());
+                    launcher::open_outside(status.download_url);
                 }
             } else if (ui::button(status.state == State::Downloaded ? "Install" : "Update", Kind::Notice, 120.0f, !running)) {
                 update_tried_ = true;  // (it can fail before a frame has seen it begin)
@@ -8127,7 +8208,7 @@ float App::message_banner(float width, bool below_another) {
         ImGui::SetCursorScreenPos(at + (!one_row ? ImVec2(0, px(36)) : ImVec2(box_first ? never + px(18) : 0.0f, 0)));
         if (!link.empty()) {
             if (ui::button((link + "###link").c_str(), Kind::NoticeQuiet, link_width / ui::scale()) && interactive_) {
-                SDL_OpenURL(message.link.c_str());  // (pictures for a test open nothing)
+                launcher::open_outside(message.link);  // (pictures for a test open nothing)
             }
             ImGui::SameLine(0.0f, gap);
         }
@@ -8754,7 +8835,7 @@ void App::open_browser(size_t which, bool folders) {
     browse_for_ = which;
     browse_cover_ = false;
     browse_folders_ = folders;
-    browse_choice_ = -1;
+    browse_choice_ = browse_make_ = -1;
     std::error_code error;
     std::string from = which < slots_.size() ? slots_[which]->file_path : std::string();
     if (from.empty()) {  // (a collection's: where another game's file is)
@@ -8775,13 +8856,26 @@ void App::open_browser(size_t which, bool folders) {
 void App::list_folder(const std::filesystem::path& folder) {
     std::vector<std::string> endings;
     const launcher::Description& about = browse_for_ < slots_.size() ? *slots_[browse_for_]->about : about_;
-    std::string pattern = browse_cover_ ? "png;jpg;jpeg" : about.file_filter.pattern ? about.file_filter.pattern : "*";
+    std::string pattern = browse_cover_ ? "png;jpg;jpeg"
+                          : browse_make_ >= 0 ? (about.folders[static_cast<size_t>(browse_make_)].make_filter.pattern ? about.folders[static_cast<size_t>(browse_make_)].make_filter.pattern : "*")
+                          : about.file_filter.pattern ? about.file_filter.pattern : "*";
     std::transform(pattern.begin(), pattern.end(), pattern.begin(), [](unsigned char c) { return static_cast<char>(std::tolower(c)); });
     std::stringstream parts(pattern);
     for (std::string ending; std::getline(parts, ending, ';');) {
         endings.push_back(ending);
     }
     bool any = std::find(endings.begin(), endings.end(), "*") != endings.end();
+    const std::filesystem::path from = browse_folder_;  // (gone up from: the ring is put on it)
+    browse_focus_ = -1;
+    browse_moved_ = true;
+    if (folder.empty()) {
+        browse_folder_.clear();
+        browse_entries_ = places();
+        for (size_t n = 0; n < browse_entries_.size(); n++) {
+            browse_focus_ = browse_entries_[n].path == from ? static_cast<int>(n) : browse_focus_;
+        }
+        return;
+    }
     browse_folder_ = folder.lexically_normal();
     if (!browse_folder_.has_filename() && browse_folder_.has_parent_path() && browse_folder_ != browse_folder_.root_path()) {
         browse_folder_ = browse_folder_.parent_path();  // ("a/b/" is "a/b")
@@ -8803,7 +8897,7 @@ void App::list_folder(const std::filesystem::path& folder) {
                 continue;
             }
         }
-        browse_entries_.push_back({name, is_folder});
+        browse_entries_.push_back({name, is_folder, browse_folder_ / each->path().filename()});
     }
     auto lower = [](std::string text) {
         std::transform(text.begin(), text.end(), text.begin(), [](unsigned char c) { return static_cast<char>(std::tolower(c)); });
@@ -8812,10 +8906,53 @@ void App::list_folder(const std::filesystem::path& folder) {
     std::sort(browse_entries_.begin(), browse_entries_.end(), [&](const BrowseEntry& a, const BrowseEntry& b) {
         return a.folder != b.folder ? a.folder : lower(a.name) < lower(b.name);
     });
-    browse_moved_ = true;
+    for (size_t n = 0; n < browse_entries_.size(); n++) {
+        browse_focus_ = browse_entries_[n].path == from ? static_cast<int>(n) : browse_focus_;
+    }
+}
+
+// The browser's top: the folders the games' files are in, the player's own, the drives and cards, and the whole computer
+std::vector<App::BrowseEntry> App::places() const {
+    std::vector<BrowseEntry> found;
+    std::error_code error;
+    auto add = [&](const std::string& name, std::filesystem::path folder) {
+        folder = folder.lexically_normal();
+        if (!folder.has_filename() && folder.has_parent_path() && folder != folder.root_path()) {
+            folder = folder.parent_path();
+        }
+        if (std::filesystem::is_directory(folder, error) &&
+            std::none_of(found.begin(), found.end(), [&](const BrowseEntry& one) { return one.path == folder; })) {
+            found.push_back({name, true, folder});
+        }
+    };
+    for (const auto& one : slots_) {
+        if (!one->file_path.empty() && found.size() < 4) {
+            const std::filesystem::path folder = std::filesystem::u8path(one->file_path).parent_path();
+            add(folder.u8string(), folder);
+        }
+    }
+    if (const char* home = SDL_GetUserFolder(SDL_FOLDER_HOME)) {
+        add(Tr("Home"), std::filesystem::u8path(home));
+    }
+    for (const launcher::Place& one : launcher::drives()) {
+        add(Tr(one.name), one.folder);
+    }
+#ifndef _WIN32
+    add(Tr("All files"), "/");
+#endif
+    return found;
+}
+
+// The folder above; from a place, or the top of a disk, the places
+void App::browse_up() {
+    const std::vector<BrowseEntry> top = places();
+    const bool place = std::any_of(top.begin(), top.end(), [&](const BrowseEntry& one) { return one.path == browse_folder_; });
+    const std::filesystem::path above = browse_folder_.parent_path();
+    list_folder(place || above == browse_folder_ ? std::filesystem::path() : above);
 }
 
 void App::browser() {
+    launcher::outside_popup(pad_back_key());
     const ui::Palette& p = ui::palette();
     if (browse_open_) {
         ImGui::OpenPopup("##browse");
@@ -8835,11 +8972,14 @@ void App::browser() {
                                       : "Choose the file",
                  Font::Semibold, 17.0f, p.text);
         ui::gap(4);
-        std::string where = ui::fit_start(browse_folder_.u8string(), Font::Regular, ui::size::kDetail, inner);
+        const bool top = browse_folder_.empty();  // (the places)
+        std::string where = top ? Tr("Places") : ui::fit_start(browse_folder_.u8string(), Font::Regular, ui::size::kDetail, inner);
         ui::text(where.c_str(), Font::Regular, ui::size::kDetail, p.secondary);
         ui::gap(12);
-        bool up = browse_folder_.has_parent_path() && browse_folder_.parent_path() != browse_folder_;
+        const int focus = browse_focus_;
+        const bool use = browse_folders_ && !top;
         int chosen = -2;  // -1: the folder above
+        bool used = false;
         ImGui::BeginChild("##list", ImVec2(inner, ImGui::GetContentRegionAvail().y - px(36 + 12)), ImGuiChildFlags_NavFlattened);
         bool moved = browse_moved_;
         browse_moved_ = false;
@@ -8847,30 +8987,38 @@ void App::browser() {
             ImGui::SetScrollY(0.0f);
         }
         float row = inner - px(14);
-        if (up) {
-            if (ui::list_item("..", false, row)) {
+        if (use) {
+            used = ui::list_item("Use this folder", false, row / ui::scale());
+            if (moved && focus < 0) {
+                ui::focus_item();
+            }
+        }
+        if (!top) {
+            if (ui::list_item("..", false, row / ui::scale())) {
                 chosen = -1;
             }
-            if (moved) {
+            if (moved && focus < 0 && !use) {
                 ui::focus_item();
             }
         }
         // (only the rows in view are drawn: a folder of a full ROM collection has thousands of files)
         ImGuiListClipper clipper;
         clipper.Begin(static_cast<int>(browse_entries_.size()));
-        if (moved && !up && !browse_entries_.empty()) {
-            clipper.IncludeItemByIndex(0);
+        const int first = focus >= 0 ? focus : top ? 0 : -1;  // (the entry the ring is put on, if it is one)
+        if (moved && first >= 0 && !browse_entries_.empty()) {
+            clipper.IncludeItemByIndex(first);
         }
         while (clipper.Step()) {
             for (int i = clipper.DisplayStart; i < clipper.DisplayEnd; i++) {
                 const BrowseEntry& entry = browse_entries_[static_cast<size_t>(i)];
                 ImGui::PushID(i);
-                std::string label = ui::fit_start(entry.folder ? entry.name + "/" : entry.name, Font::Regular, ui::size::kBody, row - px(24));
-                if (ui::list_item(label.c_str(), false, row)) {
+                std::string label = ui::fit_start(entry.folder && !top ? entry.name + "/" : entry.name, Font::Regular, ui::size::kBody, row - px(24));
+                if (ui::list_item(label.c_str(), false, row / ui::scale())) {
                     chosen = i;
                 }
-                if (moved && !up && i == 0) {
+                if (moved && i == first) {
                     ui::focus_item();
+                    ImGui::SetScrollHereY(0.5f);
                 }
                 ImGui::PopID();
             }
@@ -8881,27 +9029,29 @@ void App::browser() {
         }
         ImGui::EndChild();
         ui::gap(12);
-        bool close = ui::button("Cancel", Kind::Secondary, 110.0f) || ImGui::IsKeyPressed(ImGuiKey_Escape, false) ||
-                     ImGui::IsKeyPressed(pad_back_key(), false);
-        if (browse_folders_) {
-            ImGui::SameLine(0.0f, px(10));
-            if (ui::button("Use this folder", Kind::Primary, 160.0f)) {
-                if (browse_choice_ >= 0) {
-                    set_folder_choice(browse_for_, browse_choice_, browse_folder_.u8string());
-                } else {
-                    find_in(browse_folder_.u8string());
-                }
-                close = true;
+        bool close = ui::button("Cancel", Kind::Secondary, 110.0f) || ImGui::IsKeyPressed(ImGuiKey_Escape, false);
+        if (!close && chosen == -2 && ImGui::IsKeyPressed(pad_back_key(), false)) {  // (Back: up, and out at the top)
+            close = top;
+            chosen = top ? -2 : -1;
+        }
+        if (used) {
+            if (browse_choice_ >= 0) {
+                set_folder_choice(browse_for_, browse_choice_, browse_folder_.u8string());
+            } else {
+                find_in(browse_folder_.u8string());
             }
+            close = true;
         }
         if (chosen == -1) {
-            list_folder(browse_folder_.parent_path());
+            browse_up();
         } else if (chosen >= 0 && browse_entries_[static_cast<size_t>(chosen)].folder) {
-            list_folder(browse_folder_ / std::filesystem::u8path(browse_entries_[static_cast<size_t>(chosen)].name));
+            list_folder(std::filesystem::path(browse_entries_[static_cast<size_t>(chosen)].path));
         } else if (chosen >= 0 && browse_choice_ < 0) {  // (a file: not what a folder of the Sound card's takes)
-            std::string path = (browse_folder_ / std::filesystem::u8path(browse_entries_[static_cast<size_t>(chosen)].name)).u8string();
+            std::string path = browse_entries_[static_cast<size_t>(chosen)].path.u8string();
             if (browse_cover_) {
                 use_cover(browse_for_, path);
+            } else if (browse_make_ >= 0) {
+                folder_make_start(browse_for_, browse_make_, path);
             } else if (browse_for_ < slots_.size()) {
                 use_game_file(browse_for_, path);
             } else {
@@ -9345,7 +9495,7 @@ void App::own_shader_rows(float width, const FeatureRow& feature, const std::fun
         if (ui::button("Open shaders folder", Kind::Secondary, 190.0f)) {
             std::error_code error;
             std::filesystem::create_directories(own_shaders_, error);  // (taken away since the launcher started)
-            SDL_OpenURL(file_url(own_shaders_).c_str());
+            launcher::open_outside(file_url(own_shaders_));
         }
     });
 #endif
@@ -10601,7 +10751,7 @@ void App::library_links(float width) {
         }
         ImGui::SetCursorScreenPos(ImVec2(start.x + x, start.y));
         if (ui::link(id, title) && interactive_) {  // (pictures for a test open nothing)
-            SDL_OpenURL(url);
+            launcher::open_outside(url);
         }
         x += ui::text_size(title, Font::Regular, ui::size::kDetail).x + px(8);
     };
@@ -10741,7 +10891,7 @@ void App::library_pane(size_t which, float width, float height) {
         ui::gap(4);
         const ImVec2 line = ImGui::GetCursorScreenPos();
         if (noted(ui::link("##mod-url", Tr("Get the patch"))) && interactive_) {
-            SDL_OpenURL(one.mod_url.c_str());
+            launcher::open_outside(one.mod_url);
         }
         ImGui::SetCursorScreenPos(ImVec2(line.x, line.y + px(22)));  // (a link leaves the cursor beside it)
     }

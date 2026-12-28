@@ -7,7 +7,7 @@ CXXFLAGS := -std=c++17 -O2 -Wall -Wextra -Wpedantic -Isrc
 B := build
 
 .PHONY: test example launcher launcher-no-updates launcher-shots audit clean
-test: $(B)/overlay_text_test $(B)/menu_test $(B)/menu_tabs_test $(B)/i18n_test $(B)/c_test $(B)/settings_test $(B)/settings_c_test $(B)/folders_test $(B)/proxy_test $(B)/update_test $(B)/messages_test $(B)/online_test $(B)/covers_test $(B)/layout_test $(B)/choice_words_test $(B)/held_at_start_test $(B)/curl_args_test $(B)/menu_buttons_test $(B)/menu_buttons_port_test $(B)/own_shaders_test $(B)/own_shaders_test20 $(B)/shader_params_test $(B)/menu_turn_test $(B)/frame_delay_test $(B)/report_test $(B)/archive_test $(B)/scene_page_test $(B)/scene_page_test20 $(B)/idle_cursor_test $(B)/state_slots_test $(B)/frame_time_test $(B)/menu_theme_test $(B)/developers_test
+test: $(B)/overlay_text_test $(B)/menu_test $(B)/menu_tabs_test $(B)/i18n_test $(B)/c_test $(B)/settings_test $(B)/settings_c_test $(B)/folders_test $(B)/game_mode_test $(B)/proxy_test $(B)/update_test $(B)/messages_test $(B)/online_test $(B)/covers_test $(B)/layout_test $(B)/choice_words_test $(B)/held_at_start_test $(B)/curl_args_test $(B)/menu_buttons_test $(B)/menu_buttons_port_test $(B)/own_shaders_test $(B)/own_shaders_test20 $(B)/shader_params_test $(B)/menu_turn_test $(B)/frame_delay_test $(B)/report_test $(B)/archive_test $(B)/scene_page_test $(B)/scene_page_test20 $(B)/idle_cursor_test $(B)/state_slots_test $(B)/frame_time_test $(B)/menu_theme_test $(B)/developers_test
 	@$(B)/menu_test
 	@$(B)/menu_tabs_test
 	@$(B)/menu_theme_test
@@ -17,6 +17,7 @@ test: $(B)/overlay_text_test $(B)/menu_test $(B)/menu_tabs_test $(B)/i18n_test $
 	@$(B)/settings_test
 	@cd $(B) && ./settings_c_test > /dev/null && echo "settings_c_test: all as it should be"
 	@$(B)/folders_test
+	@$(B)/game_mode_test
 	@$(B)/proxy_test
 	@$(B)/update_test
 	@$(B)/messages_test
@@ -231,6 +232,10 @@ $(B)/scene_page_test20: tests/scene_page_test.cpp src/scene_page.h
 	$(CXX) $(CXXFLAGS) -std=c++20 -fsanitize=address,undefined tests/scene_page_test.cpp -o $@
 
 # Where the player's things are, and portable mode (folders.h)
+$(B)/game_mode_test: tests/game_mode_test.cpp launcher/src/game_mode.h
+	@mkdir -p $(B)
+	$(CXX) $(CXXFLAGS) -fsanitize=address,undefined tests/game_mode_test.cpp -o $@
+
 $(B)/folders_test: tests/folders_test.cpp src/folders.h
 	@mkdir -p $(B)
 	$(CXX) $(CXXFLAGS) -fsanitize=address,undefined tests/folders_test.cpp -o $@

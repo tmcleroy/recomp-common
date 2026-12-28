@@ -476,7 +476,10 @@ private:
 
     // The game file chosen with a gamepad: a list of folders and files in the launcher's own window.
     void open_browser(size_t which, bool folders);
-    void list_folder(const std::filesystem::path& folder);
+    // (Game Mode too: game_mode.h. Its top is the places; Back goes up, and from the places closes it)
+    void list_folder(const std::filesystem::path& folder);  // (empty: the places)
+    bool own_browser() const;
+    void browse_up();
     void browser();
 
     void navigation();
@@ -809,7 +812,8 @@ private:
     void choose_cover(size_t which);
     bool use_cover(size_t which, const std::string& path);
     void clear_cover(size_t which);
-    std::vector<size_t> covers_missing() const;  // (the games with a cover to download that show none; not those cleared)
+    void download_covers(bool again);
+    std::vector<size_t> covers_missing() const;  // (the games with a cover to download that show none, those cleared too)
     void covers_changed();                       // (every tile's picture looked for again)
     std::string cover_said_;                     // (what the last of these came to, for the front end to say and empty)
     std::string cover_asked_;                    // (the one game's name whose cover is being downloaded)
@@ -829,6 +833,9 @@ private:
     std::atomic<bool> covers_running_{false}, covers_stop_{false};
     int covers_seen_ = -1;  // (covers_done_ when the tiles last looked again)
     std::atomic<int> covers_done_{0}, covers_got_{0}, covers_missing_{0}, covers_unkept_{0}, covers_total_{0};
+    std::vector<std::string> covers_none_;  // (under mutex_: the games with no cover where they are downloaded from)
+    bool covers_pressed_ = false;           // (Download was pressed: what came of it is said)
+    int covers_restored_ = 0;
     std::string covers_note_;  // (under mutex_: how the last fetch ended, or why it stopped)
     std::filesystem::path folder_;          // the player's (a collection's: its own, with its launcher.ini)
     recomp::Ini prefs_;     // launcher.ini: where each game's file is, the Display switches
@@ -1018,13 +1025,17 @@ private:
     struct BrowseEntry {
         std::string name;
         bool folder;
+        std::filesystem::path path;
     };
+    std::vector<BrowseEntry> places() const;
     bool browse_open_ = false;     // open the list in this frame
     bool browse_moved_ = false;    // another folder is listed: back to its top
     bool browse_cover_ = false;    // a game's picture is being chosen (choose_cover)
     bool browse_folders_ = false;  // a folder is being chosen (a collection's, to look in), not a file
     size_t browse_for_ = 0;        // the game a file is being chosen for
     int browse_choice_ = -1;       // ... or the Sound card's folder (Description::folders) being chosen
+    int browse_make_ = -1;         // ... or the file one of those folders is made from (FolderChoice::make_button)
+    int browse_focus_ = -1;        // the entry the ring is put on, once another folder is listed (-1: the first row)
     std::filesystem::path browse_folder_;
     std::vector<BrowseEntry> browse_entries_;
 };

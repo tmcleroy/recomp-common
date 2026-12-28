@@ -74,6 +74,8 @@ int main() {
     assert(launcher::download_cover(base + "a.png", dir / "got" / "a.png", error) == launcher::Downloaded::Got);
     assert(std::filesystem::file_size(dir / "got" / "a.png") == sizeof png - 1);
     assert(launcher::download_cover(base + "b.png", dir / "got" / "b.png", error) == launcher::Downloaded::NotFound);
+    // (not an address: that game's alone, the others are still downloaded)
+    assert(launcher::download_cover("https://example.org/ https://example.org/a.png", dir / "got" / "b.png", error) == launcher::Downloaded::NotFound);
     assert(!std::filesystem::exists(dir / "got" / "b.png") && !std::filesystem::exists(dir / "got" / "b.png.part"));
     // (one whose place can't be taken, here by a folder with something in it: said apart, and nothing left behind)
     std::filesystem::create_directories(dir / "got" / "taken.png" / "x");
