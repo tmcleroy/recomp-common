@@ -177,6 +177,7 @@ expected to follow (what opens the menu, what "Quit game" means, the order of th
 | `launcher/` | The launcher: `launcher.cmake` (what a port includes), `src/` (`launcher.h` is what a port fills in), `example/`. |
 | `src/text.h` | A 5x7 dot-matrix font on a canvas of 32-bit pixels; usable on its own for a port's readouts. |
 | `src/overlay_text.h` | That font in four sizes with an outline, for what a port writes over the game. |
+| `src/overlay_letters.h` | The same text in letters of the screen's own size, Retro (square dots) or Smooth, on a layer over the picture. |
 | `tools/sync-common.sh` | The script a port keeps to take and check its copy. |
 | `examples/shot.cpp` | A host with no game. |
 | `tests/` | `make test`. |

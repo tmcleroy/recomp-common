@@ -5,6 +5,10 @@ a minor version. A port's copy only changes when it runs `tools/sync-common.sh`.
 
 ## Unreleased
 
+- **The text over the game in the screen's own letters** (`src/overlay_letters.h`, `.cpp`, new; after cps2recomp's): Retro, in square
+  dots (Jersey 10), or Smooth (Inter), painted on a layer at the screen's size. While one is `overlay::g_layer`, `overlay_text.h`
+  measures in its widths and writes there; without it nothing changes. `overlay_text.h` also has `Words` and `WordsWidth`, for
+  readouts laid out for the menu's letters, and `Number`, for readings whose digits keep their places.
 - **Launcher: no IP address is shown unless the player asks** (`Online::address_feature`): this machine's address on the
   Host row, those of the matches on the network and the one last joined stay off the screen, which players stream. Show IP
   addresses, off at first, brings them back: a switch of the launcher's with the online settings, or, where a port names
