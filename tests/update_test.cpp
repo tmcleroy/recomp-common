@@ -169,8 +169,27 @@ static void parts(const fs::path& root) {
         wait(updater);
         CHECK(updater.status().state == Updater::State::Available);
         CHECK(updater.status().message.find("KB; 3 files change") != std::string::npos);  // (the archive is 3 MB)
+        if (harm == Harm::None) {
+            // (stopped by the port before the first file is replaced: nothing is changed, and it can be tried again)
+            updater.before_replacing = [] { return std::string("not now."); };
+            updater.install();
+            wait(updater);
+            CHECK(updater.status().state == Updater::State::Failed && updater.status().message == "Couldn't update: not now. Nothing was changed.");
+            for (const File& file : was) {
+                CHECK(read(app / file.path) == file.text);
+            }
+            CHECK(!fs::exists(app / ".update"));
+            int asked = 0;
+            updater.before_replacing = [&asked] { asked++; return std::string(); };
+            updater.check();
+            wait(updater);
+            updater.install();
+            wait(updater);
+            CHECK(asked == 1);
+        } else {
         updater.install();
         wait(updater);
+        }
         const bool works = harm != Harm::ChangedFile;
         CHECK(updater.status().state == (works ? Updater::State::Installed : Updater::State::Failed));
         for (const File& file : works ? now : was) {
