@@ -406,6 +406,10 @@ struct CollectionGame {
     // before they had a live picture: one such a program ends at ("--list-features"), and one with a live picture passes
     // over. Otherwise the older one, which passes over what it doesn't know, would open its window and play. nullptr: none.
     const char *preview_end = nullptr;
+    // A game with no official one behind it, made by players (homebrew), not a release of its time. Where a collection has
+    // both, the Games page and the Library's Filter & Sort have a choice of which to list: all, the official releases or
+    // the homebrew. A mod or a version counts as its game does: leave it false there.
+    bool homebrew = false;
 };
 
 // A choice of a multi-game mode's: a row of its card on the Multi game page, kept in launcher.ini under

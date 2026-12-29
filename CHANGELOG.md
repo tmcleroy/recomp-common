@@ -5,6 +5,10 @@ a minor version. A port's copy only changes when it runs `tools/sync-common.sh`.
 
 ## Unreleased
 
+- **Launcher: official releases and homebrew apart** (`CollectionGame::homebrew`): a collection that has both kinds has a
+  CATEGORY row in the Library's Filter & Sort (All, Official releases, Homebrew) and the same choice on the Games page,
+  kept in `launcher.ini` (`[games] category`). A mod or a version counts as its game does. Nothing shows in a collection
+  with no homebrew.
 - **Launcher: a gamepad's test shows right under the gamepad**, no longer below the whole list of buttons. Shorter texts for the shader's settings,
   the compact menu and the monitor type.
 - **Shorter, plainer texts** on the launcher's settings and controls pages, and for Menu direction, Full screen type and CRT output in games.
