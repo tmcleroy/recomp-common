@@ -20,6 +20,7 @@
 #include <cstdint>
 #include <cstdio>
 #include <deque>
+#include <functional>
 #include <string>
 
 namespace recomp {
@@ -135,7 +136,13 @@ public:
 
     // The whole panel, `w` wide and kPanelHeight high, framed as the ports' other panels beside the picture: its title,
     // the graph and the words
-    void DrawPanel(uint32_t *pixels, int width, int height, int x, int y, int w, const char *title = "FRAME TIME") const {
+    // `letters`: the port's own for its words (their width, and one drawn with its capitals' tops at y, a colour red in the
+    // low byte); none, the dot font
+    struct Letters {
+        std::function<float(const std::string &)> width;
+        std::function<void(float x, float y, const std::string &, uint32_t colour)> put;
+    };
+    void DrawPanel(uint32_t *pixels, int width, int height, int x, int y, int w, const char *title = "FRAME TIME", const Letters *letters = nullptr) const {
         const Picture to{pixels, width, height};
         to.Box(x - 1, y - 1, w + 2, kPanelHeight + 2, 0xFF6A5A48u);
         to.Box(x, y, w, kPanelHeight, 0xFF180F0Au);
@@ -143,8 +150,23 @@ public:
         const int inside = w - 2 * kPanelPad, top = y + kPanelHeader + kPanelPad;
         const text::Canvas canvas{pixels, width, height};
         const std::string name = std::string(title).substr(0, static_cast<size_t>(std::max((w - 3) / text::kCharWidth, 0)));
-        canvas.Chars(static_cast<float>(x + 3), static_cast<float>(y + 2), 1, name.c_str(), name.size(), {232, 224, 216, 255});
+        if (letters) {
+            letters->put(static_cast<float>(x + 3), static_cast<float>(y + 2), title, 0xFFD8E0E8u);
+        } else {
+            canvas.Chars(static_cast<float>(x + 3), static_cast<float>(y + 2), 1, name.c_str(), name.size(), {232, 224, 216, 255});
+        }
         Draw(pixels, width, height, x + kPanelPad, top, inside, kPanelGraph);
+        if (letters) {
+            std::string words;
+            for (int chars = 40; chars > 0; chars--) { // (the longest that fits)
+                words = Words(chars, inside);
+                if (letters->width(words) <= static_cast<float>(inside)) {
+                    break;
+                }
+            }
+            letters->put(static_cast<float>(x + kPanelPad), static_cast<float>(top + kPanelGraph + 2), words, 0xFFFFFFFFu);
+            return;
+        }
         const std::string words = Words(inside / text::kCharWidth, inside);
         canvas.Chars(static_cast<float>(x + kPanelPad), static_cast<float>(top + kPanelGraph + 2), 1, words.c_str(), words.size(), {255, 255, 255, 255});
     }
