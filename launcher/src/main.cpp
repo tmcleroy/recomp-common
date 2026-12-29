@@ -811,7 +811,8 @@ int main(int argc, char** argv) {
         // (display scale or the player's Text and UI scale setting changed: re-apply before ImGui::NewFrame so it takes effect immediately)
         {
             const float asked = app.scale_on(content_scale(window));
-            if (std::fabs(asked - ui::scale()) > 0.001f) {
+            const bool fonts = ui::take_reload_fonts();
+            if (fonts || std::fabs(asked - ui::scale()) > 0.001f) {
                 ui::apply_style(asked);
                 ui::load_fonts();
 #ifdef LAUNCHER_FRONT

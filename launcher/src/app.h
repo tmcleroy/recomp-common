@@ -89,6 +89,10 @@ void draw_loading_screen();
 // App is constructed so the loading screen uses it too.
 float saved_ui_scale();
 
+// The font chosen, for a port with a choice of them (launcher.ini's [launcher] font; "": its usual): its Front::fonts adds
+// that one's, and its games' menus are told of it in RECOMP_MENU_FONT. App::set_font changes it
+std::string saved_font();
+
 // A title picture's pixel's width over its height (the folder's side-art.txt; 1 when it does not say)
 double title_aspect(const std::filesystem::path& picture);
 
@@ -725,6 +729,7 @@ private:
     std::map<std::filesystem::path, SDL_Texture*> scene_pictures_;  // (nullptr: can't be read)
     void ui_scale_card(float width);
     void ui_scale_row(float width);
+    void set_font(const std::string& font);  // (kept, and the launcher's own changed at once)
     void language_card(float width);
     void language_row(float width);
     // Start up (startup.h): open with the computer, full screen, straight into a game; the computer restarted or shut

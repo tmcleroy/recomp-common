@@ -11,6 +11,7 @@
 #include <cstdio>
 #include <cstring>
 #include <unordered_map>
+#include <utility>
 
 #include "embedded.h"
 #include "i18n.h"
@@ -231,6 +232,17 @@ void apply_style(float value) {
     style.Colors[ImGuiCol_ModalWindowDimBg] = color(p.overlay);
     style.Colors[ImGuiCol_TextSelectedBg] = color(p.accent_soft);
     ImGui::GetStyle() = style;
+}
+
+static bool g_reload_fonts = false;
+
+void reload_fonts() {
+    g_reload_fonts = true;
+    request_frames(3);
+}
+
+bool take_reload_fonts() {
+    return std::exchange(g_reload_fonts, false);
 }
 
 void load_fonts() {

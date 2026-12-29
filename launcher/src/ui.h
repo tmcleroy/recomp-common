@@ -76,6 +76,9 @@ const Skin* skin();
 void add_fallback_font();
 void apply_style(float scale);
 void load_fonts();
+// The fonts are to be loaded again before the next frame (another was chosen); and whether they were to be, once
+void reload_fonts();
+bool take_reload_fonts();
 float scale();
 float px(float value);
 

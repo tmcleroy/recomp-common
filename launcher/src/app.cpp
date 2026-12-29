@@ -780,6 +780,17 @@ static bool confirm_east(const recomp::Ini& prefs) {
     return recomp::ParseMenuConfirmEast(prefs.get("launcher", "menu_confirm").c_str());
 }
 
+// The letters of the games' in-game menu, for a port with a choice of them: launcher.ini's [launcher] font, told to the
+// games in RECOMP_MENU_FONT ("": the port's usual)
+static void use_menu_font(const recomp::Ini& prefs) {
+    const std::string font = prefs.get("launcher", "font");
+#ifdef _WIN32
+    _putenv_s("RECOMP_MENU_FONT", font.c_str());
+#else
+    setenv("RECOMP_MENU_FONT", font.c_str(), 1);
+#endif
+}
+
 static void use_menu_buttons(const recomp::Ini& prefs) {
     const char* key = recomp::MenuButtonsKey(chosen_menu_buttons(prefs));
 #ifdef _WIN32
@@ -840,6 +851,7 @@ int play_directly(const std::string& id, const std::vector<std::string>& extra, 
     prefs.load();
     use_language(prefs);
     use_menu_buttons(prefs);
+    use_menu_font(prefs);
     if (the_description().own_shaders.feature) {
         // (the player's own shader presets: the shared folder, made, and the game told of it)
         recomp::shaders::Prepare(recomp::shaders::LauncherFolder(player_folder(LAUNCHER_GAME_NAME, LAUNCHER_HOME_ENV)));
@@ -987,6 +999,19 @@ float saved_ui_scale() {
     return parse_ui_scale(prefs.get("launcher", "ui_scale"));
 }
 
+std::string saved_font() {
+    recomp::Ini prefs(player_folder(LAUNCHER_GAME_NAME, LAUNCHER_HOME_ENV) / "launcher.ini");
+    prefs.load();
+    return prefs.get("launcher", "font");
+}
+
+void App::set_font(const std::string& font) {
+    prefs_.set("launcher", "font", font);
+    prefs_.save();
+    use_menu_font(prefs_);
+    ui::reload_fonts();
+}
+
 App::App(SDL_Window* window, const std::function<void()>& waiting)
     : collection_(the_collection()),
       window_(window),
@@ -1010,6 +1035,7 @@ App::App(SDL_Window* window, const std::function<void()>& waiting)
     ui_scale_ = parse_ui_scale(prefs_.get("launcher", "ui_scale"));
     use_language(prefs_);
     use_menu_buttons(prefs_);
+    use_menu_font(prefs_);
     // (the player's own shader presets: the shared folder, made now so the player can put them in before a game ever
     // ran, and the games told of it)
     if (about_.own_shaders.feature) {
