@@ -288,14 +288,17 @@ not yet moved to the two features.
 On an arcade mode the picture fills the screen (the monitor gives it its shape), with `ArcadeLines` keeping its lines
 one for one on a mode of more lines; and a vertical game is shown as the board sends it, for a monitor on its side.
 
-`src/arcade_screen.h` (with `arcade_screen.cpp`, and on Windows Switchres: `include(recomp-common/switchres.cmake)`,
+`src/arcade_screen.h` (with `arcade_screen.cpp`, and on Windows and Linux Switchres: `include(recomp-common/switchres.cmake)`,
 `recomp_switchres(<target>)`) is the rest of the page, three more features under the same heading:
 
 - With the CRT output on (`ArcadeChoices::switchres` where `SwitchresBuilt()`, `monitor` from `CrtMonitorPreset`,
   `boardPace` off), full screen has Switchres make the super resolution's mode (else the board's own) at exactly the
   board's rate within the monitor's ranges, on the chosen screen by its Windows name. `allow_hardware_refresh` is on,
   so the mode is added to the driver's list as the game starts and taken out at the end, as GroovyMAME can: CRT
-  Emudriver needs no modes installed with VMMaker. Where it can't, the listed modes; where there are none, the desktop.
+  Emudriver needs no modes installed with VMMaker. On Linux Switchres only works out the
+  timings, and `arcade_x11.h` puts the mode up with XRandR, where SDL is on X11 (a CRT set up on Batocera, say; Wayland
+  lets no program make a mode), and puts the desktop back at the end or if the driver refuses it. Building it needs
+  `libxrandr-dev`. Where it can't, the listed modes; where there are none, the desktop.
 - In full screen at an arcade mode the frames are paced by the screen (VSync on, one frame a refresh), with a frame
   delay where the system says when it refreshes (Windows). Online always the board's clock. (`boardPace` on, the
   board's clock as in a window: no longer a choice the player has.)

@@ -28,8 +28,8 @@ renamed. A port that gives out such a build lists it with its other components.
 ### Switchres (an arcade monitor's modes, downloaded)
 
 `src/switchres.cmake` downloads **Switchres 2.2.2** (https://github.com/antonioginer/switchres, its
-release's archive, checked against its SHA-256) for a Windows build of a port that uses
-`arcade_screen.h`, and compiles its common and Windows sources, as published, into the program.
+release's archive, checked against its SHA-256) for a Windows or Linux build of a port that uses
+`arcade_screen.h`, and compiles its common sources and that system's, as published, into the program.
 **GPL-2.0-or-later** (used under the GPL-3.0). Copyright 2010-2021 Chris Kennedy, Antonio Giner,
 Alexandre Wodarczyk, Gil Delescluse. Nothing of it is stored in this repository. A port that gives out
 such a build lists it with its other components.

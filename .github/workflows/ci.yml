@@ -40,6 +40,21 @@ jobs:
           cp $sdl/bin/SDL3.dll .
           ./own_pictures_test.exe
 
+  x11-modes:
+    runs-on: ubuntu-24.04
+    steps:
+      - uses: actions/checkout@v4
+      - name: An X server with a screen that isn't there, and SDL 3
+        run: |
+          sudo apt-get update -qq
+          sudo apt-get install -y -qq --no-install-recommends ninja-build xserver-xorg-core xserver-xorg-video-dummy openbox \
+            x11-xserver-utils libx11-dev libxext-dev libxrandr-dev libxcursor-dev libxi-dev libxss-dev libxtst-dev libxfixes-dev > /dev/null
+          git clone -q --depth 1 -b release-3.4.16 https://github.com/libsdl-org/SDL /tmp/SDL3-3.4.16
+          cmake -S /tmp/SDL3-3.4.16 -B /tmp/sdl -G Ninja -DSDL_SHARED=OFF -DSDL_STATIC=ON -DSDL_AUDIO=OFF -DSDL_TEST_LIBRARY=OFF > /dev/null
+          cmake --build /tmp/sdl > /dev/null && sudo cmake --install /tmp/sdl > /dev/null
+      - name: The CRT output's modes, made on X11 and taken back
+        run: sudo tests/arcade_x11/run.sh
+
   test:
     strategy:
       fail-fast: false
