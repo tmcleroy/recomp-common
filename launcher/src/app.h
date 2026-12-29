@@ -506,6 +506,7 @@ private:
     void series_page(size_t which, float width);  // a series' page (`which`: one of its games)
     // (a front end's own top of a game's page, with its Play (play_button), whose answer it gives)
     std::function<bool(size_t which, float width)> title_head_;
+    std::function<void(float width)> controls_more_;  // (cards of its own on the Controls page, before the shortcuts)
     std::function<void(size_t which, float width)> title_more_;  // (cards of its own there, after the game's files)
     void features_page(float width);
     void launcher_cards(float width);
@@ -519,6 +520,7 @@ private:
     // One feature's row in a card (feature_list's, and the Online page's Host a match card's)
     template <typename Set, typename Offered, typename SetOffered>
     void feature_row(float width, const FeatureRow& feature, Set set, Offered offered, SetOffered set_offered);
+    void shared_row(float width, const FeatureRow& feature);  // (of shared_: set for every game that has it)
     template <typename Set, typename Offered, typename SetOffered>
     void feature_list(float width, const std::vector<FeatureRow>& rows, const char* none, Set set, Offered offered, SetOffered set_offered,
                       bool whole = true, bool search_here = true);
@@ -614,6 +616,8 @@ public:
 private:
     std::string log_said_, log_said_for_;  // (what Copy or Save did, and for which game)
     void tools_card(float width);
+    void tool_row(const launcher::Tool& tool, float width);
+    std::filesystem::path tool_file(const launcher::Tool& tool) const;  // (where its file is; empty: nowhere)
     // A Tool with each_game, while it runs (tool_run_): the games still to start, those running, and the count
     struct ToolRun {
         const launcher::Tool* tool = nullptr;
@@ -674,7 +678,7 @@ private:
         std::string why;  // (why it could not be, or "")
     };
     void tools_page(float width);
-    void scenes_card(float width);
+    void scenes_card(float width, const std::function<void()>& more = {});  // (more: rows after them, in the card)
     // (`pages_under`: the row that turns its pages, under it; else the page has it in a place of its own: replays_pages)
     void replays_card(float width, bool pages_under = true);
     void replays_pages(float width);
@@ -718,10 +722,12 @@ private:
     void export_button(const SavedReplay& one, bool running);
     std::map<std::filesystem::path, SDL_Texture*> scene_pictures_;  // (nullptr: can't be read)
     void ui_scale_card(float width);
+    void ui_scale_row(float width);
     void language_card(float width);
+    void language_row(float width);
     // Start up (startup.h): open with the computer, full screen, straight into a game; the computer restarted or shut
     // down from the games' menu and from here
-    void startup_card(float width);
+    void startup_card(float width, const std::function<void()>& more = {});  // (more: a row before the game's)
     void close_button(ImVec2 at, ImVec2 cell, bool reachable);  // (the launcher's own, red, at the top right)
     void close_launcher();
     void start_game_step();      // (the Start up card's game, started once its file is checked)

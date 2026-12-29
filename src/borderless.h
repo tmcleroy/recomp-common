@@ -24,20 +24,11 @@
 namespace recomp::sdl {
 
 constexpr const char *kBorderlessFeature = "display_borderless";
-constexpr const char *kBorderlessName = "Full screen as";
+constexpr const char *kBorderlessName = "Full screen type";
 constexpr const char *kBorderlessChoices[] = {"Full screen", "Borderless window"};
-// The feature's description: `keys` is how the port goes full screen while playing ("F11 and Alt+Enter"), `arcade`
-// whether it has an arcade monitor's full screen resolutions
-inline std::string BorderlessDescription(const char *keys = "F11 and Alt+Enter", bool arcade = false) {
-    std::string text = "Full screen takes the screen over. Borderless window fills it with an edgeless window, for overlays, "
-                       "recorders and RTX HDR. Used by the launcher's Full screen";
-    text += keys && *keys ? std::string(", ") + keys : std::string();
-    text += ".";
-    if (arcade) {
-        text += " The Arcade monitor's modes always take the screen over.";
-    }
-    return text;
-}
+// The feature's description
+constexpr const char *kBorderlessDescription = "Borderless works better with overlays and recorders.";
+inline std::string BorderlessDescription(const char * = "", bool = false) { return kBorderlessDescription; }
 
 class BorderlessWindow {
 public:

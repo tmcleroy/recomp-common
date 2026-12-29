@@ -5,6 +5,11 @@ a minor version. A port's copy only changes when it runs `tools/sync-common.sh`.
 
 ## Unreleased
 
+- **Shorter, plainer texts** on the launcher's settings and controls pages, and for Menu direction, Full screen type and CRT output in games.
+- **Launcher: a control without a gamepad button is easy to see**: one that lost its button to another is named above the list and marked in
+  red, and the row that took it says where it came from.
+- **Launcher, for a front end of its own**: language, text size, startup, power, scenes, tools and shared feature rows can each be drawn on a page it
+  makes; `controls_more_` adds to the controls page.
 - **Launcher: pages with a gamepad or the arrow keys**: the row come to is shown whole, with room around it, no longer half cut off at the edge;
   a ROM set's Choose comes before its Clear; and the field for a match's code is ready to type in once its button is pressed.
 - **Launcher: Keep and Delete for a replay** (`SavedReplay::kept`, `other`, `removable`): Keep gives its file the name a port never lets go, Delete asks

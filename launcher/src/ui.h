@@ -140,7 +140,8 @@ bool text_field(const char* id, char* buffer, size_t size, const char* hint, flo
 // chevron at its end, pointing right while it is closed (0) and down while it is open (1); -1: none.
 bool nav_item(const char* label, bool active, float width, bool reachable = true, float indent = 0.0f, int fold = -1);
 bool list_item(const char* label, bool active, float width);
-bool key_chip(const char* id, const char* label, bool capturing, float width, ImRect& rect);
+// (missing: in red, a control that lost its key or button)
+bool key_chip(const char* id, const char* label, bool capturing, float width, ImRect& rect, bool missing = false);
 float keycap(const char* key);
 std::string fit_start(const std::string& value, Font font, float size, float width);
 // ... and its end ("Super Puzzle Fi…")

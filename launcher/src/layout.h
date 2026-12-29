@@ -47,7 +47,8 @@ inline Sections& sections() {
 inline std::string sentence(const std::string& capitals) {
     std::string out, word;
     const auto put = [&] {
-        static const char* const kKept[] = {"ROM", "LAN", "TV", "CRT", "CPU", "BIOS", "VS", "NAOMI", "ZN", "ST-V", "3D", "HUD", "DIP", "FPS"};
+        word = word == "ROMS" ? "ROMs" : word;
+        static const char* const kKept[] = {"ROM", "ROMs", "LAN", "TV", "CRT", "CPU", "BIOS", "VS", "NAOMI", "ZN", "ST-V", "3D", "HUD", "DIP", "FPS"};
         if (std::none_of(std::begin(kKept), std::end(kKept), [&](const char* one) { return word == one; })) {
             for (size_t i = 0; i < word.size(); i++) {
                 const unsigned char c = static_cast<unsigned char>(word[i]);
@@ -74,6 +75,11 @@ inline std::string sentence(const std::string& capitals) {
     put();
     return out;
 }
+// A heading as section() shows it
+inline std::string shown_as(const char* text, const char* name = nullptr) {
+    const char* said = recomp::Tr(text);
+    return name && std::string(said) == text ? recomp::Tr(name) : sentence(said);
+}
 // The heading over a card: small capitals, or (with a skin) larger and listed. `name`: it as it is, when it isn't in capitals only
 inline void section(const char* text, ImU32 color = 0, const char* name = nullptr) {
     const ui::Palette& p = ui::palette();
@@ -82,8 +88,7 @@ inline void section(const char* text, ImU32 color = 0, const char* name = nullpt
         return;
     }
     Sections& those = sections();
-    const char* said = recomp::Tr(text);
-    const std::string shown = name && std::string(said) == text ? recomp::Tr(name) : sentence(said);
+    const std::string shown = shown_as(text, name);
     const float y = ImGui::GetCursorPosY();
     those.all.push_back({shown, y});
     if (those.wanted == shown) {

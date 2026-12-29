@@ -979,7 +979,7 @@ bool list_item(const char* label, bool active, float width) {
     return pressed;
 }
 
-bool key_chip(const char* id_text, const char* label, bool capturing, float width, ImRect& rect) {
+bool key_chip(const char* id_text, const char* label, bool capturing, float width, ImRect& rect, bool missing) {
     ImGuiWindow* window = ImGui::GetCurrentWindow();
     ImGuiID id = window->GetID(id_text);
     ImVec2 box(px(width), px(34));
@@ -994,11 +994,14 @@ bool key_chip(const char* id_text, const char* label, bool capturing, float widt
     if (focus > 0.01f) {
         window->DrawList->AddRect(rect.Min, rect.Max, fade(p.accent, focus), px(10), px(1.5f));
     }
+    if (missing && !capturing) {
+        window->DrawList->AddRect(rect.Min, rect.Max, p.danger, px(10), px(1.5f));
+    }
     push_font(Font::Regular, size::kDetail + 0.5f);
     float line = ImGui::GetFontSize();
     ImVec2 at(rect.Min.x + px(12), std::round(rect.Min.y + (box.y - line) * 0.5f));
     ImVec4 clip(rect.Min.x, rect.Min.y, rect.Max.x - px(8), rect.Max.y);
-    window->DrawList->AddText(nullptr, 0.0f, at, capturing ? p.accent : p.text, Tr(label), nullptr, 0.0f, &clip);
+    window->DrawList->AddText(nullptr, 0.0f, at, capturing ? p.accent : missing ? p.danger : p.text, Tr(label), nullptr, 0.0f, &clip);
     pop_font();
     focus_ring(rect, id, px(10));
     return pressed;

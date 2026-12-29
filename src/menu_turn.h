@@ -29,12 +29,8 @@
 namespace recomp::turn {
 
 // The feature's words, the same in every port that has it
-constexpr const char *kTitle = "Menu orientation";
-constexpr const char *kDescription =
-    "Which way up the menu stands, and the notes and readouts drawn over the picture. Auto: as the game's picture "
-    "stands, so with the picture turned for a monitor on its side (As the cabinet) they turn with it and read upright "
-    "on that monitor. Upright: always upright on the screen as it is, whichever way the picture is turned. Top to the "
-    "right, Upside down and Top to the left: turned that way on the screen, for a monitor turned some other way.";
+constexpr const char *kTitle = "Menu direction";
+constexpr const char *kDescription = "Turn the in-game menu if your monitor is on its side.";
 
 // Its choices, in this order (Auto, the default, first)
 enum Choice { kAuto = 0, kUpright, kTopRight, kUpsideDown, kTopLeft };

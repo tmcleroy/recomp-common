@@ -102,14 +102,8 @@ inline std::string BoardPaceDescription(const ArcadeBoard &board) {
 // the menu compact. CRT screen: Auto (the CRT found by its desktop), or the main one and the others in order
 constexpr const char *kCrtOutputNames[] = {"Off", "TV", "Arcade monitor"};
 constexpr const char *kCrtScreenNames[] = {"Auto", "Main", "Second", "Third", "Fourth"};
-inline std::string CrtOutputDescription(const ArcadeBoard &board) {
-    char rate[16];
-    snprintf(rate, sizeof rate, "%.3f", board.rate);
-    return "For a 15 kHz CRT (CRT Emudriver on Windows, or a 15 kHz desktop): full screen at the board's " +
-           std::to_string(board.lines) + " lines" + (board.interlaced ? ", interlaced," : "") + " and " + rate +
-           " Hz, the mode made as the game starts on Windows. TV or Arcade monitor: which ranges to use.";
-}
-constexpr const char *kCrtScreenDescription = "Which screen is the CRT. Auto: the one with 576 lines or fewer, else the main one.";
+inline std::string CrtOutputDescription(const ArcadeBoard &) { return "For a 15 kHz TV or arcade monitor."; }
+constexpr const char *kCrtScreenDescription = "";
 // The CRT screen chosen (an index of kCrtScreenNames) as a screen for ChosenDisplay: Auto with the CRT output off is the
 // main screen, as ever
 inline int CrtScreen(int chosen, int output);
