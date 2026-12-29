@@ -5,6 +5,11 @@ a minor version. A port's copy only changes when it runs `tools/sync-common.sh`.
 
 ## Unreleased
 
+- **CRT output makes its own mode on Linux too** (`src/arcade_x11.h`, new; `arcade_screen.cpp`, `switchres.cmake`): on X11 (a
+  CRT on Batocera, say) Switchres works out the board's lines at its exact rate, as on Windows, XRandR puts the mode up,
+  and the desktop comes back at the end or if the driver refuses it. CRT picture works there too. Before, Linux only took
+  a mode the system listed. A Linux build needs `libxrandr-dev`; a port that calls `recomp_switchres` changes nothing else.
+  `CrtOutputDescription`'s text changed: a port's translations of it have to follow. Tested by `tests/arcade_x11/run.sh`.
 - **Arcade while waiting on from the start** (`Online::arcade_default`): a game may have the switch on until the player
   switches it off. Off unless a game says so; a choice already made is kept.
 - **The text over the game in the screen's own letters** (`src/overlay_letters.h`, `.cpp`, new; after cps2recomp's): Retro, in square
