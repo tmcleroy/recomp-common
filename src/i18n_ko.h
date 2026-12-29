@@ -1143,6 +1143,8 @@ inline constexpr Entry kKorean[] = {
     {"Choose a button below, then press the new one.", "아래에서 버튼을 고른 뒤 새 버튼을 누르세요."},
     {"Confirm with the right button", "오른쪽 버튼으로 확인"},
     {"Esc: cancel. Backspace: clear.", "Esc: 취소. Backspace: 지우기."},
+    {"Hold B: unchanged. Hold X: none.", "B 길게: 그대로, X 길게: 없음"},
+    {"Unchanged.", "그대로"},
     {"For MARE and the in-game menu.", "MARE와 게임 내 메뉴에 적용됩니다."},
     {"For a 15 kHz TV or arcade monitor.", "15kHz TV 또는 아케이드 모니터용."},
     {"Full screen type", "전체 화면 방식"},

@@ -1150,6 +1150,8 @@ inline constexpr Entry kPortuguese[] = {
     {"Choose a button below, then press the new one.", "Escolha um botão abaixo e aperte o novo."},
     {"Confirm with the right button", "Confirmar com o botão da direita"},
     {"Esc: cancel. Backspace: clear.", "Esc: cancelar. Backspace: limpar."},
+    {"Hold B: unchanged. Hold X: none.", "Segure B: sem mudar. Segure X: nenhum."},
+    {"Unchanged.", "Sem mudar."},
     {"For MARE and the in-game menu.", "Para o MARE e o menu do jogo."},
     {"For a 15 kHz TV or arcade monitor.", "Para uma TV ou monitor de arcade de 15 kHz."},
     {"Full screen type", "Tipo de tela cheia"},

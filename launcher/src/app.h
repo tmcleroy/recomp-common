@@ -1031,6 +1031,8 @@ private:
     int bind_player_ = 0;         // whose buttons the Controllers page shows
     int capture_action_ = -1;      // the action waiting for a key or a button to be pressed for it, or -1
     bool capture_gamepad_ = false; //   (a gamepad's, or the keyboard's)
+    int capture_hold_ = -1;        //   (B or X down while a button is waited for: held a second, their own work)
+    uint64_t capture_hold_at_ = 0;
     std::vector<SDL_JoystickID> opened_pads_;  // gamepads opened so that their buttons are heard
 
     // The arrow keys and a gamepad.

@@ -10014,12 +10014,24 @@ bool App::capture(const SDL_Event& event) {
     // (a key let go is ImGui's to hear: it may be the Enter or Space that pressed the button here)
     if (event.type == SDL_EVENT_GAMEPAD_BUTTON_DOWN) {
         // The button for the action; or, while a key is waited for, any button leaves things as they were
-        // (a player with only a gamepad has no Esc). Until it is let go it does nothing else.
+        // (a player with only a gamepad has no Esc). Until it is let go it does nothing else. B and X: held a second,
+        // unchanged and no button (controllers_page); let go sooner, the action's button, when they are let go
+        const int back = confirm_east(prefs_) ? SDL_GAMEPAD_BUTTON_SOUTH : SDL_GAMEPAD_BUTTON_EAST;
+        if (capture_gamepad_ && (event.gbutton.button == back || event.gbutton.button == SDL_GAMEPAD_BUTTON_WEST)) {
+            capture_hold_ = event.gbutton.button;
+            capture_hold_at_ = SDL_GetTicks();
+            return true;
+        }
         if (capture_gamepad_) {
             bind(bind_player_, true, capture_action_, SDL_SCANCODE_UNKNOWN, {event.gbutton.button, -1});
         }
         capture_action_ = -1;
         nav_hold_ = true;
+        return true;
+    }
+    if (event.type == SDL_EVENT_GAMEPAD_BUTTON_UP && capture_hold_ >= 0 && event.gbutton.button == capture_hold_) {
+        bind(bind_player_, true, capture_action_, SDL_SCANCODE_UNKNOWN, {capture_hold_, -1});
+        capture_hold_ = capture_action_ = -1;
         return true;
     }
     // A stick pushed one way is taken as a button is. But the left stick pushed the way waited for (an arcade stick's
@@ -10390,12 +10402,27 @@ void App::controllers_page(float width) {
                     ImGui::SetCursorScreenPos(at + ImVec2(kKeys ? px(kChip + kChipGap) : 0.0f, 0));
                     ui::text("Gamepad", Font::Semibold, ui::size::kDetail, p.secondary);
                 });
+            // (B or X held a second while a button is waited for: unchanged, or no button; capture)
+            if (capture_hold_ >= 0 && capture_action_ >= 0 && SDL_GetTicks() - capture_hold_at_ >= 1000) {
+                if (capture_hold_ == SDL_GAMEPAD_BUTTON_WEST) {
+                    bind(bind_player_, true, capture_action_, SDL_SCANCODE_UNKNOWN, {});
+                } else {
+                    bind_note_ = Tr("Unchanged.");
+                    bind_note_action_ = capture_action_;
+                }
+                capture_hold_ = capture_action_ = -1;
+                nav_hold_ = true; // (the button still held is not the page's Back)
+            }
             for (int action = 0; action < table.count; action++) {
                 inset_separator(width);
                 ImGui::PushID(action);
                 // (said where the player looks, by the control that was pressed for: it is left as it was, with no other sign)
                 row(width, table.actions[action].title,
-                    bind_note_action_ == action ? bind_note_.c_str() : kKeys && capture_action_ == action ? "Esc: cancel. Backspace: clear." : "", kChips, 34.0f, [&] {
+                    bind_note_action_ == action   ? bind_note_.c_str()
+                    : capture_action_ != action ? ""
+                    : capture_gamepad_          ? "Hold B: unchanged. Hold X: none."
+                    : kKeys                     ? "Esc: cancel. Backspace: clear."
+                                                : "", kChips, 34.0f, [&] {
                     ImVec2 at = ImGui::GetCursorScreenPos();
                     for (int gamepad = kKeys ? 0 : 1; gamepad < 2; gamepad++) {
                         bool waiting = capture_action_ == action && capture_gamepad_ == (gamepad != 0);
@@ -10405,6 +10432,7 @@ void App::controllers_page(float width) {
                         ImRect rect;
                         ImGui::SetCursorScreenPos(at + ImVec2(gamepad && kKeys ? px(kChip + kChipGap) : 0.0f, 0));
                         if (ui::key_chip(gamepad ? "##pad" : "##key", label.c_str(), waiting, kChip, rect, gamepad && lost(action))) {
+                            capture_hold_ = -1;
                             capture_action_ = action;
                             capture_gamepad_ = gamepad != 0;
                             capture_sticks_.Begin();
