@@ -1136,6 +1136,8 @@ inline constexpr Entry kPortuguese[] = {
     {"South Africa", "África do Sul"},
     {"Zambia", "Zâmbia"},
     {"Zimbabwe", "Zimbábue"},
+    {"No button set", "Sem botão"},
+    {"Set one on the Controls tab.", "Defina um na aba Controles."},
     // (the launcher's settings)
     {"3D SCENES", "CENAS 3D"},
     {"AUTOFIRE", "TIRO AUTOMÁTICO"},

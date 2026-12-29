@@ -467,11 +467,14 @@ private:
 
 // The setup's inputs into the port's bindings (recomp-common/launcher/src/bindings.h's Bindings and BindTable, as
 // templates here so this header needs neither): each given action's input for the player, and any other action of the
-// player's (on the keyboard: of any player's) that had one of those inputs loses it, as a button does one thing.
+// player's (on the keyboard: of any player's) that had one of those inputs loses it, as a button does one thing. But
+// not an action `keeps` names (the port's training tools: Rewind and the rest): it keeps its input in the file, and the
+// game that has the button reads the button there, the tool none in that game alone (the port's BoundBits). Otherwise a
+// collection's shared layout carried the tool's loss to every game, those without that button too (MARE, 2026-12-29).
 // Returns each (player, action) changed, for the port to write to settings.ini.
 template <typename Bindings, typename Table>
 std::vector<std::pair<int, int>> ApplyButtonSetup(Bindings &b, const Table &table, int player, bool gamepad,
-                                                  const std::vector<ButtonGiven> &given) {
+                                                  const std::vector<ButtonGiven> &given, const std::function<bool(int action)> &keeps = {}) {
     std::vector<std::pair<int, int>> changed;
     auto padOf = [&](int p, int action) { return PanelInput{b.pad[p][action].button, b.pad[p][action].axis, SDL_SCANCODE_UNKNOWN}; };
     auto keyOf = [&](int p, int action) { return PanelInput{-1, -1, b.key[p][action]}; };
@@ -501,7 +504,7 @@ std::vector<std::pair<int, int>> ApplyButtonSetup(Bindings &b, const Table &tabl
         }
         for (int action = 0; action < table.count; action++) {
             const bool mine = p == player && std::any_of(given.begin(), given.end(), [&](const ButtonGiven &g) { return g.action == action; });
-            if (mine) {
+            if (mine || (keeps && keeps(action))) {
                 continue;
             }
             const PanelInput now = gamepad ? padOf(p, action) : keyOf(p, action);

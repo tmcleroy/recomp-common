@@ -804,6 +804,10 @@ void Menu::Describe(const Row &row, std::string &title, std::string &value, int 
         const int chosen = m_config.value ? m_config.value(row.index) : 0;
         title = Tr(feature.title);
         rowDescription = Tr(feature.description);
+        if (const std::string note = m_config.note ? m_config.note(row.index) : std::string(); !note.empty()) {
+            // (its note first, and where to put it right: MenuConfig::noteWhere)
+            rowDescription = std::string(Tr(note)) + ". " + Tr(m_config.noteWhere) + " " + rowDescription;
+        }
         if (feature.choices.empty()) {
             value = Tr(chosen ? "On" : "Off");
         } else {
@@ -2619,6 +2623,16 @@ void Menu::DrawTabbed(uint32_t *pixels, int width, int height) const {
                     type.Draw(kx + 6 * u, middle(ky, kh, look.small), look.small, keyInk, shown);
                 }
                 valueLeft = kx;
+            }
+        }
+        if (isFeature && m_config.note) {
+            // (its note, MenuConfig::note: before the value, and the hotkey)
+            const std::string said = m_config.note(row.index);
+            if (!said.empty()) {
+                const std::string shown = crt ? Capitals(Tr(said)) : std::string(Tr(said));
+                const float nw = type.Width(shown, look.small), nx = valueLeft - (crt ? 6 : 12) * u - nw;
+                type.Draw(nx, middle(y, h, look.small), look.small, focused && crt ? look.onAccent : look.danger, shown);
+                valueLeft = nx;
             }
         }
         const float titleRoom = valueLeft - tx - 8 * u;

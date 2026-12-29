@@ -1129,6 +1129,8 @@ inline constexpr Entry kKorean[] = {
     {"South Africa", "남아프리카"},
     {"Zambia", "잠비아"},
     {"Zimbabwe", "짐바브웨"},
+    {"No button set", "버튼 없음"},
+    {"Set one on the Controls tab.", "조작 탭에서 정하세요."},
     // (the launcher's settings)
     {"3D SCENES", "3D 장면"},
     {"AUTOFIRE", "연사"},

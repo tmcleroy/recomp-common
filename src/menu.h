@@ -196,6 +196,10 @@ struct MenuConfig {
     // feature with Menu::Step. hotkeyName: the hint line's name for the Hotkey buttons.
     std::function<std::string(size_t feature)> hotkey;
     std::string hotkeyName = "Y";
+    // Optional: a few words on a feature's row, before its value, in the warning colour ("No button set": Rewind is on
+    // and has no button). "": none. Translated as they are drawn.
+    std::function<std::string(size_t feature)> note;
+    std::string noteWhere = "Set one on the Controls tab."; // (the row's description begins with the note and this)
     // Optional: the port's icon, at the command row's left (tabbed menu)
     MenuIcon icon;
 };
