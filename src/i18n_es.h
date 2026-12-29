@@ -586,8 +586,8 @@ inline constexpr Entry kSpanish[] = {
     {"{} is not in the shaders folder", "{} no está en la carpeta de shaders"},
     {"{} (this game's)", "{} (de este juego)"},
     {"{} (not found)", "{} (no encontrado)"},
-    {"What Shader's Your own draws with, kept by its name: a .slangp preset in {} (one folder for every game: the launcher's Open shaders folder opens it) or in a folder there, with the files it uses beside it. This game's own shaders folder, {}, comes first. Choosing one chooses Your own.", "Con qué dibuja El tuyo del Shader, guardado por su nombre: un preset .slangp en {} (una carpeta para todos los juegos: el Abrir carpeta de shaders del lanzador la abre) o en una carpeta allí, con los archivos que usa a su lado. La carpeta shaders propia de este juego, {}, va primero. Elegir uno elige El tuyo."},
-    {"What Shader's Your own draws with, kept by its name: a .slangp preset in {} or in a folder there, with the files it uses beside it. On Android that is the app's own storage: a computer connected over USB can usually reach it, the phone's file manager usually can't, and there is no import yet. This game's own shaders folder, {}, comes first. Choosing one chooses Your own.", "Con qué dibuja El tuyo del Shader, guardado por su nombre: un preset .slangp en {} o en una carpeta allí, con los archivos que usa a su lado. En Android eso está en el almacenamiento propio de la app: un ordenador conectado por USB normalmente llega a él, el gestor de archivos del teléfono normalmente no, y aún no hay forma de importar. La carpeta shaders propia de este juego, {}, va primero. Elegir uno elige El tuyo."},
+    {"Your own .slangp presets. Put them in {}, or for this game only in {}.", "Tus presets .slangp. Van en {}; los de solo este juego, en {}."},
+    {"Your own .slangp presets. Put them in {}, or for this game only in {}. Copy them over USB from a computer.", "Tus presets .slangp. Van en {}; los de solo este juego, en {}. Cópialos por USB desde un ordenador."},
     // (the Menu orientation feature: menu_turn.h)
     {"Upright", "Derecho"},
     {"Top to the right", "Arriba a la derecha"},
