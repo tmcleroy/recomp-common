@@ -4350,7 +4350,7 @@ void App::display_cards(size_t which, float width) {
             first = false;
             bool muted = prefs_.get("audio", "muted") == "1";
             row(width, "Muted",
-                collection_ ? "Start the games with no sound. A game's menu switches it back on." : "Start the game with no sound. The game's menu switches it back on.",
+                collection_ ? "Games start with no sound." : "Start the game with no sound. The game's menu switches it back on.",
                 42.0f, 24.0f, [&] {
                     if (ui::toggle("##muted", muted)) {
                         prefs_.set("audio", "muted", muted ? "0" : "1");
@@ -8694,8 +8694,7 @@ void App::title_page(size_t which, float width) {
             }
         }
         ui::gap(28);
-        ui::text("Training, cheats, stages, the modes and every other option are in the game's own menu while playing: Esc, or the "
-                 "menu button on a gamepad.",
+        ui::text("More options are in the in-game menu: Esc, or the menu button.",
                  Font::Regular, ui::size::kDetail, p.secondary, width);
         if (rows.empty()) {
             return;
@@ -10207,6 +10206,50 @@ void App::controllers_page(float width) {
     const int bind_pad = bind_player_ >= 0 && bind_player_ < players && whose[bind_player_] >= 0 ? whose[bind_player_] : 0;
     const SDL_GamepadType bind_type = bind_pad < count ? SDL_GetGamepadTypeForID(pads[bind_pad]) : SDL_GAMEPAD_TYPE_UNKNOWN;
 
+    // The gamepad under test, right under the row with its Test button: below the whole list of buttons nobody saw it
+    if (count > 0 && testing_pad_) {  // (only while one is tested)
+        int index = std::min(selected_pad_, count - 1);
+        SDL_Gamepad* pad = SDL_OpenGamepad(pads[index]);  // stays open while the launcher runs
+        if (pad) {
+            layout::section("TEST");
+            ui::gap(10);
+            Card test(width);
+            const bool testing = testing_pad_ == pads[index];
+            test_shown_ = test_shown_ || testing;
+            row(width, SDL_GetGamepadNameForID(pads[index]) ? SDL_GetGamepadNameForID(pads[index]) : "?",
+                "Hold B or Circle to stop.",
+                0.0f, 0.0f, [] {});
+            inset_separator(width);
+            std::string pressed;
+            for (int b = 0; b < SDL_GAMEPAD_BUTTON_COUNT; b++) {
+                if (SDL_GetGamepadButton(pad, static_cast<SDL_GamepadButton>(b))) {
+                    pressed += pressed.empty() ? "" : "  ";
+                    pressed += Tr(pad_label({b, -1}, SDL_GetGamepadType(pad)));
+                }
+            }
+            // (a trigger is pressed where a game counts it pressed: past halfway, as bindings.h's kTriggerPressed)
+            for (const SDL_GamepadAxis trigger : {SDL_GAMEPAD_AXIS_LEFT_TRIGGER, SDL_GAMEPAD_AXIS_RIGHT_TRIGGER}) {
+                if (SDL_GetGamepadAxis(pad, trigger) > recomp::kTriggerPressed) {
+                    pressed += pressed.empty() ? "" : "  ";
+                    pressed += SDL_GetGamepadStringForAxis(trigger);
+                }
+            }
+            row(width, "Buttons", pressed.empty() ? "(press any button)" : pressed.c_str(), 0.0f, 0.0f, [] {});
+            inset_separator(width);
+            auto axis = [&](SDL_GamepadAxis a) { return static_cast<float>(SDL_GetGamepadAxis(pad, a)) / 32767.0f; };
+            char triggers[64];
+            std::snprintf(triggers, sizeof triggers, "left %.2f   right %.2f", axis(SDL_GAMEPAD_AXIS_LEFT_TRIGGER), axis(SDL_GAMEPAD_AXIS_RIGHT_TRIGGER));
+            row(width, "Triggers", triggers, 0.0f, 0.0f, [] {});
+            inset_separator(width);
+            char sticks[128];
+            std::snprintf(sticks, sizeof sticks, "left %+.2f %+.2f   right %+.2f %+.2f", axis(SDL_GAMEPAD_AXIS_LEFTX), axis(SDL_GAMEPAD_AXIS_LEFTY),
+                          axis(SDL_GAMEPAD_AXIS_RIGHTX), axis(SDL_GAMEPAD_AXIS_RIGHTY));
+            row(width, "Sticks", sticks, 0.0f, 0.0f, [] {});
+            test.end();
+            ui::gap(24);  // (the readings kept live by the gamepad's own events, each of which draws frames: main.cpp)
+        }
+    }
+
     // (each key and button: right after Connected, where a gamepad is set up, before its test)
     if (bind_slot_ >= static_cast<int>(slots_.size()) || (bind_slot_ >= 0 && !slots_[static_cast<size_t>(bind_slot_)]->has_program())) {
         bind_slot_ = -1;
@@ -10390,48 +10433,6 @@ void App::controllers_page(float width) {
         }
     }
 
-    if (count > 0 && testing_pad_) {  // (only while one is tested)
-        int index = std::min(selected_pad_, count - 1);
-        SDL_Gamepad* pad = SDL_OpenGamepad(pads[index]);  // stays open while the launcher runs
-        if (pad) {
-            layout::section("TEST");
-            ui::gap(10);
-            Card test(width);
-            const bool testing = testing_pad_ == pads[index];
-            test_shown_ = test_shown_ || testing;
-            row(width, SDL_GetGamepadNameForID(pads[index]) ? SDL_GetGamepadNameForID(pads[index]) : "?",
-                "Hold B or Circle to stop.",
-                0.0f, 0.0f, [] {});
-            inset_separator(width);
-            std::string pressed;
-            for (int b = 0; b < SDL_GAMEPAD_BUTTON_COUNT; b++) {
-                if (SDL_GetGamepadButton(pad, static_cast<SDL_GamepadButton>(b))) {
-                    pressed += pressed.empty() ? "" : "  ";
-                    pressed += Tr(pad_label({b, -1}, SDL_GetGamepadType(pad)));
-                }
-            }
-            // (a trigger is pressed where a game counts it pressed: past halfway, as bindings.h's kTriggerPressed)
-            for (const SDL_GamepadAxis trigger : {SDL_GAMEPAD_AXIS_LEFT_TRIGGER, SDL_GAMEPAD_AXIS_RIGHT_TRIGGER}) {
-                if (SDL_GetGamepadAxis(pad, trigger) > recomp::kTriggerPressed) {
-                    pressed += pressed.empty() ? "" : "  ";
-                    pressed += SDL_GetGamepadStringForAxis(trigger);
-                }
-            }
-            row(width, "Buttons", pressed.empty() ? "(press any button)" : pressed.c_str(), 0.0f, 0.0f, [] {});
-            inset_separator(width);
-            auto axis = [&](SDL_GamepadAxis a) { return static_cast<float>(SDL_GetGamepadAxis(pad, a)) / 32767.0f; };
-            char triggers[64];
-            std::snprintf(triggers, sizeof triggers, "left %.2f   right %.2f", axis(SDL_GAMEPAD_AXIS_LEFT_TRIGGER), axis(SDL_GAMEPAD_AXIS_RIGHT_TRIGGER));
-            row(width, "Triggers", triggers, 0.0f, 0.0f, [] {});
-            inset_separator(width);
-            char sticks[128];
-            std::snprintf(sticks, sizeof sticks, "left %+.2f %+.2f   right %+.2f %+.2f", axis(SDL_GAMEPAD_AXIS_LEFTX), axis(SDL_GAMEPAD_AXIS_LEFTY),
-                          axis(SDL_GAMEPAD_AXIS_RIGHTX), axis(SDL_GAMEPAD_AXIS_RIGHTY));
-            row(width, "Sticks", sticks, 0.0f, 0.0f, [] {});
-            test.end();
-            ui::gap(24);  // (the readings kept live by the gamepad's own events, each of which draws frames: main.cpp)
-        }
-    }
     SDL_free(pads);
 
     controller_features_card(width);
@@ -11325,13 +11326,11 @@ void App::library_pane(size_t which, float width, float height) {
             box_end(every_color);
         }
         ui::gap(12);
-        ui::text("Training, cheats, stages, the modes and every other option are in the game's own menu while playing (Esc, or the "
-                 "menu button on a gamepad), and what you change there is kept for this game.",
+        ui::text("More options are in the in-game menu: Esc, or the menu button.",
                  Font::Regular, ui::size::kDetail, p.secondary, inner);
     } else {
         ui::gap(14);
-        ui::text("Training, cheats, stages, the modes and every other option are in the game's own menu while playing: Esc, or the menu "
-                 "button on a gamepad.",
+        ui::text("More options are in the in-game menu: Esc, or the menu button.",
                  Font::Regular, ui::size::kDetail, p.secondary, inner);
         ui::gap(16);
         if (noted(ui::button("Game settings", Kind::Secondary, inner / ui::scale()))) {

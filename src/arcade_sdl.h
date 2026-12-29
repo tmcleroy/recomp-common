@@ -64,9 +64,7 @@ inline std::string ArcadeDescription(const ArcadeBoard &board) {
 constexpr const char *kScreenDescription = "Which screen the game opens on and goes full screen on, where there are several: the main "
                                            "one or another, in the order the system lists them. One that isn't connected: the main. "
                                            "Set on the launcher; the in-game menu can only put it back to the main one.";
-constexpr const char *kCompactDescription = "The in-game menu in small letters with its rows close together, as suits a screen of few "
-                                            "lines (a small window, an arcade monitor): a page's rows all shown at once, none running "
-                                            "into the next. Off: compact only in full screen at an arcade resolution.";
+constexpr const char *kCompactDescription = "A smaller menu, for small windows and arcade monitors.";
 
 // (the rest of the Arcade monitor page, arcade_screen.h: Make the mode at the board's rate, Monitor, Keep the board's pace)
 inline std::string SwitchresDescription(const ArcadeBoard &board) {
@@ -79,11 +77,7 @@ inline std::string SwitchresDescription(const ArcadeBoard &board) {
 }
 constexpr const char *kMonitorNames[] = {"Arcade 15 kHz", "Generic 15 kHz", "NTSC TV", "PAL TV", "Arcade 15/25 kHz", "Arcade 15/25/31 kHz",
                                          "Arcade 31 kHz"};
-constexpr const char *kMonitorDescription = "The monitor whose ranges Switchres keeps to in making a mode (its presets): Arcade 15 kHz "
-                                            "for a standard-resolution arcade monitor; Generic 15 kHz for a TV or a consumer CRT; NTSC "
-                                            "and PAL TVs; the 15/25 kHz and 15/25/31 kHz tri-sync arcade monitors; 31 kHz VGA arcade "
-                                            "monitors. Choose the one the monitor is: a mode outside its ranges can harm it. Set on the "
-                                            "launcher.";
+constexpr const char *kMonitorDescription = "Your monitor's type. Choose the right one: a wrong one can damage it. Set it in the launcher.";
 inline std::string BoardPaceDescription(const ArcadeBoard &board) {
     char rate[16];
     snprintf(rate, sizeof rate, "%.2f", board.rate);

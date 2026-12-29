@@ -40,12 +40,10 @@ namespace recomp::shaders {
 // The menu's page of them (under the port's Display page), and what its row says
 constexpr const char *kParametersPage = "Shader settings";
 constexpr const char *kParametersPageDescription =
-    "The shader's own settings, as its maker named them: how strong its scanlines are, its mask, its curve and the rest. "
-    "Kept for each shader.";
+    "Scanlines, mask, curve and more. Saved for each shader.";
 // (... of a port that keeps them with LoadValues and KeepValue)
 constexpr const char *kParametersPageSharedDescription =
-    "The shader's own settings, as its maker named them: how strong its scanlines are, its mask, its curve and the rest. "
-    "Kept for each shader, the same in every game.";
+    "Scanlines, mask, curve and more. Saved for each shader, for every game.";
 constexpr size_t kMostParameters = 400; // (rows at most: the largest of RetroArch's presets have about 300)
 constexpr int kMostSteps = 401;         // (a row's values at most: a parameter of finer steps is stepped coarser)
 

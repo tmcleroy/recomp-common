@@ -5,6 +5,8 @@ a minor version. A port's copy only changes when it runs `tools/sync-common.sh`.
 
 ## Unreleased
 
+- **Launcher: a gamepad's test shows right under the gamepad**, no longer below the whole list of buttons. Shorter texts for the shader's settings,
+  the compact menu and the monitor type.
 - **Shorter, plainer texts** on the launcher's settings and controls pages, and for Menu direction, Full screen type and CRT output in games.
 - **Launcher: a control without a gamepad button is easy to see**: one that lost its button to another is named above the list and marked in
   red, and the row that took it says where it came from.
