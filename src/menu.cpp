@@ -806,7 +806,7 @@ void Menu::Describe(const Row &row, std::string &title, std::string &value, int 
         rowDescription = Tr(feature.description);
         if (const std::string note = m_config.note ? m_config.note(row.index) : std::string(); !note.empty()) {
             // (its note first, and where to put it right: MenuConfig::noteWhere)
-            rowDescription = std::string(Tr(note)) + ". " + Tr(m_config.noteWhere) + " " + rowDescription;
+            rowDescription = std::string(Tr(note)) + ". " + Tr(m_config.noteWhere);  // (alone: the row's own text names the button it no longer has)
         }
         if (feature.choices.empty()) {
             value = Tr(chosen ? "On" : "Off");
