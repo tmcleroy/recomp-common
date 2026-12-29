@@ -847,7 +847,7 @@ inline constexpr Entry kSpanish[] = {
     {"Your order", "Orden personalizado"},
     {"Name", "Nombre"},
     {"Release date", "Fecha de lanzamiento"},
-    {"Date added", "Fecha de incorporación"},
+    {"Date added", "Agregado"},
     {"Settings", "Ajustes"},
     {"Series", "Serie"},
     {"Last played", "Jugados por último"},

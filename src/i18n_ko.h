@@ -662,7 +662,7 @@ inline constexpr Entry kKorean[] = {
     {"Stopping...", "중지 중..."},
     {"{} of {} games", "{} 중 {} 게임"},
     {"Stopped: {}.", "중지됨: {}."},
-    {"Download covers", "캐버를 다운로드"},
+    {"Download covers", "커버 다운로드"},
     {"no answer", "답변 없음"},
     {"not a PNG", "PNG가 아님"},
     {"the libretro project's arcade flyers", "libretro 프로젝트의 액션 플라이어"},
