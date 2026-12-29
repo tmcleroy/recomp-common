@@ -5,6 +5,10 @@ a minor version. A port's copy only changes when it runs `tools/sync-common.sh`.
 
 ## Unreleased
 
+- **Launcher: official releases and homebrew apart** (`CollectionGame::homebrew`): a collection that has both kinds has a
+  CATEGORY row in the Library's Filter & Sort (All, Official releases, Homebrew) and the same choice on the Games page,
+  kept in `launcher.ini` (`[games] category`). A mod or a version counts as its game does. Nothing shows in a collection
+  with no homebrew.
 - **CRT output makes its own mode on Linux too** (`src/arcade_x11.h`, new; `arcade_screen.cpp`, `switchres.cmake`): on X11 (a
   CRT on Batocera, say) Switchres works out the board's lines at its exact rate, as on Windows, XRandR puts the mode up,
   and the desktop comes back at the end or if the driver refuses it. CRT picture works there too. Before, Linux only took
