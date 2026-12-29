@@ -9971,15 +9971,29 @@ void App::save_bindings() {
     }
 }
 
+// A training tool's action (Rewind, Fast forward, the practice point's): a game button given its input leaves it
+// that input, and the other way round. The game that has that button reads the button there, the tool none in that game
+// alone (the game's BoundBits); in a collection's shared layout the other games keep the tool working
+static bool tool_action(const char* name) {
+    for (const char* tool : {"rewind", "point_back", "point_set", "fast_forward", "point_replay"}) {
+        if (std::strcmp(name, tool) == 0) {
+            return true;
+        }
+    }
+    return false;
+}
+
 // A key or a gamepad input is given to an action. Whatever had it before gets what the action had (for the
-// same player: the two change places), so nothing is ever on two actions. A key is one player's only.
+// same player: the two change places), so nothing is ever on two actions. A key is one player's only. (But a game's
+// button and a tool may share one: tool_action)
 void App::bind(int player, bool gamepad, int action, SDL_Scancode key, recomp::PadInput input) {
     const recomp::BindTable& table = bind_table();
     recomp::Bindings& b = bind_layout();
+    const auto apart = [&](int other) { return tool_action(table.actions[action].name) != tool_action(table.actions[other].name); };
     if (gamepad) {
         recomp::PadInput was = b.pad[player][action];
         for (int other = 0; other < table.count; other++) {
-            if (other != action && input != recomp::PadInput{} && b.pad[player][other] == input) {
+            if (other != action && !apart(other) && input != recomp::PadInput{} && b.pad[player][other] == input) {
                 b.pad[player][other] = was;
                 if (was == recomp::PadInput{}) {  // (said at once, or a tool stops working and nobody knows why)
                     bind_note_ = TrFormat("Taken from {}, which has no button now.", {Tr(table.actions[other].title)});
@@ -9992,7 +10006,7 @@ void App::bind(int player, bool gamepad, int action, SDL_Scancode key, recomp::P
         SDL_Scancode was = b.key[player][action];
         for (int who = 0; who < table.players; who++) {
             for (int other = 0; other < table.count; other++) {
-                if ((who != player || other != action) && key != SDL_SCANCODE_UNKNOWN && b.key[who][other] == key) {
+                if ((who != player || other != action) && !apart(other) && key != SDL_SCANCODE_UNKNOWN && b.key[who][other] == key) {
                     b.key[who][other] = who == player ? was : SDL_SCANCODE_UNKNOWN;
                 }
             }
