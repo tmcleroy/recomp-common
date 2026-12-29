@@ -329,6 +329,9 @@ public:
     int Tab() const {
         return m_tabsShown.empty() ? 0 : m_tabsShown[static_cast<size_t>(std::clamp(m_tab, 0, static_cast<int>(m_tabsShown.size()) - 1))];
     }
+    // What is shown, in a line, for checks: the tab, the page, the chosen row (its title, value and description) and the
+    // note on the bottom line
+    std::string Line() const;
 
 private:
     struct Row {

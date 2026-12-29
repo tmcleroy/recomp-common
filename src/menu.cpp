@@ -660,6 +660,16 @@ Menu::Chosen Menu::Mouse(MenuMouse what, float x, float y) {
 }
 
 // A row's words: its title, its value (and how the value is shown: kValue...) and its description
+std::string Menu::Line() const {
+    std::string title, value, description;
+    int kind = 0;
+    if (m_selected >= 0 && m_selected < static_cast<int>(m_rows.size())) {
+        Describe(m_rows[static_cast<size_t>(m_selected)], title, value, kind, description);
+    }
+    const std::string tab = Tabbed() && Tab() < static_cast<int>(m_config.tabs.size()) ? m_config.tabs[static_cast<size_t>(Tab())].name : std::string();
+    return "tab=" + tab + " | page=" + m_page + " | row=" + title + " = " + value + " | about=" + description + " | note=" + m_note;
+}
+
 void Menu::Describe(const Row &row, std::string &title, std::string &value, int &valueColor, std::string &rowDescription) const {
     title = Tr("Resume");
     rowDescription = Tr("Back to the game.");
