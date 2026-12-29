@@ -285,6 +285,7 @@ inline constexpr Entry kSpanish[] = {
     {"1 player blocked", "1 jugador bloqueado"},
     {"{} players blocked", "{} jugadores bloqueados"},
     {"You see nothing of a player you've blocked, nor they of you.", "No ves nada de un jugador que bloqueaste, ni él de ti."},
+    {"Change name", "Cambiar nombre"},
     {"Unblock all", "Desbloquear a todos"},
     {"Matches players are hosting in the lobby now. Join one to play its host.", "Partidas que los jugadores están creando ahora en el lobby. Únete a una para jugar contra su anfitrión."},
     {"None right now. They show here as players host them in the lobby, a few seconds after.", "Ninguna por ahora. Aparecen aquí cuando alguien crea una en el lobby, unos segundos después."},

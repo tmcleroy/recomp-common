@@ -5946,6 +5946,11 @@ void App::room_card(float width, const std::vector<size_t>& playable) {
             const ImVec2 at = ImGui::GetCursorScreenPos();
             ImGui::SetCursorScreenPos(ImVec2(at.x, at.y + px(7)));
             launcher::flags::draw(SDL_GetRenderer(window_), mine < 0 ? "" : launcher::kCountryFlags[mine].code, 22.0f);
+            // (to the name's own field, further down in Online settings)
+            ImGui::SetCursorScreenPos(ImVec2(at.x + px(284 - 150), at.y));
+            if (ui::button("Change name", Kind::Secondary, 150.0f)) {
+                name_wanted_ = true;
+            }
         });
         inset_separator(width);
     }

@@ -934,6 +934,7 @@ private:
     bool online_loaded_ = false;
     std::vector<std::string> online_here_;  // this machine's addresses, as the Host row says them
     char online_name_[64] = {};
+    bool name_wanted_ = false;  // (the waiting room's Change name: its field to type in, in Online settings)
     // (the Online page's Join with a code: what is typed, the lookup of which game it is for, and what it said)
     char join_code_[32] = {};
     bool join_code_now_ = false;   // (just opened: its field is next)

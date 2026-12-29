@@ -45,6 +45,11 @@ void App::online_settings_card(float width, const std::vector<size_t>& playable,
         line();
         const bool picked = prefs_.get("online", "name_auto") == "1";
         row(width, picked ? "Pick your name" : "Your name", "Others see this name.", 190.0f, 36.0f, [&] {
+            if (name_wanted_) {
+                name_wanted_ = false;
+                ImGui::SetKeyboardFocusHere();  // (scrolled to, too)
+                ui::request_frames(3);
+            }
             if (ui::text_field("##online_name", online_name_, sizeof(online_name_), "Your name", 190.0f)) {
                 prefs_.set("online", "name", online_name_);
                 prefs_.set("online", "name_auto", "0");

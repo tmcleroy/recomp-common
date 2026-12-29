@@ -284,6 +284,7 @@ inline constexpr Entry kKorean[] = {
     {"1 player blocked", "1인 차단"},
     {"{} players blocked", "{} 플레이어 차단"},
     {"You see nothing of a player you've blocked, nor they of you.", "차단된 플레이어나 당신의 모습을 보지 못합니다."},
+    {"Change name", "이름 변경"},
     {"Unblock all", "전부 해제"},
     {"Matches players are hosting in the lobby now. Join one to play its host.", "현재 라이브로 플레이 중인 플레이어들이 있습니다. 그 중 하나에 참여하여 호스트의 플레이를 시작하세요."},
     {"None right now. They show here as players host them in the lobby, a few seconds after.", "현재는 없습니다. 플레이어가 라운드에서 호스트를 하면 몇 초 후에 여기에 나타납니다."},
