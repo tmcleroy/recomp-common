@@ -1272,6 +1272,7 @@ App::App(SDL_Window* window, const std::function<void()>& waiting)
 }
 
 App::~App() {
+    tool_cancel();  // (nothing left running unseen)
     for (auto& [id, picture] : pictures_) {
         if (picture.texture) {
             SDL_DestroyTexture(picture.texture);
@@ -6843,13 +6844,28 @@ void App::tool_start(const launcher::Tool& tool) {
     tool_run_.tool = &tool;
     for (size_t i : order_) {
         Slot& one = *slots_[i];
-        if (!one.has_program() || !one.about->check(read_file(prefs_.get(one.file_section, one.about->file_key))).usable()) {
+        if (!one.has_program() || one.file_path.empty() ||
+            (!tool.games.empty() && std::find(tool.games.begin(), tool.games.end(), one.id) == tool.games.end())) {
             continue;
         }
-        tool_run_.waiting.push_back(&one);
+        // (its file as the launcher knows it, never read again here: a collection's files take minutes, and nothing is
+        // drawn meanwhile. One still being checked waits its turn: tool_step)
+        std::lock_guard<std::mutex> lock(mutex_);
+        if (one.checking || one.file.usable()) {
+            tool_run_.waiting.push_back(&one);
+        }
     }
     std::reverse(tool_run_.waiting.begin(), tool_run_.waiting.end());  // (taken from the back: the sidebar's order)
     tool_run_.total = static_cast<int>(tool_run_.waiting.size());
+}
+
+// Those running ended, and no more started. What a game had not finished is made anew the next time
+void App::tool_cancel() {
+    tool_run_.cancelled = true;
+    tool_run_.waiting.clear();
+    for (auto& [one, game] : tool_run_.running) {
+        game->stop(true);
+    }
 }
 
 // Each frame while it runs: the games that ended counted, and more started, `at_once` at a time
@@ -6864,12 +6880,27 @@ void App::tool_step() {
             continue;
         }
         const int code = it->second->exit_code();
-        (code == 0 ? run.done : code == run.tool->none_code ? run.none : run.failed)++;
+        run.took += code == 0 ? SDL_GetTicks() - run.since[it->first] : 0;
+        (run.cancelled ? run.none : code == 0 ? run.done : code == run.tool->none_code ? run.none : run.failed)++;
         it = run.running.erase(it);
     }
     while (!run.waiting.empty() && static_cast<int>(run.running.size()) < std::max(1, run.tool->at_once)) {
-        Slot& one = *run.waiting.back();
-        run.waiting.pop_back();
+        // (the first whose file is checked; it is started by a frame drawn when its check ends)
+        const auto ready = std::find_if(run.waiting.rbegin(), run.waiting.rend(), [](const Slot* one) { return !one->checking; });
+        if (ready == run.waiting.rend()) {
+            break;
+        }
+        Slot& one = **ready;
+        run.waiting.erase(std::next(ready).base());
+        bool usable = false;
+        {
+            std::lock_guard<std::mutex> lock(mutex_);
+            usable = one.file.usable();
+        }
+        if (!usable) {
+            run.none++;
+            continue;
+        }
         Target target;
         target.about = one.about;
         target.file_section = one.file_section;
@@ -6886,12 +6917,14 @@ void App::tool_step() {
         std::string message;
         if (game->start(one.program(), arguments, one.folder, message, one.folder / "logs" / "tool.log")) {
             run.running.emplace_back(&one, std::move(game));
+            run.since[&one] = SDL_GetTicks();
         } else {
             run.failed++;
         }
     }
     if (run.waiting.empty() && run.running.empty()) {
-        run.finished = TrFormat("Done: {} of {} games", {std::to_string(run.done), std::to_string(run.total - run.none)});
+        run.finished = run.cancelled ? TrFormat("Canceled: {} of {} games done.", {std::to_string(run.done), std::to_string(run.total)})
+                                     : TrFormat("Done: {} of {} games", {std::to_string(run.done), std::to_string(run.total - run.none)});
         if (run.failed) {
             run.finished += " " + TrFormat("({} could not be done: each one's logs/tool.log says why)", {std::to_string(run.failed)});
         }
@@ -6953,8 +6986,8 @@ void App::tools_card(float width) {
                 width, tool->title, detail.c_str(), 150.0f, 36.0f,
                 [&] {
                     if (mine) {
-                        if (ui::button(tool_run_.waiting.empty() ? "Finishing..." : "Stop", Kind::Secondary, 150.0f)) {
-                            tool_run_.waiting.clear();  // (no more started; those running finish)
+                        if (ui::button("Cancel", Kind::Secondary, 150.0f)) {
+                            tool_cancel();
                         }
                     } else if (ui::button(tool->button, Kind::Secondary, 150.0f) && !tool_run_.tool) {
                         tool_start(*tool);
@@ -6963,8 +6996,16 @@ void App::tools_card(float width) {
                 [&](float text_width) {
                     if (mine) {  // (the bar under the count)
                         ui::gap(8);
-                        ui::progress_bar(ImHashStr("tool-progress"), tool_run_.total ? static_cast<float>(ended) / tool_run_.total : 0.0f,
+                        // (those running too, by the time the others took: a game takes a minute, and a bar that stands looks stuck)
+                        const float usual = tool_run_.done && tool_run_.took > 1000 ? static_cast<float>(tool_run_.took) / static_cast<float>(tool_run_.done) : 60000.0f;
+                        float at = static_cast<float>(ended);
+                        for (const auto& [one, game] : tool_run_.running) {
+                            const float t = static_cast<float>(SDL_GetTicks() - tool_run_.since[one]) / usual;
+                            at += t / (t + 0.5f);  // (never all of it)
+                        }
+                        ui::progress_bar(ImHashStr("tool-progress"), tool_run_.total ? at / static_cast<float>(tool_run_.total) : 0.0f,
                                          text_width / ui::scale(), 6.0f);
+                        ui::request_frames(2);
                     }
                 });
         } else {
@@ -7677,7 +7718,7 @@ bool App::remove_replay(const std::filesystem::path& path) {
     return true;
 }
 
-void App::replays_card(float width) {
+void App::replays_card(float width, bool pages_under) {
     const ui::Palette& p = ui::palette();
     layout::section("REPLAYS");
     ui::gap(10);
@@ -7691,11 +7732,32 @@ void App::replays_card(float width) {
     if (list.empty()) {
         row(width, saved_known_ ? "No matches kept yet" : "Looking…", saved_known_ ? collection_->replays_hint : "", 0.0f, 0.0f, [] {});
     }
-    const size_t shown = all_replays_ ? list.size() : std::min(list.size(), kSavedRows);
-    for (size_t n = 0; n < shown; n++) {
+    if (replays_total_ != list.size()) {
+        replays_total_ = list.size();
+        ui::request_frames(2);
+    }
+    if (!replays_known_) {  // (how many a page, as last chosen)
+        replays_known_ = true;
+        replays_pages_.size = ui::page_size(prefs_.get("pages", "recordings"));
+    }
+    if (replays_of_ != saved_game_) {
+        replays_of_ = saved_game_;
+        replays_pages_.page = 0;
+    }
+    const auto [from, to] = replays_pages_.shown(list.size());
+    if (replays_pages_.turned()) {
+        ui::focus_next_item();
+    }
+    if (replays_from_ != from) {  // (another page: from its top)
+        replays_from_ = from;
+        if (!pages_under) {
+            ImGui::SetScrollY(0.0f);
+        }
+    }
+    for (size_t n = from; n < to; n++) {
         const SavedReplay& one = *list[n];
         Slot& game = *slots_[one.slot];
-        if (n) {
+        if (n > from) {
             inset_separator(width);
         }
         ImGui::PushID(one.replay.path.u8string().c_str());
@@ -7778,15 +7840,11 @@ void App::replays_card(float width) {
         }
         ImGui::PopID();
     }
-    if (list.size() > kSavedRows) {
-        inset_separator(width);
-        row(width, TrFormat("{} of {} shown", {std::to_string(shown), std::to_string(list.size())}).c_str(), "", 110.0f, 28.0f, [&] {
-            if (ui::button(all_replays_ ? "Show fewer##replays" : "Show all##replays", Kind::Secondary, 110.0f, true, 28.0f)) {
-                all_replays_ = !all_replays_;
-            }
-        });
-    }
     card.end();
+    if (pages_under) {
+        ui::gap(ui::pages_needed(list.size()) ? 14 : 0);
+        replays_pages(width);
+    }
     if (!replay_said_.empty()) {
         ui::gap(10);
         ui::text(replay_said_.c_str(), Font::Regular, ui::size::kDetail, p.danger, width);
@@ -7801,6 +7859,13 @@ void App::replays_card(float width) {
         }
     }
     ui::gap(24);
+}
+
+void App::replays_pages(float width) {
+    if (ui::pages_row("##replays-pages", replays_pages_, replays_total_, width)) {
+        prefs_.set("pages", "recordings", std::to_string(replays_pages_.size));
+        prefs_.save();
+    }
 }
 
 // Where a replay's video goes: the saves folder's videos/ (beside replays/, where the game's own videos go), named as
@@ -7887,7 +7952,7 @@ void App::tools_page(float width) {
         if (ids.size() > 2) {
             if (ui::dropdown("##saved-game", labels, index, 300.0f)) {
                 saved_game_ = ids[static_cast<size_t>(index)];
-                all_scenes_ = all_replays_ = false;
+                all_scenes_ = false;
             }
             ui::gap(20);
         }

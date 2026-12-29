@@ -451,8 +451,9 @@ struct MultiMode {
 // (Linux, Windows) or in the app's Resources (macOS); a row whose file is in neither is not shown. Not on Android.
 // Or, with `each_game`, a job done for every game: its button starts each game whose file is set up (and whose program
 // is there) as Play does, with these arguments after its own, `at_once` at a time, the row showing a bar of the games
-// done and a Stop button (which starts no more; those running finish). A game is expected to do its job unseen and
-// end: 0 done (or nothing to do), `none_code` nothing of the kind for that game; any other code is counted as failed.
+// done and a Cancel button (which ends those running too). A game is expected to do its job unseen and end: 0 done (or
+// nothing to do), `none_code` nothing of the kind for that game; any other code is counted as failed. `games`: only
+// these, by their ids (none named: every game).
 struct Tool {
     const char *title;
     const char *detail;
@@ -461,6 +462,7 @@ struct Tool {
     std::vector<const char *> each_game{};  // {"--make-side-art-here"}
     int at_once = 2;
     int none_code = 2;
+    std::vector<std::string> games{};
 };
 
 // A match the player's game kept, for the Tools tab's Replays (Collection::replays)

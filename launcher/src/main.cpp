@@ -9,7 +9,8 @@
 //   <id>-launcher --screenshot PREFIX --press KEYS     (one picture, PREFIX.png, after KEYS are pressed one
 //                                                       by one: u d l r arrow keys, e Enter, s Space, x Esc;
 //                                                       of a gamepad made for the test: U D L R the d-pad,
-//                                                       A B X Y the buttons, [ ] the shoulders; 0-9 that page;
+//                                                       A B X Y the buttons, [ ] the shoulders, , ; the
+//                                                       triggers; 0-9 that page;
 //                                                       b Backspace;
 //                                                       !] first: that one held since before the launcher;
 //                                                       . a wait; f Ctrl+F; "text" typed; the mouse:
@@ -199,7 +200,7 @@ struct Presser {
     void start(const std::string& keys) {
         // (no gamepad but the test's: a player's own, in a game beside it, would press here too)
         SDL_SetHint(SDL_HINT_GAMECONTROLLER_IGNORE_DEVICES_EXCEPT, "0x0001/0x0001");
-        if (keys.find_first_of("UDLRABXY[]^v<>") == std::string::npos) {
+        if (keys.find_first_of("UDLRABXY[],;^v<>") == std::string::npos) {
             return;
         }
         // (a window that is not shown is never the one in front, and a gamepad is otherwise heard only there)
@@ -287,6 +288,9 @@ struct Presser {
         const int stick = key == '^' || key == 'v' ? SDL_GAMEPAD_AXIS_RIGHTY : key == '<' || key == '>' ? SDL_GAMEPAD_AXIS_RIGHTX : -1;
         if (stick >= 0 && pad) {
             SDL_SetJoystickVirtualAxis(pad, stick, !down ? 0 : key == 'v' || key == '>' ? SDL_JOYSTICK_AXIS_MAX : SDL_JOYSTICK_AXIS_MIN);
+        }
+        if ((key == ',' || key == ';') && pad) {  // (the triggers, LT and RT)
+            SDL_SetJoystickVirtualAxis(pad, key == ',' ? SDL_GAMEPAD_AXIS_LEFT_TRIGGER : SDL_GAMEPAD_AXIS_RIGHT_TRIGGER, down ? SDL_JOYSTICK_AXIS_MAX : SDL_JOYSTICK_AXIS_MIN);
         }
         for (const auto& known : kButtons) {
             if (known.key == key && pad) {

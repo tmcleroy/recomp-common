@@ -127,7 +127,7 @@ else()
 endif()
 target_sources(launcher PRIVATE
     ${RECOMP_LAUNCHER_DIR}/src/main.cpp ${RECOMP_LAUNCHER_DIR}/src/app.cpp ${RECOMP_LAUNCHER_DIR}/src/library.cpp ${RECOMP_LAUNCHER_DIR}/src/big_picture.cpp ${RECOMP_LAUNCHER_DIR}/src/preview.cpp ${RECOMP_LAUNCHER_DIR}/src/clips.cpp ${RECOMP_LAUNCHER_DIR}/src/game_process.cpp ${RECOMP_LAUNCHER_DIR}/src/chime.cpp ${RECOMP_LAUNCHER_DIR}/src/startup.cpp
-    ${RECOMP_LAUNCHER_DIR}/src/steam.cpp ${RECOMP_LAUNCHER_DIR}/src/online.cpp ${RECOMP_LAUNCHER_DIR}/src/covers.cpp ${RECOMP_LAUNCHER_DIR}/src/jpeg_to_png.cpp ${RECOMP_LAUNCHER_DIR}/src/flags.cpp ${RECOMP_LAUNCHER_DIR}/src/game_mode.cpp ${RECOMP_LAUNCHER_DIR}/src/run_program.cpp ${RECOMP_LAUNCHER_DIR}/src/ui.cpp ${RECOMP_COMMON_SRC}/settings.cpp
+    ${RECOMP_LAUNCHER_DIR}/src/steam.cpp ${RECOMP_LAUNCHER_DIR}/src/online.cpp ${RECOMP_LAUNCHER_DIR}/src/covers.cpp ${RECOMP_LAUNCHER_DIR}/src/jpeg_to_png.cpp ${RECOMP_LAUNCHER_DIR}/src/flags.cpp ${RECOMP_LAUNCHER_DIR}/src/game_mode.cpp ${RECOMP_LAUNCHER_DIR}/src/run_program.cpp ${RECOMP_LAUNCHER_DIR}/src/ui.cpp ${RECOMP_LAUNCHER_DIR}/src/pages.cpp ${RECOMP_COMMON_SRC}/settings.cpp
     ${LAUNCHER_PORT_SOURCES} "${LAUNCHER_FONTS}")
 set_target_properties(launcher PROPERTIES OUTPUT_NAME "${LAUNCHER_GAME_EXE}-launcher")
 target_include_directories(launcher PRIVATE ${RECOMP_LAUNCHER_DIR}/src ${RECOMP_COMMON_SRC} ${stb_SOURCE_DIR})

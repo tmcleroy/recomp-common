@@ -37,6 +37,7 @@
 #include "own_shaders.h"
 #include "clips.h"
 #include "preview.h"
+#include "pages.h"
 #include "start_cache.h"
 #include "scene_page.h"
 #include "pad_setup.h"
@@ -618,7 +619,10 @@ private:
         const launcher::Tool* tool = nullptr;
         std::vector<Slot*> waiting;
         std::vector<std::pair<Slot*, std::unique_ptr<GameProcess>>> running;
+        std::map<const Slot*, uint64_t> since;  // (when each running one was started: SDL_GetTicks)
+        uint64_t took = 0;                      // (what those done took, together)
         int total = 0, done = 0, failed = 0, none = 0;
+        bool cancelled = false;
         std::string finished;  // what the last run did, shown on its row until the next ("" while it runs)
         const launcher::Tool* finished_tool = nullptr;
     };
@@ -650,6 +654,7 @@ private:
     void folder_make_step();
     void tool_start(const launcher::Tool& tool);
     void tool_step();
+    void tool_cancel();
     // The Tools tab: every game's saved scenes and replays (looked for on a thread while it shows), then the tools, where
     // the games' files are looked for and the player's folder
     struct SavedScene {
@@ -670,7 +675,13 @@ private:
     };
     void tools_page(float width);
     void scenes_card(float width);
-    void replays_card(float width);
+    // (`pages_under`: the row that turns its pages, under it; else the page has it in a place of its own: replays_pages)
+    void replays_card(float width, bool pages_under = true);
+    void replays_pages(float width);
+    ui::Pages replays_pages_;
+    size_t replays_total_ = 0, replays_from_ = 0;  // (as last drawn)
+    bool replays_known_ = false;                   // (its size read from the settings)
+    std::string replays_of_;                       // (saved_game_, as last drawn)
     // A replay kept, or no longer (SavedReplay::other); deleted, its file alone. `path`: which. False: it could not be, and
     // replay_said_ says so. saved_ has it at once
     bool keep_replay(const std::filesystem::path& path);
@@ -689,7 +700,7 @@ private:
     bool saved_known_ = false;
     Uint64 saved_looked_ = 0;
     std::string saved_game_;                             // (the one game's shown: its id; "": every game's)
-    bool all_scenes_ = false, all_replays_ = false;      // (Show all pressed)
+    bool all_scenes_ = false;                            // (Show all pressed)
     std::future<Opened> scene_opening_;
     std::filesystem::path scene_opened_;                 // (the scene being opened)
     std::string scene_error_;
