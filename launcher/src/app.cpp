@@ -4872,8 +4872,7 @@ void App::arcade_row(float width, const launcher::Online& online, bool first) {
         }
         // (0, the quickest feel, unless the player chose: launcher.h delay_default)
         const char* said = online.delay_own ? "Frames your controls wait. 0 feels quickest; more means fewer corrections on a slow connection."
-                                            : "Frames both players' controls wait in matches you host. 0 feels quickest; more means fewer "
-                                              "corrections on a slow connection.";
+                                            : "For matches you host. Raise it on a slow connection.";
         row(width, "Input delay", said,
             190.0f, 36.0f, [&] {
                 if (ui::dropdown("##online_delay", frames, chosen, 190.0f)) {
@@ -5922,7 +5921,7 @@ void App::room_card(float width, const std::vector<size_t>& playable) {
             }
         }
         which = games[static_cast<size_t>(chosen)];
-        row(width, "Invite to", collection_->online_intro ? "The game you invite players to." : "The game a player you invite is asked to play. You host the match; they see your invitation in their launcher.",
+        row(width, "Invite to", collection_->online_intro ? "" : "The game a player you invite is asked to play. You host the match; they see your invitation in their launcher.",
             260.0f, 36.0f, [&] {
                 if (ui::dropdown("##invite_game", names, chosen, 260.0f)) {
                     prefs_.set("online", "invite_game", slots_[games[static_cast<size_t>(chosen)]]->id);
@@ -7714,7 +7713,7 @@ bool App::remove_replay(const std::filesystem::path& path) {
 
 void App::replays_card(float width, bool pages_under) {
     const ui::Palette& p = ui::palette();
-    layout::section("REPLAYS");
+    layout::section("RECORDINGS");
     ui::gap(10);
     Card card(width);
     std::vector<const SavedReplay*> list;

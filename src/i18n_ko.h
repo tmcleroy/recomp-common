@@ -296,6 +296,7 @@ inline constexpr Entry kKorean[] = {
     {"Tools", "도구"},
     {"All games", "모든 게임"},
     {"REPLAYS", "리플레이"},
+    {"RECORDINGS", "녹화"},
     {"No scenes saved yet", "아직 장면이 저장되지 않았습니다"},
     {"No recordings yet", "아직 녹화가 없습니다"},
     {"Scene", "장면"},
