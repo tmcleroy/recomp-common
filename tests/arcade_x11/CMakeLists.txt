@@ -1,3 +1,5 @@
+# SPDX-License-Identifier: GPL-3.0-only
+# Copyright (C) 2026 Tommy McLeroy. Part of recomp-common: https://github.com/tmcleroy/recomp-common
 # The test of the modes made on X11 (run.sh)
 cmake_minimum_required(VERSION 3.24)
 project(arcade_x11_test CXX)
