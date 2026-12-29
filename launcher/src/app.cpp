@@ -8189,7 +8189,7 @@ void App::log_card(const Slot& one, float width) {
     ui::gap(10);
     ImGui::PushID("log-card");
     Card card(width);
-    row(width, "Copy the log", "The version, your system, and the last lines of the last three runs, to paste in Discord or a GitHub issue.",
+    row(width, "Copy the log", "To paste in Discord or a GitHub issue when you ask for help.",
         110.0f, 36.0f, [&] {
             if (ui::button("Copy", Kind::Secondary, 110.0f) && interactive_) {
                 const std::string text = launcher::support_report(log_about(one), one.folder, false);
@@ -8212,8 +8212,9 @@ void App::log_card(const Slot& one, float width) {
     card.end();
     ui::gap(10);
     const bool said = !log_said_.empty() && log_said_for_ == one.id;
-    ui::text(!said ? Tr("When asking for help, send this: it says what happened, and what the game was set to.") : log_said_.c_str(),
-             Font::Regular, ui::size::kDetail, p.secondary, width);
+    if (said) {
+        ui::text(log_said_.c_str(), Font::Regular, ui::size::kDetail, p.secondary, width);
+    }
     ImGui::PopID();
 }
 

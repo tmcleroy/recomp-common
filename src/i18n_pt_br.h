@@ -618,7 +618,7 @@ inline constexpr Entry kPortuguese[] = {
     // (Send a log: report.h)
     {"SEND A LOG", "ENVIAR UM LOG"},
     {"Copy the log", "Copiar o log"},
-    {"The version, your system, and the last lines of the last three runs, to paste in Discord or a GitHub issue.", "A versão, seu sistema e as últimas linhas das três últimas partidas, para colar no Discord ou numa issue do GitHub."},
+    {"To paste in Discord or a GitHub issue when you ask for help.", "Para colar no Discord ou em uma issue do GitHub ao pedir ajuda."},
     {"Copy", "Copiar"},
     {"Save the log as a file", "Salvar o log como arquivo"},
     {"All of it, in your Downloads folder, to attach to a message.", "Completo, na sua pasta Downloads, para anexar a uma mensagem."},
@@ -626,7 +626,6 @@ inline constexpr Entry kPortuguese[] = {
     {"It couldn't be copied. Save it as a file instead.", "Não foi possível copiar. Salve como arquivo."},
     {"It couldn't be saved in {}.", "Não foi possível salvar em {}."},
     {"Saved as {}.", "Salvo como {}."},
-    {"When asking for help, send this: it says what happened, and what the game was set to.", "Ao pedir ajuda, envie isto: diz o que aconteceu e como o jogo estava configurado."},
     {"System", "Sistema"},
     {"Restart the computer", "Reiniciar o computador"},
     {"Shut down the computer", "Desligar o computador"},
