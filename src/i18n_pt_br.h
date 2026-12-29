@@ -294,7 +294,7 @@ inline constexpr Entry kPortuguese[] = {
     {"All games", "Todos os jogos"},
     {"REPLAYS", "REPLAYS"},
     {"No scenes saved yet", "Nenhuma cena salva ainda"},
-    {"No matches kept yet", "Nenhuma partida guardada ainda"},
+    {"No recordings yet", "Nenhuma gravação ainda"},
     {"Scene", "Cena"},
     {"Clip, {} seconds", "Clipe, {} segundos"},
     {"Whole stage", "Cenário inteiro"},

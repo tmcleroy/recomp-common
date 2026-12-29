@@ -7724,7 +7724,7 @@ void App::replays_card(float width, bool pages_under) {
         }
     }
     if (list.empty()) {
-        row(width, saved_known_ ? "No matches kept yet" : "Looking…", saved_known_ ? collection_->replays_hint : "", 0.0f, 0.0f, [] {});
+        row(width, saved_known_ ? "No recordings yet" : "Looking…", saved_known_ ? collection_->replays_hint : "", 0.0f, 0.0f, [] {});
     }
     if (replays_total_ != list.size()) {
         replays_total_ = list.size();
