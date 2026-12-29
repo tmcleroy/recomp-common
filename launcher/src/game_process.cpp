@@ -45,7 +45,7 @@ constexpr jint kStillRunning = static_cast<jint>(0x80000000u);
 
 bool GameProcess::start(const std::filesystem::path& program, const std::vector<std::string>& args, const std::filesystem::path& folder, std::string& error,
                         const std::filesystem::path& log) {
-    if (running_) {
+    if (state_->running) {
         error = "The game is already running.";
         return false;
     }
@@ -90,8 +90,8 @@ bool GameProcess::start(const std::filesystem::path& program, const std::vector<
         error = "The game could not be started.";
         return false;
     }
-    running_ = true;
-    waiter_ = std::thread([this] {
+    state_->running = true;
+    waiter_ = std::thread([state_ = state_] {
         JNIEnv* env = static_cast<JNIEnv*>(SDL_GetAndroidJNIEnv());  // (SDL attaches the thread)
         jint result = kStillRunning;
         while (result == kStillRunning) {
@@ -107,8 +107,8 @@ bool GameProcess::start(const std::filesystem::path& program, const std::vector<
             env->DeleteLocalRef(activity_class);
             env->DeleteLocalRef(activity);
         }
-        exit_code_ = result;
-        running_ = false;
+        state_->exit_code = result;
+        state_->running = false;
         SDL_Event event{};
         event.type = SDL_EVENT_USER;
         SDL_PushEvent(&event);  // redraw the launcher
@@ -145,7 +145,7 @@ std::string GameProcess::output_of(const std::filesystem::path& program, const s
 
 bool GameProcess::start(const std::filesystem::path& program, const std::vector<std::string>& args, const std::filesystem::path& folder, std::string& error,
                         const std::filesystem::path& log) {
-    if (running_) {
+    if (state_->running) {
         error = "The game is already running.";
         return false;
     }
@@ -182,25 +182,25 @@ bool GameProcess::start(const std::filesystem::path& program, const std::vector<
         error = "The game could not be started (" + std::to_string(result) + ").";
         return false;
     }
-    asked_ = false;
-    process_ = pid;
-    running_ = true;
-    waiter_ = std::thread([this, pid] {
+    state_->asked = false;
+    state_->process = pid;
+    state_->running = true;
+    waiter_ = std::thread([state_ = state_, pid] {
         // (its end seen first, and its id taken back only then: stop() must not reach another program that got the same id)
         siginfo_t ended{};
         while (waitid(P_PID, static_cast<id_t>(pid), &ended, WEXITED | WNOWAIT) < 0 && errno == EINTR) {
         }
         {
-            std::lock_guard<std::mutex> lock(process_lock_);
-            process_ = 0;
+            std::lock_guard<std::mutex> lock(state_->process_lock);
+            state_->process = 0;
         }
         int status = 0;
         while (waitpid(pid, &status, 0) < 0 && errno == EINTR) {
         }
         // (a crash: minus its signal, also in one asked to stop)
         const int signal = WIFSIGNALED(status) ? WTERMSIG(status) : 0;
-        exit_code_ = asked_ && (!signal || signal == SIGTERM || signal == SIGKILL) ? 0 : WIFEXITED(status) ? WEXITSTATUS(status) : signal ? -signal : -1;
-        running_ = false;
+        state_->exit_code = state_->asked && (!signal || signal == SIGTERM || signal == SIGKILL) ? 0 : WIFEXITED(status) ? WEXITSTATUS(status) : signal ? -signal : -1;
+        state_->running = false;
         SDL_Event event{};
         event.type = SDL_EVENT_USER;
         SDL_PushEvent(&event);  // redraw the launcher
@@ -210,12 +210,12 @@ bool GameProcess::start(const std::filesystem::path& program, const std::vector<
 
 // (SDL makes SDL_EVENT_QUIT of a SIGTERM)
 bool GameProcess::stop(bool now) {
-    std::lock_guard<std::mutex> lock(process_lock_);
-    if (!process_) {
+    std::lock_guard<std::mutex> lock(state_->process_lock);
+    if (!state_->process) {
         return false;
     }
-    const bool sent = kill(static_cast<pid_t>(process_), now ? SIGKILL : SIGTERM) == 0;  // (its end waits for process_lock_)
-    asked_ = asked_ || sent;
+    const bool sent = kill(static_cast<pid_t>(state_->process), now ? SIGKILL : SIGTERM) == 0;  // (its end waits for state_->process_lock)
+    state_->asked = state_->asked || sent;
     return sent;
 }
 
@@ -308,7 +308,7 @@ std::wstring command_line(const std::filesystem::path& program, const std::vecto
 
 bool GameProcess::start(const std::filesystem::path& program, const std::vector<std::string>& args, const std::filesystem::path& folder, std::string& error,
                         const std::filesystem::path& log) {
-    if (running_) {
+    if (state_->running) {
         error = "The game is already running.";
         return false;
     }
@@ -343,22 +343,22 @@ bool GameProcess::start(const std::filesystem::path& program, const std::vector<
     }
     CloseHandle(process.hThread);
     HANDLE handle = process.hProcess;
-    asked_ = false;
-    process_ = reinterpret_cast<std::intptr_t>(handle);
-    running_ = true;
-    waiter_ = std::thread([this, handle] {
+    state_->asked = false;
+    state_->process = reinterpret_cast<std::intptr_t>(handle);
+    state_->running = true;
+    waiter_ = std::thread([state_ = state_, handle] {
         WaitForSingleObject(handle, INFINITE);
         DWORD code = 0;
         GetExitCodeProcess(handle, &code);
         {
-            std::lock_guard<std::mutex> lock(process_lock_);
-            process_ = 0;
+            std::lock_guard<std::mutex> lock(state_->process_lock);
+            state_->process = 0;
         }
         CloseHandle(handle);
         // (STATUS_CONTROL_C_EXIT: ended from outside, by its console closing or Windows signing out. It was quit, no crash)
         // (from 0xC0000000: an exception, a crash also in one asked to stop)
-        exit_code_ = (asked_ && code < 0xC0000000u) || code == 0xC000013Au ? 0 : static_cast<int>(code);
-        running_ = false;
+        state_->exit_code = (state_->asked && code < 0xC0000000u) || code == 0xC000013Au ? 0 : static_cast<int>(code);
+        state_->running = false;
         SDL_Event event{};
         event.type = SDL_EVENT_USER;
         SDL_PushEvent(&event);  // redraw the launcher
@@ -367,14 +367,14 @@ bool GameProcess::start(const std::filesystem::path& program, const std::vector<
 }
 
 bool GameProcess::stop(bool now) {
-    std::lock_guard<std::mutex> lock(process_lock_);
-    if (!process_) {
+    std::lock_guard<std::mutex> lock(state_->process_lock);
+    if (!state_->process) {
         return false;
     }
-    const HANDLE handle = reinterpret_cast<HANDLE>(process_);
+    const HANDLE handle = reinterpret_cast<HANDLE>(state_->process);
     if (now) {
-        const bool ended = TerminateProcess(handle, 0) != 0;  // (its end waits for process_lock_)
-        asked_ = asked_ || ended;
+        const bool ended = TerminateProcess(handle, 0) != 0;  // (its end waits for state_->process_lock)
+        state_->asked = state_->asked || ended;
         return ended;
     }
     // (each window it shows is asked to close, as its own X does)
@@ -393,7 +393,7 @@ bool GameProcess::stop(bool now) {
             return TRUE;
         },
         reinterpret_cast<LPARAM>(&search));
-    asked_ = asked_ || search.found;
+    state_->asked = state_->asked || search.found;
     return search.found;
 }
 
