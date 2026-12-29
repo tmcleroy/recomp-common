@@ -43,6 +43,7 @@
 #include "countries.h"
 #include "covers.h"
 #include "flags.h"
+#include "friendly_name.h"
 #include "game_mode.h"
 #include "startup.h"
 #include "steam.h"
@@ -999,6 +1000,13 @@ App::App(SDL_Window* window, const std::function<void()>& waiting)
         ui::apply_style(ui::scale());
     }
     prefs_.load();
+    // (a new online player: a friendly name to start with, so the others see them; the Online page asks them to pick
+    // their own. "name_auto": 1 until they change it, then 0, so a name cleared on purpose stays cleared)
+    if ((collection_ ? collection_->room != nullptr : about_.online.name_argument != nullptr) && prefs_.get("online", "name").empty() && prefs_.get("online", "name_auto").empty()) {
+        prefs_.set("online", "name", launcher::friendly_name(std::random_device{}() ^ SDL_GetTicksNS()));
+        prefs_.set("online", "name_auto", "1");
+        prefs_.save();
+    }
     ui_scale_ = parse_ui_scale(prefs_.get("launcher", "ui_scale"));
     use_language(prefs_);
     use_menu_buttons(prefs_);
@@ -2991,9 +2999,12 @@ void App::find_shared() {
             known->where.push_back({which, i});
         }
     }
-    // (a Controllers page feature is kept for one game too: the others may each have their own)
-    shared_.erase(std::remove_if(shared_.begin(), shared_.end(),
-                                 [&](const Shared& s) { return s.where.size() < (controller_feature(s.info.name) ? 1u : 2u); }),
+    // (a Controllers page feature is kept for one game too: the others may each have their own; and the Online page's,
+    // which a player with one game sets there too)
+    const auto for_one = [&](const recomp::FeatureInfo& info) {
+        return controller_feature(info.name) || (collection_->online_features && info.category == collection_->online_features);
+    };
+    shared_.erase(std::remove_if(shared_.begin(), shared_.end(), [&](const Shared& s) { return s.where.size() < (for_one(s.info) ? 1u : 2u); }),
                   shared_.end());
 }
 
@@ -4851,17 +4862,6 @@ void App::arcade_row(float width, const launcher::Online& online, bool first) {
         }
         first = false;
     };
-    if (online.spectators_argument) {
-        line();
-        const bool on = spectators_on(online);
-        row(width, "Allow spectators", "Let viewers watch your running match from the public lobby. Viewers cannot control the players.",
-            42.0f, 24.0f, [&] {
-                if (ui::toggle("##online_spectators", on)) {
-                    prefs_.set("online", "spectators", on ? "0" : "1");
-                    prefs_.save();
-                }
-            });
-    }
     if (online.delay_argument) {
         line();
         int chosen = delay_chosen(online);
@@ -4870,19 +4870,25 @@ void App::arcade_row(float width, const launcher::Online& online, bool first) {
         for (int n = 0; n <= 8; n++) {
             frames.push_back(n == 1 ? Tr("1 frame") : TrFormat("{} frames", {std::to_string(n)}));
         }
-        const std::string said =
-            online.delay_own
-                ? TrFormat("Frames your own controls wait in every match you host or join; the other player chooses theirs. Fewer "
-                           "feel quicker, but the other player sees more of your moves corrected on a slow connection. {} unless "
-                           "you choose.",
-                           {usual})
-                : TrFormat("Frames each player's controls wait in the matches you host; the other player gets the same. Fewer feel "
-                           "quicker but leave more to guess on a slow connection, which shows as corrections. {} unless you choose.",
-                           {usual});
-        row(width, "Input delay", said.c_str(),
+        // (0, the quickest feel, unless the player chose: launcher.h delay_default)
+        const char* said = online.delay_own ? "Frames your controls wait. 0 feels quickest; more means fewer corrections on a slow connection."
+                                            : "Frames both players' controls wait in matches you host. 0 feels quickest; more means fewer "
+                                              "corrections on a slow connection.";
+        row(width, "Input delay", said,
             190.0f, 36.0f, [&] {
                 if (ui::dropdown("##online_delay", frames, chosen, 190.0f)) {
                     prefs_.set("online", "delay", std::to_string(chosen));
+                    prefs_.save();
+                }
+            });
+    }
+    if (online.spectators_argument) {
+        line();
+        const bool on = spectators_on(online);
+        row(width, "Allow spectators", "Others can watch your matches from Online matches.",
+            42.0f, 24.0f, [&] {
+                if (ui::toggle("##online_spectators", on)) {
+                    prefs_.set("online", "spectators", on ? "0" : "1");
                     prefs_.save();
                 }
             });
@@ -4893,7 +4899,7 @@ void App::arcade_row(float width, const launcher::Online& online, bool first) {
     line();
     const bool on = prefs_.get("online", "arcade") == "1";
     row(width, "Arcade while waiting",
-        "Play the game on your own until someone joins. They come into the game as it is, and press Start to challenge you.",
+        "Play on your own until someone joins.",
         42.0f, 24.0f, [&] {
             if (ui::toggle("##online_arcade", on)) {
                 prefs_.set("online", "arcade", on ? "0" : "1");
@@ -5101,9 +5107,6 @@ void App::online_page(float width) {
     if (collection_->room) {
         invitations_card(width);
     }
-    if (!online_name_[0]) {
-        name_up_top_ = true;  // (its field first until the launcher closes: it doesn't move away as it is typed)
-    }
     // Every game's open matches, by game, in the sidebar's order; highlighted while one can be joined
     follow_lobby(collection_->lobby);
     const auto joinable = [&](const launcher::OpenMatch& match, size_t which) {
@@ -5121,7 +5124,7 @@ void App::online_page(float width) {
     if (lobby_.empty()) {
         const char* empty = lobby_failed_    ? "Couldn't reach the online service."
                             : lobby_at_ == 0 ? "Looking…"
-                                             : "None right now. They show here as players host them, a few seconds after.";
+                                             : "None right now.";
         empty_row(width, empty, !lobby_failed_ && lobby_at_ == 0);
     }
     // (the games of the collection's in the sidebar's order, then those it hasn't: another version's games, say)
@@ -5209,23 +5212,17 @@ void App::online_page(float width) {
     }
     list.end();
     lan_card(width);
+    // (a code from a friend, or a host's address: right under the matches, as a way into one)
+    if (collection_->code_lookup) {
+        join_code_card(width);
+    }
+    if (collection_->room) {
+        room_card(width, playable);
+    }
     // Host a match: the game, and the host's choices for the match (the set's format...), first of what can be set
     ui::gap(24);
     layout::label("HOST A MATCH");
     Card host(width);
-    if (name_up_top_) {
-        row(width, "Your name",
-            collection_->room ? "With a name, the matches you host are listed in the lobby under it, and you're in the waiting room below. Without "
-                                "one, your matches are joined only by their code."
-                              : "With a name, the matches you host are listed in the lobby under it. Without one, they're joined only by their code.",
-            190.0f, 36.0f, [&] {
-                if (ui::text_field("##online_page_name", online_name_, sizeof(online_name_), "Your name", 190.0f)) {
-                    prefs_.set("online", "name", online_name_);
-                    prefs_.save();
-                }
-            });
-        inset_separator(width);
-    }
     // (the features shown here rather than under In a match: Collection::online_host_features)
     const auto host_feature = [&](const std::string& name) {
         if (!collection_->online_host_features) {
@@ -5274,9 +5271,9 @@ void App::online_page(float width) {
         const bool running = slots_[which]->game.running();
         const std::string said = busy ? online_busy(*busy)
                                  : running && slots_[which]->online_run == Slot::Online::Hosting
-                                     ? TrFormat("You're hosting a match in {}. It's listed above for others to join, under your name.", {slots_[which]->name})
-                                     : std::string(Tr("In the game chosen. It's listed above for others to join, under your name."));
-        row(width, "Host a match", said.c_str(), 400.0f, 36.0f, [&] {
+                                     ? TrFormat("You're hosting a match in {}.", {slots_[which]->name})
+                                     : std::string(Tr("Others see it in Online matches, under your name."));
+        row(width, "Game", said.c_str(), 400.0f, 36.0f, [&] {
             if (ui::dropdown("##online_game", names, chosen, 260.0f)) {
                 prefs_.set("online", "game", slots_[games[static_cast<size_t>(chosen)]]->id);
                 prefs_.save();
@@ -5292,29 +5289,8 @@ void App::online_page(float width) {
         }
     }
     host.end();
-    if (collection_->room) {
-        room_card(width, playable);
-    }
-    // The features about a match (Collection::online_features), as the Features page has them: set for every game
-    if (!match_rows.empty()) {
-        ui::gap(24);
-        layout::label("IN A MATCH");
-        feature_list(width, match_rows, "", set_feature, offered, set_offered, false);
-    }
-    // (a code for an unlisted match: a way into a match, so above the settings)
-    if (collection_->code_lookup) {
-        join_code_card(width);
-    }
-    // Last, what is seldom changed (so that finding a match needs no scrolling past it): the player's own name and
-    // country, and the hosting settings (spectators, input delay, the arcade while waiting)
-    you_card(width);
-    if (!playable.empty()) {
-        ui::gap(24);
-        layout::label("HOSTING SETTINGS");
-        Card settings(width);
-        arcade_row(width, slots_[playable[0]]->about->online, true);
-        settings.end();
-    }
+    // Last, every setting about playing online, the player's own and the matches': online_settings.inc
+    online_settings_card(width, playable, match_rows);
     (void)p;
 }
 
@@ -5456,14 +5432,15 @@ void App::join_code_card(float width) {
         }
     }
     ui::gap(24);
-    // (open when the player has a code typed, or a lookup said something)
-    if (!join_code_open_ && !join_code_[0] && join_said_.empty()) {
+    // (a collection's Online page has it open, under the matches; else open when the player has a code typed, or a
+    // lookup said something)
+    if (!collection_ && !join_code_open_ && !join_code_[0] && join_said_.empty()) {
         if (ui::button("Have a code or an address for a match?", Kind::Ghost, 0.0f)) {
             join_code_open_ = join_code_now_ = true;
         }
         return;
     }
-    layout::label("JOIN WITH A CODE OR AN ADDRESS");
+    layout::label(collection_ ? "JOIN WITH A CODE" : "JOIN WITH A CODE OR AN ADDRESS");
     Card join(width);
     // (its letters and digits, and dashes: it goes at the end of a URL)
     std::string code;
@@ -5477,17 +5454,18 @@ void App::join_code_card(float width) {
     int port = slots_.empty() || !slots_[0]->about->online.port ? 7845 : slots_[0]->about->online.port;
     const bool address = launcher::lan_address(join_code_, host, port);
     const bool asking = join_lookup_.valid() || join_asked_;
-    row(width, "Code or address",
-        join_said_.empty() ? "A code, for a match its host kept out of the lobby; or the host's address, as their game shows it with Show IP addresses on, "
-                             "for a match on this network that isn't listed above."
-                           : join_said_.c_str(),
+    row(width, collection_ ? "Match code" : "Code or address",
+        !join_said_.empty() ? join_said_.c_str()
+        : collection_       ? "From a friend, or the host's IP address."
+                            : "A code, for a match its host kept out of the lobby; or the host's address, as their game shows it with Show IP addresses on, "
+                              "for a match on this network that isn't listed above.",
         330.0f, 36.0f,
         [&] {
             if (join_code_now_) { // (typed in at once: the button pressed for it is gone)
                 join_code_now_ = false;
                 ImGui::SetKeyboardFocusHere();
             }
-            if (ui::text_field("##join_code", join_code_, sizeof(join_code_), "Code or address", 190.0f)) {
+            if (ui::text_field("##join_code", join_code_, sizeof(join_code_), collection_ ? "Code" : "Code or address", 190.0f)) {
                 join_said_.clear();
                 join_needs_ = -1;
             }
@@ -5500,7 +5478,8 @@ void App::join_code_card(float width) {
                         choose_game_file(static_cast<size_t>(join_needs_));
                     }
                 }
-            } else if (ui::button(asking ? "Joining…" : "Join", Kind::Secondary, 130.0f, !asking && (address || !code.empty()))) {
+            } else if (ui::button(asking ? "Joining…" : "Join", collection_ && (address || !code.empty()) ? Kind::Primary : Kind::Secondary, 130.0f,
+                                  !asking && (address || !code.empty()))) {
                 if (address) {
                     join_host_ = host;
                     join_port_ = port;
@@ -5674,8 +5653,7 @@ void App::country_row(float width) {
             chosen = static_cast<int>(i) + 1;
         }
     }
-    row(width, "Your country",
-        "Shown with your name, as a flag, to the others in the waiting room. Only if you choose one: nothing works it out.",
+    row(width, "Your country", "Shown as a flag beside your name.",
         306.0f, 36.0f, [&] {
             const ImVec2 at = ImGui::GetCursorScreenPos();
             ImGui::SetCursorScreenPos(ImVec2(at.x, at.y + px(7)));
@@ -5944,7 +5922,7 @@ void App::room_card(float width, const std::vector<size_t>& playable) {
             }
         }
         which = games[static_cast<size_t>(chosen)];
-        row(width, "Invite to", "The game a player you invite is asked to play. You host the match; they see your invitation in their launcher.",
+        row(width, "Invite to", collection_->online_intro ? "The game you invite players to." : "The game a player you invite is asked to play. You host the match; they see your invitation in their launcher.",
             260.0f, 36.0f, [&] {
                 if (ui::dropdown("##invite_game", names, chosen, 260.0f)) {
                     prefs_.set("online", "invite_game", slots_[games[static_cast<size_t>(chosen)]]->id);
@@ -5975,8 +5953,7 @@ void App::room_card(float width, const std::vector<size_t>& playable) {
     if (room_.players.empty() && room_.others.empty()) {
         const char* empty = room_at_ == 0 ? "Looking…"
                             : !room_.ok   ? "Couldn't reach the online service."
-                            : collection_ ? "Nobody else is here right now. Players show here while their Online page is open, a few seconds "
-                                            "after they open it."
+                            : collection_ ? "Nobody else is here. Players show up while their Online page is open."
                                           : "Nobody else is here right now. Players show here while their launcher's Game page is open, a "
                                             "few seconds after they open it.";
         empty_row(width, empty, room_at_ == 0);
@@ -11363,3 +11340,6 @@ void App::library_pane(size_t which, float width, float height) {
     ImGui::EndGroup();
     pane_focused_ = pane_focused_now_;
 }
+
+// The Online page's last card, every online setting in one place
+#include "online_settings.inc"

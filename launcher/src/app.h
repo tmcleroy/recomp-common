@@ -591,6 +591,8 @@ private:
     void country_row(float width);
     // The Online page's last cards: the player's own (name, country, invitations, blocked) and Join with a code
     void you_card(float width);
+    // The Online page's last card: every online setting, online_settings.inc
+    void online_settings_card(float width, const std::vector<size_t>& playable, const std::vector<FeatureRow>& match_rows);
     void join_code_card(float width);
     void room_card(float width, const std::vector<size_t>& playable);
     void invitations_card(float width);
