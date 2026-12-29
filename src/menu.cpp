@@ -2103,14 +2103,16 @@ void Menu::DrawTabbed(uint32_t *pixels, int width, int height) const {
         if (crt) {
             canvas.Fill(px, y, pw, h, look.strip);
         }
-        // (each item's words: short ones where the long do not fit)
+        // (each item's words: short ones where the long do not fit. The slot's number has room for its arrows' boxes, which a
+        // host's font, its space narrower than the dot font's, takes more than one for)
+        std::string space = " ";
         const auto label = [&](const BarItem &item, bool shortly) -> std::string {
             switch (item.kind) {
             case kRowBack: return words("< " + std::string(Tr("Back")));
             case kRowResume: return words(Tr("Resume"));
             case kRowSave: return words(shortly ? Tr("Save") : Tr("Save state"));
             case kRowLoad: return words(shortly ? Tr("Load") : Tr("Load state"));
-            case kRowSlot: return crt || shortly ? "< " + std::to_string(m_slot) + " >" : std::string(Tr("Slot")) + "  < " + std::to_string(m_slot) + " >";
+            case kRowSlot: return (crt || shortly ? "" : Tr("Slot") + space + " ") + "<" + space + std::to_string(m_slot) + space + ">";
             case kRowReset: return words(shortly ? Tr("Reset") : Tr("Reset game"));
             case kRowQuit: return words(shortly ? Tr("Quit") : Tr("Quit game"));
             case kRowMute: return words(std::string(Tr("Mute")) + " " + Tr(m_config.muted() ? "On" : "Off"));
@@ -2140,6 +2142,9 @@ void Menu::DrawTabbed(uint32_t *pixels, int width, int height) const {
             gap = crt ? (tight >= 5 ? u : tight >= 2 ? 2 * u : 4 * u) : (tight >= 5 ? 2 * u : 4 * u);
             edge = crt ? (tight >= 2 ? u : 2 * u) : (tight >= 5 ? 2 * u : tight >= 2 ? 4 * u : 10 * u);
             dot = tight >= 4 ? std::max(1.0f, std::round(crt ? u : look.dot * 2 / 3)) : look.dot;
+            if (type.font) {
+                space.assign(static_cast<size_t>(std::max(1.0f, std::ceil(10 * u / std::max(1.0f, type.Width(" ", dot))))), ' ');
+            }
             w.clear();
             float total = 0;
             for (const BarItem &item : m_bar) {
@@ -2803,7 +2808,8 @@ void Menu::DrawTabbed(uint32_t *pixels, int width, int height) const {
         std::string hint = crt ? Capitals(i18n::TrFormat("{}: back   {}: tab", {Tr(m_config.backName), Tr(m_config.tabsName)}))
                                : i18n::TrFormat("Up/Down: choose   Left/Right: change   {}: tab   {}: back   {}: close",
                                                 {Tr(m_config.tabsName), Tr(m_config.backName), Tr(m_config.closeName)});
-        if (!crt && type.Width(hint, look.small) + 44 * u > pw) {
+        // (in a host's font, narrower, the long one only where "changed" has its place too)
+        if (!crt && type.Width(hint, look.small) + (type.font ? 184 : 44) * u > pw) {
             hint = i18n::TrFormat("{}: tab   {}: back   {}: close", {Tr(m_config.tabsName), Tr(m_config.backName), Tr(m_config.closeName)});
         }
         // (on a feature's row, with hotkeys: the button that gives it one, when there is room)
