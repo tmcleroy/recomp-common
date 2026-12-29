@@ -5,6 +5,8 @@ a minor version. A port's copy only changes when it runs `tools/sync-common.sh`.
 
 ## Unreleased
 
+- **Arcade while waiting on from the start** (`Online::arcade_default`): a game may have the switch on until the player
+  switches it off. Off unless a game says so; a choice already made is kept.
 - **The text over the game in the screen's own letters** (`src/overlay_letters.h`, `.cpp`, new; after cps2recomp's): Retro, in square
   dots (Jersey 10), or Smooth (Inter), painted on a layer at the screen's size. While one is `overlay::g_layer`, `overlay_text.h`
   measures in its widths and writes there; without it nothing changes. `overlay_text.h` also has `Words` and `WordsWidth`, for
