@@ -102,9 +102,10 @@ void focus_ring(const ImRect& rect, ImGuiID id, float rounding, bool inside = fa
 }
 
 // `reachable`: false keeps the arrow keys and a gamepad off it. (A widget draws itself, then focus_ring.)
+// (Nor on it where the caller keeps them off everything: PushItemFlag's own false would let them back on.)
 bool behavior(const ImRect& rect, ImGuiID id, bool enabled, bool& hovered, bool& held, bool reachable = true) {
     ImGui::ItemSize(rect);
-    ImGui::PushItemFlag(ImGuiItemFlags_NoNav, !reachable);
+    ImGui::PushItemFlag(ImGuiItemFlags_NoNav, !reachable || (ImGui::GetCurrentContext()->CurrentItemFlags & ImGuiItemFlags_NoNav));
     bool added = ImGui::ItemAdd(rect, id);
     ImGui::PopItemFlag();
     if (!added) {

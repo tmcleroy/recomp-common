@@ -4105,7 +4105,8 @@ void App::page(float width, float height, const std::function<void(float)>& own)
     }
     ImGui::PushStyleVar(ImGuiStyleVar_WindowPadding, ImVec2(px(page_padding_x()), px(page_padding_top())));
     ImGui::PushStyleColor(ImGuiCol_ChildBg, ui::palette().background);
-    // (the page as a whole is not something the ring goes on; what is in it is)
+    // (the page as a whole is not something the ring goes on; what is in it is, unless the caller keeps the ring off it all)
+    const bool kept_off = ImGui::GetCurrentContext()->CurrentItemFlags & ImGuiItemFlags_NoNav;
     ImGui::PushItemFlag(ImGuiItemFlags_NoNav, true);
     // (a collection's game's page by the game's id, so that it stays the same page when the game moves in the list)
     size_t shown_game = 0;
@@ -4117,7 +4118,7 @@ void App::page(float width, float height, const std::function<void(float)>& own)
     // (the Tabs layout: the page and the tabs one place for the arrows and a gamepad, so that Up from the page's top goes
     // to the tabs, and Down from them into the page)
     ImGui::BeginChild(child, ImVec2(width, height), ImGuiChildFlags_AlwaysUseWindowPadding | (tabbed() ? ImGuiChildFlags_NavFlattened : 0));
-    ImGui::PushItemFlag(ImGuiItemFlags_NoNav, false);
+    ImGui::PushItemFlag(ImGuiItemFlags_NoNav, kept_off);
     // (The sidebar and the page are apart for the arrow keys and a gamepad: ImGui's own search would go from
     // a sidebar row to whatever in the page is nearest. Left, Right and Back go between them: navigation().)
     page_at_top_ = ImGui::GetScrollY() <= 0.0f;
