@@ -55,6 +55,17 @@ namespace {
 } // namespace
 
 int main() {
+    {
+        // (help text: a folder's path wider than the panel is broken after a slash, nothing of it lost or left outside)
+        const menu_look::Canvas none{nullptr, 0, 0};
+        const menu_look::Type type{none, nullptr};
+        const float width = type.Width("ABCDEFGHIJKLMNOPQRST", 1);
+        const std::vector<std::string> lines = type.Wrap("Put them in /home/deck/.local/share/shaders", 1, width);
+        CHECK((lines == std::vector<std::string>{"Put them in", "/home/deck/.local/", "share/shaders"}));
+        for (const std::string &line : type.Wrap("ñáéíóúñáéíóúñáéíóúñáéíóúñáéíóú", 1, width)) {
+            CHECK(type.Width(line, 1) <= width && (static_cast<unsigned char>(line[0]) & 0xC0) != 0x80);
+        }
+    }
     using theme::Same;
     unsetenv("RECOMP_LAUNCHER_INI");
     const std::filesystem::path folder = std::filesystem::path("build") / "menu_theme_files";

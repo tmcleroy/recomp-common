@@ -80,6 +80,28 @@ struct Type {
             } else {
                 line = longer;
             }
+            // (a word wider than a line, a folder's path: broken, after a / or \\ where there is one)
+            while (Width(line, dot) > width) {
+                size_t cut = 0, slash = 0;
+                for (size_t next = 0; next < line.size();) {
+                    do {
+                        next++;
+                    } while (next < line.size() && (static_cast<unsigned char>(line[next]) & 0xC0) == 0x80);
+                    if (Width(line.substr(0, next), dot) > width) {
+                        break;
+                    }
+                    cut = next;
+                    if (line[next - 1] == '/' || line[next - 1] == '\\') {
+                        slash = next;
+                    }
+                }
+                cut = slash > 1 ? slash : cut;
+                if (!cut || cut >= line.size()) {
+                    break;
+                }
+                lines.push_back(line.substr(0, cut));
+                line.erase(0, cut);
+            }
             at = end + 1;
         }
         if (!line.empty()) {

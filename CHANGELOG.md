@@ -8,6 +8,7 @@ a minor version. A port's copy only changes when it runs `tools/sync-common.sh`.
 - **A port's own font on an arcade monitor too** (`src/menu.h`, `menu_look.h`, `button_panel.h`, `crt_picture.h`): a
   `MenuFont` that gives one in `Monitor()` has the compact menu, the button setup and the CRT picture drawn in it, its
   capitals 10 of the board's pixels tall and the rows as much taller. Without one the dots are as they were, pixel for pixel.
+- **A long folder path in the menu's help no longer runs out of its panel**: a word wider than the line is broken, after a slash where it can be.
 - **Launcher: official releases and homebrew apart** (`CollectionGame::homebrew`): a collection that has both kinds has a
   CATEGORY row in the Library's Filter & Sort (All, Official releases, Homebrew) and the same choice on the Games page,
   kept in `launcher.ini` (`[games] category`). A mod or a version counts as its game does. Nothing shows in a collection
