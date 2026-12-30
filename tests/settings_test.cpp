@@ -272,6 +272,22 @@ int main() {
         SetPreset(ini, features, "pure");
         CHECK(!FeatureChosen(ini, features[3]));
     }
+    // A choice whose usual setting is the middle one: that while the file says nothing, in every preset, and any other kept
+    {
+        const std::vector<FeatureInfo> list = {{"aim", "Game", "Aim", "", kFeatureSlider | kFeatureMiddle, {"4", "3", "2", "1", "0"}}, {"other", "Game", "Other", "", 0, {}}};
+        CHECK(FeatureDefault(list[0]) == 2 && FeatureDefault(list[1]) == 0 && FeatureDefault(features[0]) == 1);
+        Ini ini = Loaded("");
+        CHECK(FeatureValues(ini, list)[0] == 2);
+        ini = Loaded("[features]\npreset=enhanced\n");
+        CHECK(FeatureValues(ini, list)[0] == 2);
+        SetFeature(ini, list, 1, 1);
+        CHECK(FeatureValues(ini, list)[0] == 2 && FeatureValues(ini, list)[1] == 1);
+        for (int value = 0; value < 5; value++) {
+            SetFeature(ini, list, 0, value);
+            CHECK(FeatureValues(ini, list)[0] == value);
+        }
+        CHECK(FeatureValues(ini, ParseFeatureList(FeatureListText(list)))[0] == 4);
+    }
     std::error_code error;
     std::filesystem::remove(std::filesystem::temp_directory_path() / "recomp_common_settings_test.ini", error);
     printf("settings: ok\n");

@@ -64,6 +64,8 @@ enum : unsigned {
     // A choice shown as a slider (the game's menu and the launcher): the first choice, the usual one, at its right
     // end and the last at its left, so that a feature whose usual setting is the most (Volume, 100%) can be one
     kFeatureSlider = 1u << 21,
+    // A choice whose usual setting is the middle one (a sensitivity from 0 to 10): what it is while the file says nothing
+    kFeatureMiddle = 1u << 22,
 };
 
 struct FeatureInfo {
@@ -109,6 +111,8 @@ std::string Preset(const Ini &ini);
 // A feature with ids: name_id's choice; with none (or an id this build does not know), name's number in the
 // numbered order.
 std::vector<int> FeatureValues(const Ini &ini, const std::vector<FeatureInfo> &features);
+// What a feature is while nobody has chosen, in the "enhanced" preset or in "pure"
+int FeatureDefault(const FeatureInfo &feature, bool enhanced = true);
 
 // Whether the file gives the feature a value of its own (chosen, or written down when the preset became custom), not
 // the preset's

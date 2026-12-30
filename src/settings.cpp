@@ -130,7 +130,7 @@ namespace {
         if (feature.flags & kFeatureSession) {
             return 0;
         }
-        int value = enhanced && (feature.flags & kFeatureEnhanced) ? 1 : 0;
+        int value = FeatureDefault(feature, enhanced);
         if (ById(feature)) {
             if (const int choice = StoredChoice(ini, feature); choice >= 0) {
                 value = choice;
@@ -403,6 +403,13 @@ bool SettingOff(const std::string &value) {
 std::string Preset(const Ini &ini) {
     const std::string value = ini.get(kSection, "preset");
     return value.empty() ? "pure" : value;
+}
+
+int FeatureDefault(const FeatureInfo &feature, bool enhanced) {
+    if (feature.flags & kFeatureMiddle) {
+        return static_cast<int>(feature.choices.size()) / 2;
+    }
+    return enhanced && (feature.flags & kFeatureEnhanced) ? 1 : 0;
 }
 
 std::vector<int> FeatureValues(const Ini &ini, const std::vector<FeatureInfo> &features) {
