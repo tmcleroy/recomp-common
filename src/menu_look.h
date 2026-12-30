@@ -224,6 +224,9 @@ struct Look {
     bool crt;
     float u;          // a unit: a pixel of the window look at 720 lines, a board pixel of the CRT look
     float dot, small; // the dot font's dot for the rows and for the small text
+    const MenuFont *font;                                                    // (the letters; none: the dots)
+    float letters;                                                           // (how tall a line of them is, from a capital's top to a g's foot)
+    float lineStep;                                                          // (from one line of the small text to the next)
     float rowHeight, headingHeight, barHeight, tabsHeight, footHeight;
     Color shade, panel, strip, line, textColor, dim, accent, onAccent, value, changed, danger, dangerFill, focusFill, pane;
     // (what stands on the panel: a command under the mouse, a switch that is off, a count's and a choice's ground, the row
@@ -276,7 +279,7 @@ inline theme::Colours ColoursOf(const Look &look) {
     return c;
 }
 
-inline Look WindowLook(int width, int height) {
+inline Look WindowLook(int width, int height, const MenuFont *font = nullptr) {
     // (as the height allows, and no larger than a narrow width allows: a stood-up picture's narrow one)
     const float u = std::max(std::min(height / 720.0f, width / 800.0f), 0.5f);
     Look look{};
@@ -284,6 +287,9 @@ inline Look WindowLook(int width, int height) {
     look.u = u;
     look.dot = std::max(1.0f, std::round(2 * u));
     look.small = look.dot;
+    look.font = font;
+    look.letters = 7 * look.dot;
+    look.lineStep = std::max(text::kLineHeight * look.small, font ? 13.0f : 0.0f); // (a font's letters are never smaller than can be read)
     look.rowHeight = 38 * u;
     look.headingHeight = 30 * u;
     look.barHeight = 60 * u;
@@ -315,7 +321,7 @@ inline Look WindowLook(int width, int height) {
     return Themed(look);
 }
 
-inline Look CrtLook(int width, int height) {
+inline Look CrtLook(int width, int height, const MenuFont *font = nullptr) {
     // (whole board pixels: a 224 or 240 line screen has 1, a picture made twice the board's 2; a stood-up
     // picture's narrow width counts too)
     const float u = std::max(1.0f, std::floor(std::min(height / 224.0f, width / 288.0f)));
@@ -329,6 +335,20 @@ inline Look CrtLook(int width, int height) {
     look.barHeight = 14 * u;
     look.tabsHeight = 16 * u;
     look.footHeight = 13 * u;
+    look.letters = 7 * u;
+    look.lineStep = text::kLineHeight * u;
+    look.font = font ? font->Monitor(u) : nullptr;
+    if (look.font) {
+        // (a font's capitals are 10 pixels tall and two more reach under them, where the dots' are 7: the rows as much taller)
+        look.dot = look.small = 10 * u / 7;
+        look.letters = 12 * u;
+        look.lineStep = 13 * u;
+        look.rowHeight = 13 * u;
+        look.headingHeight = 13 * u;
+        look.barHeight = 16 * u;
+        look.tabsHeight = 18 * u;
+        look.footHeight = 14 * u;
+    }
     look.shade = {0, 0, 0, 110};
     look.panel = {16, 24, 74, 255}; // (navy: a white field blooms on a CRT)
     look.strip = {27, 38, 104, 255};
@@ -349,6 +369,20 @@ inline Look CrtLook(int width, int height) {
     look.said = {215, 220, 245, 255};
     look.strong = {255, 255, 255, 255};
     return Themed(look);
+}
+
+// Where the capitals' tops go for a line in the middle of a box `tall` high at y
+inline float MiddleOf(const Look &look, float y, float tall, float dot) {
+    if (look.crt && look.font) {
+        const float line = look.letters * dot / look.dot; // (whole board pixels, the letters' feet in the box too)
+        return y + std::max(0.0f, std::ceil((tall - line) / 2 / look.u - 0.01f)) * look.u;
+    }
+    return std::round(y + (tall - 7 * dot) / 2);
+}
+
+// Words as a look has them: the dots of an arcade monitor's in capitals, a font's as they are
+inline std::string WordsOf(const Look &look, std::string s) {
+    return look.crt && !look.font ? Capitals(std::move(s)) : s;
 }
 
 } // namespace recomp::menu_look

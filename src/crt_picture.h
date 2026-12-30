@@ -13,7 +13,7 @@
 #pragma once
 
 #include "arcade_screen.h"
-#include "text.h"
+#include "menu_look.h"
 
 #include <algorithm>
 #include <cstdint>
@@ -80,8 +80,9 @@ public:
     // (a mode made with `geometry` by the port itself: Keep and Cancel know it)
     void Made(const CrtGeometry &geometry) { m_applied = geometry; }
 
-    // The test grid and what to press, `width` x `height` (the board's), as the menu's pixels are
-    void Draw(uint32_t *pixels, int width, int height) const {
+    // The test grid and what to press, `width` x `height` (the board's), as the menu's pixels are; in `font`'s letters for an
+    // arcade monitor (MenuFont::Monitor), else text.h's dots
+    void Draw(uint32_t *pixels, int width, int height, const MenuFont *font = nullptr) const {
         const text::Canvas canvas{pixels, width, height};
         canvas.Fill(0, 0, static_cast<float>(width), static_cast<float>(height), {0, 0, 0, 255});
         const text::Color grid{70, 70, 70, 255}, edge{255, 255, 255, 255}, mark{255, 60, 60, 255}, word{255, 255, 255, 255},
@@ -114,19 +115,20 @@ public:
             "For every game on this computer",
         };
         const int count = static_cast<int>(sizeof lines / sizeof lines[0]);
-        const float lineHeight = 11;
+        const menu_look::Look look = menu_look::CrtLook(width, height, font);
+        const float dot = look.font ? look.dot : 1, lineHeight = look.font ? look.lineStep : 11;
+        const menu_look::Type type{canvas, look.font};
         float boxWidth = 0;
         for (const std::string &line : lines) {
-            boxWidth = std::max(boxWidth, text::TextWidth(line.c_str(), 1));
+            boxWidth = std::max(boxWidth, type.Width(line, dot));
         }
         boxWidth += 12;
         const float boxHeight = count * lineHeight + 8;
         const float bx = std::floor((width - boxWidth) / 2), by = std::max(20.0f, std::floor(height / 2.0f - 16 - boxHeight)); // (above the middle's cross)
         canvas.Fill(bx, by, boxWidth, boxHeight, {0, 0, 0, 255});
         for (int i = 0; i < count; i++) {
-            const float w = text::TextWidth(lines[i].c_str(), 1);
-            canvas.Text(std::floor((width - w) / 2), by + 4 + i * lineHeight, 1, static_cast<float>(width), i < 2 ? word : dim,
-                        lines[i].c_str());
+            const float w = type.Width(lines[i], dot);
+            type.Draw(std::floor((width - w) / 2), by + 4 + i * lineHeight, dot, i < 2 ? word : dim, lines[i]);
         }
     }
 

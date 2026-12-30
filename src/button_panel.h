@@ -620,15 +620,16 @@ inline void ButtonSetup::Draw(uint32_t *pixels, int width, int height, uint64_t 
     using namespace menu_look;
     (void)ticks;
     const text::Canvas canvas{pixels, width, height};
-    const Look look = crt ? CrtLook(width, height) : WindowLook(width, height);
-    const Type type{canvas, crt ? nullptr : font};
+    const Look look = crt ? CrtLook(width, height, font) : WindowLook(width, height, font);
+    const Type type{canvas, look.font};
+    const bool lettered = crt && look.font; // (a font's letters on an arcade monitor: taller than the dots, the panel as much)
     const float u = look.u;
-    const auto words = [crt](std::string s) { return crt ? Capitals(std::move(s)) : s; };
-    const float dot = look.dot, small = look.small, big = crt ? 2 * u : std::max(2.0f, std::round(3 * u));
+    const auto words = [&look](std::string s) { return WordsOf(look, std::move(s)); };
+    const float dot = look.dot, small = look.small, big = crt ? 2 * dot : std::max(2.0f, std::round(3 * u));
     const auto centred = [&](float x, float y, float d, text::Color c, const std::string &s) {
         type.Draw(std::round(x - type.Width(s, d) / 2), std::round(y), d, c, s);
     };
-    const float line = text::kLineHeight;
+    const float line = look.lineStep; // (of the small text)
 
     // The card, as the menu's: the window look's a rounded card over the darkened game, the CRT look's the screen
     float px, py, pw, ph;
@@ -682,7 +683,7 @@ inline void ButtonSetup::Draw(uint32_t *pixels, int width, int height, uint64_t 
         if (over && !crt) {
             Ring(canvas, x, itemY, w, itemH, ring, filled ? look.strong : look.accent);
         }
-        type.Draw(std::round(x + itemPad), std::round(itemY + (itemH - 7 * dot) / 2), dot, ink, label);
+        type.Draw(std::round(x + itemPad), MiddleOf(look, itemY, itemH, dot), dot, ink, label);
         m_hits.push_back({x, itemY, w, itemH, kind, -1});
         return w;
     };
@@ -700,7 +701,7 @@ inline void ButtonSetup::Draw(uint32_t *pixels, int width, int height, uint64_t 
                                                    : words(i18n::TrFormat("Player {}: {}", {std::to_string(m_player + 1), i18n::Tr(m_gamepad ? "gamepad" : "keyboard")}));
     const float whoLeft = px + (crt ? 2 * u : 10 * u) + backW, whoRoom = rightEdge - whoLeft;
     const std::string whoShown = type.Fit(who, dot, std::max(0.0f, whoRoom - 2 * itemPad));
-    centred(whoLeft + whoRoom / 2, std::round(py + (barH - 7 * dot) / 2), dot, m_stage == Stage::Pick ? look.textColor : look.dim, whoShown);
+    centred(whoLeft + whoRoom / 2, MiddleOf(look, py, barH, dot), dot, m_stage == Stage::Pick ? look.textColor : look.dim, whoShown);
     canvas.Fill(px + (crt ? 0 : edge), py + barH, pw - (crt ? 0 : 2 * edge), std::max(1.0f, std::round(u)), look.line);
 
     // What to press: the action asked for large, in the accent colour
@@ -722,18 +723,23 @@ inline void ButtonSetup::Draw(uint32_t *pixels, int width, int height, uint64_t 
     float y = py + barH + (crt ? 6 * u : 26 * u);
     if (!lead.empty()) {
         centred(px + pw / 2, y, small, look.dim, words(lead));
-        y += line * small + (crt ? 2 * u : 6 * u);
+        y += line + (crt ? 2 * u : 6 * u);
     }
     const bool asking = m_stage == Stage::Buttons;
     const float askDot = type.Width(words(ask), big) <= pw - 2 * edge ? big : dot;
-    centred(px + pw / 2, y, askDot, asking ? look.accent : look.textColor, words(ask));
+    // (in the CRT look a long one in two lines)
+    const std::vector<std::string> asked = lettered ? type.Wrap(words(ask), askDot, pw - 2 * edge) : std::vector<std::string>{words(ask)};
+    for (size_t i = 0; i < asked.size(); i++) {
+        y += i ? line : 0;
+        centred(px + pw / 2, y, askDot, asking ? look.accent : look.textColor, asked[i]);
+    }
     y += 7 * askDot + (crt ? 8 * u : 30 * u);
 
     // The panel: the four directions as a cross of arrow keys, the six buttons in two rows of three (punches over
     // kicks, as a stick's are), Coin and Start small under them. Each key lights in the accent colour while asked for
     // (and, trying them, while held); one set in this setup shows its letters in the accent colour; one still to come is
     // dim.
-    const float key = crt ? 20 * u : 64 * u, gap = crt ? 3 * u : 10 * u, wide = crt ? 26 * u : 84 * u;
+    const float key = crt ? (lettered ? 23 : 20) * u : 64 * u, gap = crt ? 3 * u : 10 * u, wide = crt ? 26 * u : 84 * u;
     const int cols = m_layout.columns, rows = m_layout.rows, slots = cols * rows;
     const float crossW = 3 * key + 2 * gap, buttonsW = 3 * wide + 2 * gap, between = crt ? 18 * u : 70 * u;
     const float groupW = crossW + between + buttonsW;
@@ -741,7 +747,7 @@ inline void ButtonSetup::Draw(uint32_t *pixels, int width, int height, uint64_t 
     const float bx0 = gx + crossW + between;
     const float rowsTop = gy + (crossW - (rows * key + (rows - 1) * gap)) / 2; // (the buttons' rows level with the cross's middle)
     const float slotW = cols == 3 ? wide : (buttonsW - (cols - 1) * gap) / cols; // (as wide together as three)
-    const float pillH = crt ? 11 * u : 34 * u, pillW = crt ? 34 * u : 110 * u;
+    const float pillH = crt ? (lettered ? 14 : 11) * u : 34 * u, pillW = crt ? (lettered ? 54 : 34) * u : 110 * u;
     const float pillY = gy + crossW + (crt ? 5 * u : 18 * u);
 
     struct Spot {
@@ -791,12 +797,12 @@ inline void ButtonSetup::Draw(uint32_t *pixels, int width, int height, uint64_t 
         if (place == PanelPlace::Up || place == PanelPlace::Down || place == PanelPlace::Left || place == PanelPlace::Right) {
             panel_draw::Arrow(canvas, cx, cy, k.h * 0.42f, place, ink);
         } else {
-            const float d = place == PanelPlace::Button && under.empty() ? (crt ? u : big) : small;
+            const float d = place == PanelPlace::Button && under.empty() ? (crt ? dot : big) : small;
             const float room = k.w - 4 * ring;
             const std::string shown = type.Width(label, d) <= room ? label : type.Fit(label, small, room);
             const float dd = type.Width(label, d) <= room ? d : small;
             // (a keyboard's key under the letters, in the key: "LP" over "Z")
-            const float space = crt ? u : 4 * u, tall = 7 * dd + (under.empty() ? 0 : space + 7 * small);
+            const float space = crt ? (lettered ? 0 : u) : 4 * u, tall = 7 * dd + (under.empty() ? 0 : space + 7 * small);
             centred(cx, std::round(cy - tall / 2), dd, ink, shown);
             if (!under.empty()) {
                 centred(cx, std::round(cy - tall / 2 + 7 * dd + space), small, lit == Lit::Asked || lit == Lit::Held ? ink : look.dim,
@@ -878,18 +884,18 @@ inline void ButtonSetup::Draw(uint32_t *pixels, int width, int height, uint64_t 
         break;
     }
     const float footLines = 2 + (help[2].empty() ? 0 : 1) + (m_note.empty() ? 0 : 1);
-    float fy = py + ph - (crt ? 4 * u : 22 * u) - footLines * line * small - (footLines - 1) * (crt ? u : 4 * u);
+    float fy = py + ph - (crt ? 4 * u : 22 * u) - footLines * line - (footLines - 1) * (crt ? (lettered ? 0 : u) : 4 * u);
     canvas.Fill(px + (crt ? 0 : edge), std::round(fy - (crt ? 4 * u : 14 * u)), pw - (crt ? 0 : 2 * edge), std::max(1.0f, std::round(u)), look.line);
     if (!m_note.empty()) {
         centred(px + pw / 2, fy, small, look.accent, type.Fit(words(m_note), small, pw - 2 * edge));
-        fy += line * small + (crt ? u : 4 * u);
+        fy += line + (crt ? (lettered ? 0 : u) : 4 * u);
     }
     for (const std::string &h : help) {
         if (h.empty()) {
             continue;
         }
         centred(px + pw / 2, fy, small, look.dim, type.Fit(words(h), small, pw - 2 * edge));
-        fy += line * small + (crt ? u : 4 * u);
+        fy += line + (crt ? (lettered ? 0 : u) : 4 * u);
     }
 }
 

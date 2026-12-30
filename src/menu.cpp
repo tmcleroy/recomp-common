@@ -1560,11 +1560,11 @@ void Menu::WheelMouse(MenuMouse what, float x, float y) {
 void Menu::DrawWheel(uint32_t *pixels, int width, int height) const {
     using namespace menu_look;
     const Canvas canvas{pixels, width, height};
-    const Look look = m_compact ? CrtLook(width, height) : WindowLook(width, height);
-    const Type type{canvas, m_compact ? nullptr : m_font};
+    const Look look = m_compact ? CrtLook(width, height, m_font) : WindowLook(width, height, m_font);
+    const Type type{canvas, look.font};
     const float u = look.u;
     const bool crt = look.crt;
-    const auto words = [crt](std::string s) { return crt ? Capitals(std::move(s)) : s; };
+    const auto words = [&look](std::string s) { return WordsOf(look, std::move(s)); };
     const float line = std::max(1.0f, std::round(crt ? u : 2 * u));
     // The box (the menu around it not darkened: it shows the colour as it is changed), as wide as the picture lets it be: the wheel at its left, the boxes to type in at its right
     const float pad = crt ? 7 * u : 26 * u, column = crt ? 104 * u : 250 * u, head = crt ? 13 * u : 46 * u, foot = crt ? 14 * u : 44 * u;
@@ -1579,7 +1579,7 @@ void Menu::DrawWheel(uint32_t *pixels, int width, int height) const {
         FillRound(canvas, x, y, w, h, 14 * u, {look.panel.r, look.panel.g, look.panel.b, 255});
     }
     Ring(canvas, x, y, w, h, line, look.accent);
-    const auto middle = [](float top, float tall, float dot) { return std::round(top + (tall - 7 * dot) / 2); };
+    const auto middle = [&look](float top, float tall, float dot) { return MiddleOf(look, top, tall, dot); };
     type.Draw(x + pad, middle(y, head, look.dot), look.dot, look.textColor,
               type.Fit(words(Tr(theme::kRoleInfo[m_wheel].name)), look.dot, w - 2 * pad));
 
@@ -2069,13 +2069,12 @@ namespace {
 void Menu::DrawTabbed(uint32_t *pixels, int width, int height) const {
     m_hits.clear();
     const Canvas canvas{pixels, width, height};
-    const Look look = m_compact ? CrtLook(width, height) : WindowLook(width, height);
-    const Type type{canvas, m_compact ? nullptr : m_font};
+    const Look look = m_compact ? CrtLook(width, height, m_font) : WindowLook(width, height, m_font);
+    const Type type{canvas, look.font};
     const float u = look.u;
     const bool crt = look.crt;
-    const auto words = [crt](std::string s) { return crt ? Capitals(std::move(s)) : s; };
-    // (the dot font's letters: 7 dots high, set in the middle of a box of height h at y)
-    const auto middle = [](float y, float h, float dot) { return std::round(y + (h - 7 * dot) / 2); };
+    const auto words = [&look](std::string s) { return WordsOf(look, std::move(s)); };
+    const auto middle = [&look](float y, float h, float dot) { return MiddleOf(look, y, h, dot); };
 
     // The panel: the window look's a card over the darkened game, the CRT look's the whole screen but its overscan
     float px, py, pw, ph;
@@ -2419,11 +2418,11 @@ void Menu::DrawTabbed(uint32_t *pixels, int width, int height) const {
     const double scrollElapsed = std::chrono::duration<double>(scrollNow - m_scrollFrom).count();
     // (under the rows, the description's lines: three in the window look, two or three in the CRT look)
     const int belowLines = side ? 0 : crt ? (ph / u > 200 ? 3 : 2) : 3;
-    const float belowHeight = belowLines ? belowLines * text::kLineHeight * look.small + (crt ? 6 * u : 16 * u) : 0;
+    const float belowHeight = belowLines ? belowLines * look.lineStep + (crt ? 6 * u : 16 * u) : 0;
     float y = top + (crt ? 3 * u : 8 * u);
     if (m_colours) {
         type.Draw(listX + (crt ? 4 * u : 10 * u), y + (crt ? 0 : 4 * u), look.small, look.dim, words(Tr("Menu colours")));
-        y += crt ? 10 * u : 28 * u;
+        y += crt ? look.lineStep : 28 * u;
     } else if (!m_page.empty() && !m_confirm) {
         // (where in the tab: Training > Dummy)
         std::string path = Tr(m_page);
@@ -2432,10 +2431,10 @@ void Menu::DrawTabbed(uint32_t *pixels, int width, int height) const {
         }
         path = words(std::string(m_tabsShown.empty() ? "" : Tr(m_config.tabs[static_cast<size_t>(Tab())].name)) + " > " + path);
         type.Draw(listX + (crt ? 4 * u : 10 * u), y + (crt ? 0 : 4 * u), look.small, look.dim, type.Fit(path, look.small, listWidth));
-        y += crt ? 10 * u : 28 * u;
+        y += crt ? look.lineStep : 28 * u;
     } else if (m_confirm) {
         type.Draw(listX + (crt ? 4 * u : 10 * u), y + (crt ? 0 : 4 * u), look.small, look.danger, words(Tr("Reset all options: are you sure?")));
-        y += crt ? 10 * u : 28 * u;
+        y += crt ? look.lineStep : 28 * u;
     }
     const float listTop = y, listBottom = bottom - belowHeight - (crt ? 2 * u : 6 * u);
     // (each row's height, with its heading and its line; those about the one chosen shown when they do not all fit)
@@ -2467,8 +2466,10 @@ void Menu::DrawTabbed(uint32_t *pixels, int width, int height) const {
         }
         lastShown = i;
         if (!row.heading.empty()) {
-            const std::string heading = Capitals(Tr(row.heading));
-            if (crt) {
+            const std::string heading = look.font ? Tr(row.heading) : Capitals(Tr(row.heading));
+            if (look.font) {
+                type.Draw(listX + (crt ? 4 : 10) * u, crt ? y + u : std::round(y + look.headingHeight - 9 * u - 7 * look.small), look.small, look.dim, heading);
+            } else if (crt) {
                 canvas.SmallText(listX + 4 * u, y + 2 * u, u, look.dim, heading.c_str());
             } else {
                 canvas.SmallText(listX + 10 * u, std::round(y + look.headingHeight - 13 * u), look.small, look.dim, heading.c_str());
@@ -2507,7 +2508,11 @@ void Menu::DrawTabbed(uint32_t *pixels, int width, int height) const {
         const float ty = middle(y, h, look.dot);
         float tx = listX + (crt ? 4 * u : 22 * u);
         if (changed) {
-            if (crt) {
+            if (crt && look.font) {
+                // (a square: a font's star is a few faint pixels there)
+                canvas.Fill(listX + 3 * u, y + 5 * u, 4 * u, 4 * u, focused ? look.onAccent : look.changed);
+                tx = listX + 10 * u;
+            } else if (crt) {
                 type.Draw(listX + u, ty, look.dot, focused ? look.onAccent : look.changed, "*");
                 tx = listX + 4 * u + type.Width("*", look.dot);
             } else {
@@ -2627,7 +2632,7 @@ void Menu::DrawTabbed(uint32_t *pixels, int width, int height) const {
             // (its hotkey, in a box before the value)
             const std::string key = m_config.hotkey(row.index);
             if (!key.empty()) {
-                const std::string shown = crt ? "[" + Capitals(key) + "]" : key;
+                const std::string shown = crt ? "[" + words(key) + "]" : key;
                 const float kw = type.Width(shown, look.small) + (crt ? 0 : 12) * u, kh = 20 * u;
                 const float kx = valueLeft - (crt ? 6 : 12) * u - kw, ky = std::round(y + (h - kh) / 2);
                 const Color keyInk = focused && crt ? look.onAccent : look.dim;
@@ -2644,7 +2649,7 @@ void Menu::DrawTabbed(uint32_t *pixels, int width, int height) const {
             // (its note, MenuConfig::note: before the value, and the hotkey)
             const std::string said = m_config.note(row.index);
             if (!said.empty()) {
-                const std::string shown = crt ? Capitals(Tr(said)) : std::string(Tr(said));
+                const std::string shown = words(Tr(said));
                 const float nw = type.Width(shown, look.small), nx = valueLeft - (crt ? 6 : 12) * u - nw;
                 type.Draw(nx, middle(y, h, look.small), look.small, focused && crt ? look.onAccent : look.danger, shown);
                 valueLeft = nx;
@@ -2679,7 +2684,7 @@ void Menu::DrawTabbed(uint32_t *pixels, int width, int height) const {
         if (!title.empty()) {
             for (const std::string &line : type.Wrap(title, look.dot + (look.dot >= 2 ? 1 : 0), inner)) {
                 type.Draw(ix, yy, look.dot + (look.dot >= 2 ? 1 : 0), look.strong, line);
-                yy += text::kLineHeight * (look.dot + (look.dot >= 2 ? 1 : 0));
+                yy += std::max(text::kLineHeight * (look.dot + (look.dot >= 2 ? 1 : 0)), look.lineStep);
             }
             yy += 8 * u;
         }
@@ -2719,7 +2724,7 @@ void Menu::DrawTabbed(uint32_t *pixels, int width, int height) const {
         // Reserve room at the bottom of the pane for the choices (so a long description scrolls cleanly above them
         // instead of pushing the choices over the footer)
         const float lineHeight = 32 * u;
-        const float descStep = text::kLineHeight * look.small + 2 * u;
+        const float descStep = look.lineStep + 2 * u;
         const std::vector<std::string> descLines = type.Wrap(said, look.small, inner);
         const float descFullH = descLines.empty() ? 0.0f : static_cast<float>(descLines.size() - 1) * descStep + text::kLineHeight * look.small;
         const float paneAvail = std::max(0.0f, bottom - 12 * u - yy);
@@ -2792,7 +2797,7 @@ void Menu::DrawTabbed(uint32_t *pixels, int width, int height) const {
         const std::vector<std::string> lines = type.Wrap(words(said), look.small, pw - (crt ? 16 : 40) * u);
         for (size_t l = 0; l < lines.size() && l < static_cast<size_t>(belowLines); l++) {
             const bool last = l + 1 == static_cast<size_t>(belowLines) && lines.size() > l + 1;
-            type.Draw(px + (crt ? 8 : 20) * u, by + (crt ? 4 : 10) * u + l * text::kLineHeight * look.small, look.small, saidInk,
+            type.Draw(px + (crt ? 8 : 20) * u, by + (crt ? 4 : 10) * u + l * look.lineStep, look.small, saidInk,
                       last ? type.Fit(lines[l] + " " + lines[l + 1], look.small, pw - (crt ? 16 : 40) * u) : lines[l]);
         }
     }
@@ -2805,7 +2810,7 @@ void Menu::DrawTabbed(uint32_t *pixels, int width, int height) const {
         } else {
             canvas.Fill(px, fy, pw, std::max(1.0f, std::round(u)), look.line);
         }
-        std::string hint = crt ? Capitals(i18n::TrFormat("{}: back   {}: tab", {Tr(m_config.backName), Tr(m_config.tabsName)}))
+        std::string hint = crt ? words(i18n::TrFormat("{}: back   {}: tab", {Tr(m_config.backName), Tr(m_config.tabsName)}))
                                : i18n::TrFormat("Up/Down: choose   Left/Right: change   {}: tab   {}: back   {}: close",
                                                 {Tr(m_config.tabsName), Tr(m_config.backName), Tr(m_config.closeName)});
         // (in a host's font, narrower, the long one only where "changed" has its place too)
@@ -2814,7 +2819,7 @@ void Menu::DrawTabbed(uint32_t *pixels, int width, int height) const {
         }
         // (on a feature's row, with hotkeys: the button that gives it one, when there is room)
         if (m_config.hotkey && m_zone == kZoneRows && !m_rows.empty() && m_rows[static_cast<size_t>(m_selected)].kind == kRowFeature) {
-            const std::string more = (crt ? std::string("   ") + Capitals(i18n::TrFormat("{}: hotkey", {Tr(m_config.hotkeyName)}))
+            const std::string more = (crt ? std::string("   ") + words(i18n::TrFormat("{}: hotkey", {Tr(m_config.hotkeyName)}))
                                           : i18n::TrFormat("{}: tab   {}: back   {}: hotkey",
                                                            {Tr(m_config.tabsName), Tr(m_config.backName), Tr(m_config.hotkeyName)}));
             const std::string with = crt ? hint + more : more;
@@ -2828,8 +2833,12 @@ void Menu::DrawTabbed(uint32_t *pixels, int width, int height) const {
                   type.Fit(hint, look.small, pw - (legend ? legendRoom : 0) - (crt ? 12 : 44) * u));
         if (!legend) {
         } else if (crt) {
-            const std::string legend = "* " + Capitals(Tr("changed"));
-            type.Draw(px + pw - 6 * u - type.Width(legend, look.small), middle(fy, h, look.small), look.small, look.dim, legend);
+            const std::string legend = (look.font ? "" : "* ") + words(Tr("changed"));
+            const float lx = px + pw - 6 * u - type.Width(legend, look.small);
+            type.Draw(lx, middle(fy, h, look.small), look.small, look.dim, legend);
+            if (look.font) {
+                canvas.Fill(lx - 7 * u, fy + 5 * u, 4 * u, 4 * u, look.changed);
+            }
         } else {
             const std::string legend = Tr("changed");
             const float lw = type.Width(legend, look.small);
@@ -2851,8 +2860,8 @@ void Menu::DrawTabbed(uint32_t *pixels, int width, int height) const {
         const std::string note = words(Tr(m_listenNote));
         const float boxWidth = std::min(pw - (crt ? 8 : 40) * u, std::max(type.Width(asked, look.dot), type.Width(how, look.small)) + (crt ? 16 : 64) * u);
         const std::vector<std::string> lines = type.Wrap(asked, look.dot, boxWidth - (crt ? 8 : 40) * u);
-        const float lineHeight = text::kLineHeight * look.dot;
-        const float boxHeight = lines.size() * lineHeight + (crt ? 22 : 64) * u + (note.empty() ? 0 : (crt ? 10 : 26) * u);
+        const float lineHeight = look.lineStep;
+        const float boxHeight = lines.size() * lineHeight + (crt ? 12 * u + look.lineStep : 64 * u) + (note.empty() ? 0 : crt ? look.lineStep : 26 * u);
         const float bx = std::round(px + (pw - boxWidth) / 2), by = std::round(py + (ph - boxHeight) / 2);
         if (crt) {
             canvas.Fill(bx, by, boxWidth, boxHeight, look.strip);
@@ -2869,7 +2878,7 @@ void Menu::DrawTabbed(uint32_t *pixels, int width, int height) const {
         if (!note.empty()) {
             const std::string fit = type.Fit(note, look.small, boxWidth - (crt ? 8 : 40) * u);
             type.Draw(std::round(bx + (boxWidth - type.Width(fit, look.small)) / 2), ly + (crt ? 2 : 6) * u, look.small, look.danger, fit);
-            ly += (crt ? 10 : 26) * u;
+            ly += crt ? look.lineStep : 26 * u;
         }
         const std::string fit = type.Fit(how, look.small, boxWidth - (crt ? 8 : 40) * u);
         type.Draw(std::round(bx + (boxWidth - type.Width(fit, look.small)) / 2), ly + (crt ? 4 : 12) * u, look.small, look.dim, fit);

@@ -211,6 +211,12 @@ struct MenuFont {
     virtual float Width(const char *s, float size) const = 0;
     // Drawn with its capitals' tops at y
     virtual void Draw(uint32_t *pixels, int width, int height, float x, float y, float size, uint32_t color, const char *s) const = 0;
+    // The font of an arcade monitor's picture (Menu::SetCompact), `u` of its pixels to one of the board's: its capitals are
+    // then 10 of the board's pixels tall. None: text.h's dots, as before
+    virtual const MenuFont *Monitor(float u) const {
+        (void)u;
+        return nullptr;
+    }
 };
 
 // Presses, with the arrows repeating while held, for a host that knows whether each button is down: given what is down
