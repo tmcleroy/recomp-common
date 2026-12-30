@@ -711,18 +711,28 @@ static std::string ping_text(const launcher::OpenMatch& match) {
 }
 
 #ifdef LAUNCHER_ISSUES_REPO
-// A new GitHub issue in the port's repository, its title filled in
-static std::string issue_url(const std::string& title) {
-    std::string url = "https://github.com/" LAUNCHER_ISSUES_REPO "/issues/new?title=";
-    for (unsigned char c : title) {
-        if (std::isalnum(c) || std::strchr("-_.~", c)) {
-            url += static_cast<char>(c);
-        } else {
-            char escaped[4];
-            std::snprintf(escaped, sizeof escaped, "%%%02X", c);
-            url += escaped;
+// A new GitHub issue in the port's repository, its title filled in; with LAUNCHER_ISSUES_FORM on that issue form, its
+// field `game` filled in too
+static std::string issue_url(const std::string& title, [[maybe_unused]] const std::string& game) {
+    std::string url = "https://github.com/" LAUNCHER_ISSUES_REPO "/issues/new?";
+    const auto add = [&url](const char* name, const std::string& text) {
+        url += name;
+        for (unsigned char c : text) {
+            if (std::isalnum(c) || (c && std::strchr("-_.~", c))) {
+                url += static_cast<char>(c);
+            } else {
+                char escaped[4];
+                std::snprintf(escaped, sizeof escaped, "%%%02X", c);
+                url += escaped;
+            }
         }
-    }
+    };
+#ifdef LAUNCHER_ISSUES_FORM
+    add("template=", LAUNCHER_ISSUES_FORM);
+    add("&game=", game);
+    url += "&";
+#endif
+    add("title=", title);
     return url;
 }
 #endif
@@ -946,7 +956,7 @@ int play_directly(const std::string& id, const std::vector<std::string>& extra, 
         if (SDL_ShowMessageBox(&box, &chosen)) {
 #ifdef LAUNCHER_ISSUES_REPO
             if (chosen == 1) {
-                SDL_OpenURL(issue_url(stopped_text(target->name, code, kept.reason)).c_str());
+                SDL_OpenURL(issue_url(stopped_text(target->name, code, kept.reason), target->name).c_str());
             }
 #endif
             if (chosen == 2) {
@@ -4691,7 +4701,7 @@ void App::stopped_note(Slot& one, float width) {
     }
     if (ui::button("Report on GitHub", Kind::Secondary, 180.0f) && interactive_) {
         launcher::open_outside(issue_url(stopped_text(collection_ ? one.name : std::string(LAUNCHER_GAME_NAME), one.game.exit_code(),
-                                           one.stopped_reason)).c_str());
+                                           one.stopped_reason), one.name).c_str());
     }
 #endif
     (void)row;

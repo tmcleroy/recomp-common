@@ -29,6 +29,8 @@
 #                                                   its maintainer's ports only; OFF: none
 #   LAUNCHER_ISSUES_REPO  owner/name                optional: where a player reports a game that stopped (GitHub
 #                                                   issues); LAUNCHER_UPDATE_REPO when not set
+#   LAUNCHER_ISSUES_FORM  bug_report.yml            optional: the issue form (.github/ISSUE_TEMPLATE there) such a report opens
+#                                                   on, which needs a field with the id `game`. Not set: a blank issue
 #   LAUNCHER_MENU_BUTTON  guide                     optional: the gamepad's buttons that open the in-game menu until
 #                                                   the player chooses (src/menu_buttons.h: guide-stick, recomp-common's
 #                                                   own; guide; chord). Build the game with the same
@@ -172,6 +174,9 @@ if(NOT LAUNCHER_ISSUES_REPO AND LAUNCHER_UPDATE_REPO)
 endif()
 if(LAUNCHER_ISSUES_REPO)
     target_compile_definitions(launcher PRIVATE LAUNCHER_ISSUES_REPO="${LAUNCHER_ISSUES_REPO}")
+    if(LAUNCHER_ISSUES_FORM)
+        target_compile_definitions(launcher PRIVATE LAUNCHER_ISSUES_FORM="${LAUNCHER_ISSUES_FORM}")
+    endif()
 endif()
 if(LAUNCHER_UPDATE_REPO)
     target_sources(launcher PRIVATE ${RECOMP_LAUNCHER_DIR}/src/update.cpp)
