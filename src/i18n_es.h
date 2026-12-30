@@ -710,7 +710,7 @@ inline constexpr Entry kSpanish[] = {
     {"{} of {} games", "{} de {} juegos"},
     {"Stopped: {}.", "Detenido: {}."},
     {"Your own covers", "Tus propias portadas"},
-    {"A PNG named after a game (the folder's games.txt lists each one's name, as sf2.png) is its cover, in place of any other. Tall ones look best, 2:3, as 600 x 900. Shown with Filter & Sort > Pictures > Cover.", "Un PNG con el nombre de un juego (el games.txt de la carpeta da el de cada uno, como sf2.png) es su portada, en lugar de cualquier otra. Las altas quedan mejor, 2:3, como 600 x 900. Se muestran con Filter & Sort > Pictures > Portada."},
+    {"A PNG named after a game (the folder's games.txt lists each one's name, as sf2.png) is its cover. Add more as sf2-2.png to sf2-9.png and choose one in the game's pane. Tall ones look best, 2:3, as 600 x 900. Shown with Filter & Sort > Pictures > Cover.", "Un PNG con el nombre de un juego (el games.txt de la carpeta da el de cada uno, como sf2.png) es su portada. Añade más como sf2-2.png hasta sf2-9.png y elige una en el panel del juego. Las altas quedan mejor, 2:3, como 600 x 900. Se muestran con Filter & Sort > Pictures > Portada."},
     {"The games' covers are downloaded from {} when the Library first shows covers. They are not part of this launcher.", "Las portadas de los juegos se descargan de {} la primera vez que la Biblioteca muestra portadas. No forman parte de este lanzador."},
     {"Download covers", "Descargar portadas"},
     {"Downloaded {} covers; {} games have none there.", "{} portadas descargadas; {} juegos no tienen ninguna allí."},

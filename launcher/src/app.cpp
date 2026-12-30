@@ -403,7 +403,7 @@ std::vector<std::string> arguments_for(const recomp::Ini& prefs, const Target& t
     if (the_collection()) {
         const auto covers_of = [&prefs](const Target& one) {
             return launcher::game_covers(launcher::covers_folder(prefs.path().parent_path()), one.id,
-                                         std::atoi(prefs.get("covers", one.id).c_str()) - 1,
+                                         prefs.get("covers", one.id),
                                          static_cast<int>(launcher::cover_names(one.cover_name).size()));
         };
         covers = covers_of(target);
@@ -6873,8 +6873,8 @@ void App::start_covers(bool again) {
     const std::filesystem::path covers = launcher::covers_folder(folder_);
     std::vector<std::pair<std::filesystem::path, std::string>> games;  // (where it goes, its cover's address)
     for (const auto& one : slots_) {
-        if (one->id.empty() || !one->mod_of.empty() || one->cover_name.empty() || launcher::own_cover(covers, one->id)) {
-            continue;  // (a mod or a version shows its game's; the player's own is the one shown)
+        if (one->id.empty() || !one->mod_of.empty() || one->cover_name.empty()) {
+            continue;  // (a mod or a version shows its game's)
         }
         // (each of its covers to choose from, those not downloaded yet)
         const std::vector<std::string> names = launcher::cover_names(one->cover_name);
@@ -6958,14 +6958,16 @@ void App::covers_card(float width) {
     Card card(width);
 #ifndef __ANDROID__
     row(width, "Your own covers",
-        "A PNG named after a game (the folder's games.txt lists each one's name, as sf2.png) is its cover, in place of any other. "
+        "A PNG named after a game (the folder's games.txt lists each one's name, as sf2.png) is its cover. "
+        "Add more as sf2-2.png to sf2-9.png and choose one in the game's pane. "
         "Tall ones look best, 2:3, as 600 x 900. Shown with Filter & Sort > Pictures > Cover.",
         110.0f, 36.0f, [&] {
             if (ui::button("Show", Kind::Secondary, 110.0f) && interactive_) {
                 std::error_code error;
                 std::filesystem::create_directories(covers, error);
                 std::ofstream list(covers / "games.txt");
-                list << "Each game's cover file. Shown with Filter & Sort > Pictures > Cover.\n\n";
+                list << "Each game's cover file. More for a game: add -2 to -9 to its name (sf2-2.png).\n"
+                        "Shown with Filter & Sort > Pictures > Cover.\n\n";
                 for (size_t which : order_) {
                     const Slot& one = *slots_[which];
                     if (!one.id.empty() && one.mod_of.empty()) {
@@ -10010,30 +10012,16 @@ bool App::cover_pictures() const {
     return collection_ && pictures_choice() == "cover";
 }
 
-// Which of a game's downloaded covers the player chose (launcher.ini's [covers] <id>, from 1; 0 here: the first)
-int App::cover_choice(const std::string& id) const {
-    return std::max(0, std::atoi(prefs_.get("covers", id).c_str()) - 1);
+// A game's covers that are there, the player's own and then the downloaded ones: what its pane goes through
+std::vector<std::filesystem::path> App::covers_of(const Slot& game) const {
+    return launcher::covers_there(launcher::covers_folder(folder_), game.id, static_cast<int>(launcher::cover_names(game.cover_name).size()));
 }
 
-// A game's covers to choose from in its pane: those of its downloaded covers that are there (none while the player has
-// their own, or while the Library shows other pictures)
-int App::covers_to_choose(const Slot& game) const {
-    if (!cover_pictures() || game.cover_name.empty()) {
-        return 0;
-    }
-    const std::filesystem::path covers = launcher::covers_folder(folder_);
-    if (launcher::own_cover(covers, game.id)) {
-        return 0;
-    }
-    int count = 0;
-    std::error_code error;
-    const int names = static_cast<int>(launcher::cover_names(game.cover_name).size());
-    for (int n = 0; n < names; n++) {
-        if (std::filesystem::is_regular_file(launcher::downloaded_cover(covers, game.id, n), error)) {
-            count = n + 1;
-        }
-    }
-    return count;
+// The one of them its tile shows (launcher.ini's [covers] <id>: launcher::chosen_cover); empty: it has none
+std::filesystem::path App::shown_cover(const Slot& game) const {
+    const std::vector<std::filesystem::path> covers = covers_of(game);
+    return covers.empty() ? std::filesystem::path()
+                          : covers[launcher::chosen_cover(covers, launcher::covers_folder(folder_), game.id, prefs_.get("covers", game.id))];
 }
 
 // A title picture's pixel's width over its height: the folder's side-art.txt, a line for each picture ("title.png 0.7778")
@@ -10077,11 +10065,10 @@ SDL_Texture* App::tile_picture(size_t which, int& w, int& h) {
         bool title = false, cover = false;
         // (Pictures: Cover: the game's, else its game's (a mod's or a version's); else the others, whole)
         if (cover_pictures()) {
-            const std::filesystem::path covers = launcher::covers_folder(folder_);
-            consider(launcher::find_cover(covers, one.id, cover_choice(one.id)));
+            consider(shown_cover(one));
             const size_t base = mod_base(which);
             if (best.empty() && base != std::string::npos) {
-                consider(launcher::find_cover(covers, slots_[base]->id, cover_choice(slots_[base]->id)));
+                consider(shown_cover(*slots_[base]));
             }
             cover = !best.empty();
         }
@@ -10512,11 +10499,17 @@ void App::library_pane(size_t which, float width, float height) {
     }
     // (Cover: which of its game's covers its tile shows, where there are several to choose from: Pictures > Cover)
     {
-        const size_t base = mod_base(which) != std::string::npos ? mod_base(which) : which;
-        const Slot& game = *slots_[base];
-        const int count = covers_to_choose(game);
+        const std::filesystem::path folder = launcher::covers_folder(folder_);
+        std::vector<std::filesystem::path> covers = cover_pictures() ? covers_of(one) : std::vector<std::filesystem::path>();
+        const size_t base = mod_base(which);
+        const bool of_base = covers.empty() && base != std::string::npos;  // (a mod with covers of its own: those)
+        const Slot& game = of_base ? *slots_[base] : one;
+        if (of_base && cover_pictures()) {
+            covers = covers_of(game);
+        }
+        const int count = static_cast<int>(covers.size());
         if (count > 1) {
-            const int chosen = std::min(cover_choice(game.id), count - 1);
+            const int chosen = static_cast<int>(launcher::chosen_cover(covers, folder, game.id, prefs_.get("covers", game.id)));
             const ImVec2 row_at = ImGui::GetCursorScreenPos();
             ImGui::SetCursorScreenPos(row_at + ImVec2(0, px(8)));
             ui::text("Cover", Font::Regular, ui::size::kBody, p.text);
@@ -10534,7 +10527,7 @@ void App::library_pane(size_t which, float width, float height) {
                 to = (chosen + 1) % count;
             }
             if (to >= 0) {
-                prefs_.set("covers", game.id, std::to_string(to + 1));
+                prefs_.set("covers", game.id, launcher::cover_choice(covers, folder, game.id, static_cast<size_t>(to)));
                 prefs_.save();
                 for (auto& picture : pictures_) {
                     picture.second.looked = 0;  // (its tile, and its mods' and versions', shown again now)

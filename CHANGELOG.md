@@ -5,6 +5,11 @@ a minor version. A port's copy only changes when it runs `tools/sync-common.sh`.
 
 ## Unreleased
 
+- **Launcher: several covers of the player's own** (a player's ask, 2026-12-30): beside `covers/<id>.png`, `<id>-2.png` to
+  `<id>-9.png` are covers of the game's too, and its pane's **Cover** goes through them and then the downloaded ones. The
+  player's own still comes first until another is chosen. A game with a cover of the player's own now has its others
+  downloaded as well, and its game is told of them all (`RECOMP_COVERS`). `launcher.ini`'s `[covers] <id>` names the file
+  chosen where there are own ones; a number is a downloaded one's, as before.
 - **Launcher: official releases and homebrew apart** (`CollectionGame::homebrew`): a collection that has both kinds has a
   CATEGORY row in the Library's Filter & Sort (All, Official releases, Homebrew) and the same choice on the Games page,
   kept in `launcher.ini` (`[games] category`). A mod or a version counts as its game does. Nothing shows in a collection
