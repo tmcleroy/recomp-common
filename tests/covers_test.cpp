@@ -17,36 +17,49 @@ int main() {
     assert(launcher::cover_url("https://x/A/", "https://y/B/c.jpeg") == "https://y/B/c.jpeg");
     std::cout << "ok: a cover's address\n";
     // (the player's own first, else the one downloaded)
+    using Files = std::vector<std::filesystem::path>;
     const std::filesystem::path dir = std::filesystem::temp_directory_path() / "covers_test";
     std::filesystem::remove_all(dir);
     std::filesystem::create_directories(dir / "downloaded");
-    assert(launcher::find_cover(dir, "sf2").empty());
-    std::ofstream(launcher::downloaded_cover(dir, "sf2")) << "x";
-    assert(launcher::find_cover(dir, "sf2") == launcher::downloaded_cover(dir, "sf2"));
-    std::ofstream(dir / "sf2.png") << "x";
-    assert(launcher::find_cover(dir, "sf2") == dir / "sf2.png");
-    std::cout << "ok: the player's own cover before one downloaded\n";
-    // (several to choose from: the one chosen where it is there, else the first; the player's own before any)
-    std::filesystem::remove(dir / "sf2.png");
-    assert(launcher::downloaded_cover(dir, "sf2", 2) == dir / "downloaded" / "sf2-3.png");
-    assert(launcher::find_cover(dir, "sf2", 2) == launcher::downloaded_cover(dir, "sf2"));
-    std::ofstream(launcher::downloaded_cover(dir, "sf2", 2)) << "x";
-    assert(launcher::find_cover(dir, "sf2", 2) == dir / "downloaded" / "sf2-3.png");
-    assert(!launcher::own_cover(dir, "sf2"));
-    std::ofstream(dir / "sf2.png") << "x";
-    assert(launcher::own_cover(dir, "sf2") && launcher::find_cover(dir, "sf2", 2) == dir / "sf2.png");
+    const auto put = [](const std::filesystem::path& file) { std::ofstream(file) << "x"; };
+    const std::filesystem::path first = launcher::downloaded_cover(dir, "sf2"), third = launcher::downloaded_cover(dir, "sf2", 2);
+    assert(third == dir / "downloaded" / "sf2-3.png");
+    assert(launcher::game_covers(dir, "sf2", "", 4).empty());
+    put(first);
+    assert(launcher::game_covers(dir, "sf2", "", 4) == Files{first});
+    assert(launcher::game_covers(dir, "sf2", "3", 4) == Files{first});  // (the one chosen not there)
+    // (several downloaded: the one chosen by its number, then the others that are there, round)
+    put(third);
+    assert((launcher::game_covers(dir, "sf2", "3", 4) == Files{third, first}));
+    for (const char* none : {"", "0", "1", "9", "gone.png"}) {
+        assert((launcher::game_covers(dir, "sf2", none, 3) == Files{first, third}));
+    }
+    assert(launcher::game_covers(dir, "sf2", "", 0).empty() && launcher::game_covers(dir, "none", "", 2).empty());
+    Files there = launcher::covers_there(dir, "sf2", 4);
+    assert(launcher::cover_choice(there, dir, "sf2", 0) == "1" && launcher::cover_choice(there, dir, "sf2", 1) == "3");
+    std::cout << "ok: several covers, the one chosen shown\n";
+    // (the player's own, several: before the downloaded ones, a number left out passed over, a downloaded one's number
+    // chosen before giving way; each chosen by what cover_choice says of it)
+    const std::filesystem::path own = dir / "sf2.png", own2 = dir / "sf2-2.png", own9 = dir / "sf2-9.png";
+    put(own2);
+    assert((launcher::game_covers(dir, "sf2", "3", 4) == Files{own2, first, third}));
+    put(own);
+    put(own9);
+    put(dir / "sf2-10.png");
+    there = launcher::covers_there(dir, "sf2", 4);
+    assert((there == Files{own, own2, own9, first, third}));
+    assert(launcher::game_covers(dir, "sf2", "3", 4) == there);
+    for (size_t at = 0; at < there.size(); at++) {
+        assert(launcher::chosen_cover(there, dir, "sf2", launcher::cover_choice(there, dir, "sf2", at)) == at);
+    }
+    assert((launcher::game_covers(dir, "sf2", "downloaded/sf2.png", 4) == Files{first, third, own, own2, own9}));
+    assert(launcher::game_covers(dir, "sf2", "sf2-2.png", 0).front() == own2);
+    std::filesystem::remove(own2);
+    assert(launcher::game_covers(dir, "sf2", "sf2-2.png", 4).front() == own);
+    std::cout << "ok: the player's own covers, several, before those downloaded\n";
     const auto names = launcher::cover_names(" Final Fight (World) || Final Fight (Japan)||  ||Final Fight (USA) ");
     assert(names.size() == 3 && names[0] == "Final Fight (World)" && names[1] == "Final Fight (Japan)" && names[2] == "Final Fight (USA)");
     assert(launcher::cover_names("One").size() == 1 && launcher::cover_names("").empty());
-    std::cout << "ok: several covers, the one chosen shown\n";
-    // (what the game is told of: the player's own alone; else the one chosen, then the others that are there, round)
-    assert(launcher::game_covers(dir, "sf2", 2, 4) == std::vector<std::filesystem::path>{dir / "sf2.png"});
-    std::filesystem::remove(dir / "sf2.png");
-    const std::filesystem::path first = launcher::downloaded_cover(dir, "sf2"), third = launcher::downloaded_cover(dir, "sf2", 2);
-    assert((launcher::game_covers(dir, "sf2", 2, 4) == std::vector<std::filesystem::path>{third, first}));
-    assert((launcher::game_covers(dir, "sf2", -1, 4) == std::vector<std::filesystem::path>{first, third}));
-    assert((launcher::game_covers(dir, "sf2", 9, 3) == std::vector<std::filesystem::path>{first, third}));
-    assert(launcher::game_covers(dir, "sf2", 0, 0).empty() && launcher::game_covers(dir, "none", 0, 2).empty());
     // (and as the game reads it: those still there, a name with spaces and letters of no ASCII whole)
     const std::filesystem::path other = dir / std::filesystem::u8path("Pok\xC3\xA9 (World).png");
     std::ofstream(other) << "x";

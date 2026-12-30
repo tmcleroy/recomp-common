@@ -704,7 +704,7 @@ inline constexpr Entry kKorean[] = {
     {"{} of {} games", "{} 중 {} 게임"},
     {"Stopped: {}.", "중지됨: {}."},
     {"Your own covers", "당신의 자체 커버"},
-    {"A PNG named after a game (the folder's games.txt lists each one's name, as sf2.png) is its cover, in place of any other. Tall ones look best, 2:3, as 600 x 900. Shown with Filter & Sort > Pictures > Cover.", "게임 이름을 담은 PNG 파일(폴더 내 games.txt 파일에 각 게임의 이름이 나와, 예: sf2.png)은 썸네일로 사용되며, 다른 파일이 없을 경우에만 적용됩니다. 높이가 높은 파일이 더 좋으며, 2:3 비율(600 x 900)이 이상합니다. 필터 및 정렬 > 사진 > 썸네일에서 표시됩니다."},
+    {"A PNG named after a game (the folder's games.txt lists each one's name, as sf2.png) is its cover. Add more as sf2-2.png to sf2-9.png and choose one in the game's pane. Tall ones look best, 2:3, as 600 x 900. Shown with Filter & Sort > Pictures > Cover.", "게임 이름을 담은 PNG 파일(폴더 내 games.txt 파일에 각 게임의 이름이 나와, 예: sf2.png)은 썸네일로 사용됩니다. sf2-2.png부터 sf2-9.png까지 더 추가하고 게임 창에서 선택하세요. 높이가 높은 파일이 더 좋으며, 2:3 비율(600 x 900)이 이상합니다. 필터 및 정렬 > 사진 > 썸네일에서 표시됩니다."},
     {"The games' covers are downloaded from {} when the Library first shows covers. They are not part of this launcher.", "게임의 썸네일은 라이브러리가 썸네일을 처음 보일 때 {}에서 다운로드됩니다. 이는 이 랜더의 일부가 아닙니다."},
     {"Download covers", "캐버를 다운로드"},
     {"Downloaded {} covers; {} games have none there.", "다운로드한 {} 캐버스; {} 게임들은 그곳에 없습니다."},

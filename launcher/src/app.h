@@ -754,8 +754,8 @@ private:
     std::string pictures_choice() const;  // ([games] pictures, else the collection's default_pictures)
     bool title_pictures() const;
     bool cover_pictures() const;  // (Filter & Sort > Pictures > Cover: tall tiles, covers.h)
-    int cover_choice(const std::string& id) const;  // (the game's cover chosen in its pane, from 0)
-    int covers_to_choose(const Slot& game) const;   // (how many it has to choose from: 0 or 1, no choice)
+    std::vector<std::filesystem::path> covers_of(const Slot& game) const;  // (a game's covers there are to choose from)
+    std::filesystem::path shown_cover(const Slot& game) const;             // (the one its tile shows)
     // Covers (covers.h): the Tools tab's card, and the download of the others (Collection::covers_url) on a thread of its own, a game at a time
     void covers_card(float width);
     void start_covers(bool again);
