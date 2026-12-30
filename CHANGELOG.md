@@ -5,6 +5,9 @@ a minor version. A port's copy only changes when it runs `tools/sync-common.sh`.
 
 ## Unreleased
 
+- **Launcher: country flags as they are**: ten were drawn wrong, among them the USA's with no white stripes, South Korea's with its circle on its
+  side and Israel's with no star. They are also larger (28 points, 22 before) and sharper.
+- **Launcher: "Text size" is called UI scale**, as it scales everything. What was chosen stays.
 - **A port's own font on an arcade monitor too** (`src/menu.h`, `menu_look.h`, `button_panel.h`, `crt_picture.h`): a
   `MenuFont` that gives one in `Monitor()` has the compact menu, the button setup and the CRT picture drawn in it, its
   capitals 10 of the board's pixels tall and the rows as much taller. Without one the dots are as they were, pixel for pixel.

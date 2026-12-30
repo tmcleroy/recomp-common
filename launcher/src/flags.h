@@ -15,8 +15,10 @@ namespace launcher::flags {
 int find(std::string_view code);
 // The code as countries.h has it (upper case), or "" for one not there
 std::string known(std::string_view code);
+// How tall a flag beside a name is, in points: less, and the stripes of the USA's run into each other
+constexpr float kHeight = 28.0f, kWidth = kHeight * 4 / 3;
 // The country's flag at the cursor, `height` points tall (4:3), and an item of that size; false (nothing drawn) for a
 // code not there or with no picture (an SDL before 3.4 reads no PNG)
-bool draw(SDL_Renderer* renderer, std::string_view code, float height);
+bool draw(SDL_Renderer* renderer, std::string_view code, float height = kHeight);
 
 } // namespace launcher::flags

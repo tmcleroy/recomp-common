@@ -5709,11 +5709,11 @@ void App::country_row(float width) {
         }
     }
     row(width, "Your country", "Shown as a flag beside your name.",
-        306.0f, 36.0f, [&] {
+        314.0f, 36.0f, [&] {
             const ImVec2 at = ImGui::GetCursorScreenPos();
-            ImGui::SetCursorScreenPos(ImVec2(at.x, at.y + px(7)));
-            launcher::flags::draw(SDL_GetRenderer(window_), mine < 0 ? "" : launcher::kCountryFlags[mine].code, 22.0f);
-            ImGui::SetCursorScreenPos(ImVec2(at.x + px(46), at.y));
+            ImGui::SetCursorScreenPos(ImVec2(at.x, at.y + px(36 - launcher::flags::kHeight) / 2));
+            launcher::flags::draw(SDL_GetRenderer(window_), mine < 0 ? "" : launcher::kCountryFlags[mine].code);
+            ImGui::SetCursorScreenPos(ImVec2(at.x + px(54), at.y));
             if (ui::dropdown("##online_country", names, chosen, 260.0f)) {
                 prefs_.set("online", "country", chosen == 0 ? "" : launcher::kCountryFlags[order[static_cast<size_t>(chosen) - 1]].code);
                 prefs_.save();
@@ -6000,8 +6000,8 @@ void App::room_card(float width, const std::vector<size_t>& playable) {
                                              : "Ready to play: the others here see you and can invite you to a match.";
         row(width, title.c_str(), detail, 284.0f, 36.0f, [&] {
             const ImVec2 at = ImGui::GetCursorScreenPos();
-            ImGui::SetCursorScreenPos(ImVec2(at.x, at.y + px(7)));
-            launcher::flags::draw(SDL_GetRenderer(window_), mine < 0 ? "" : launcher::kCountryFlags[mine].code, 22.0f);
+            ImGui::SetCursorScreenPos(ImVec2(at.x, at.y + px(36 - launcher::flags::kHeight) / 2));
+            launcher::flags::draw(SDL_GetRenderer(window_), mine < 0 ? "" : launcher::kCountryFlags[mine].code);
             // (to the name's own field, further down in Online settings)
             ImGui::SetCursorScreenPos(ImVec2(at.x + px(284 - 150), at.y));
             if (ui::button("Change name", Kind::Secondary, 150.0f)) {
@@ -6131,12 +6131,12 @@ void App::room_card(float width, const std::vector<size_t>& playable) {
             }
         };
         ImGui::PushID(static_cast<int>(n));
-        layout::row_more(width, player.name.c_str(), detail.c_str(), 284.0f, 36.0f, [&] {
-            // (their flag before the buttons: 30 points wide, then 14 of room; the space kept when they have none)
+        layout::row_more(width, player.name.c_str(), detail.c_str(), 292.0f, 36.0f, [&] {
+            // (their flag before the buttons: 37 points wide, then 15 of room; the space kept when they have none)
             const ImVec2 at = ImGui::GetCursorScreenPos();
-            ImGui::SetCursorScreenPos(ImVec2(at.x, at.y + px(7)));
-            launcher::flags::draw(SDL_GetRenderer(window_), player.country, 22.0f);
-            ImGui::SetCursorScreenPos(ImVec2(at.x + px(44), at.y));
+            ImGui::SetCursorScreenPos(ImVec2(at.x, at.y + px(36 - launcher::flags::kHeight) / 2));
+            launcher::flags::draw(SDL_GetRenderer(window_), player.country);
+            ImGui::SetCursorScreenPos(ImVec2(at.x + px(52), at.y));
             const bool asked = player.asks && ask_.to == player.id;
             // (a challenge: one at a time, and not to a player away or starting a match)
             const bool free = !player.asks || (ask_.to.empty() && accepted_.from.empty() && !player.away && !player.busy);
@@ -6381,7 +6381,7 @@ void App::ui_scale_row(float width) {
             index = static_cast<int>(i);
         }
     }
-    row(width, "Text size", "", 220.0f,
+    row(width, "UI scale", "", 220.0f,
         36.0f, [&] {
             if (ui::dropdown("##ui-scale", labels, index, 220.0f)) {
                 prefs_.set("launcher", "ui_scale", kUiScales[static_cast<size_t>(index)].key);

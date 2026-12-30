@@ -1,7 +1,7 @@
 // SPDX-License-Identifier: GPL-3.0-only
 // Copyright (C) 2026 Tommy McLeroy. Part of recomp-common: https://github.com/tmcleroy/recomp-common
 // Made by tools/flags.sh from flag-icons (MIT): the countries whose flags are in launcher/flags.png, in its order
-// (48x36 each, 16 to a row). Don't change it here.
+// (160x120 each, 16 to a row). Don't change it here.
 #pragma once
 
 namespace launcher {
@@ -11,7 +11,7 @@ struct CountryFlag {
     const char* name;
 };
 
-constexpr int kFlagWidth = 48, kFlagHeight = 36, kFlagsAcross = 16, kFlagCount = 249;
+constexpr int kFlagWidth = 160, kFlagHeight = 120, kFlagsAcross = 16, kFlagCount = 249;
 
 constexpr CountryFlag kCountryFlags[kFlagCount] = {
     {"AD", "Andorra"},

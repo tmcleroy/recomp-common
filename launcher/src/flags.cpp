@@ -9,6 +9,13 @@
 #include <SDL3/SDL.h>
 #include <imgui.h>
 
+#include <algorithm>
+#include <array>
+#include <cmath>
+#include <map>
+#include <tuple>
+#include <vector>
+
 namespace launcher::flags {
 
 int find(std::string_view code) {
@@ -31,43 +38,95 @@ std::string known(std::string_view code) {
 
 namespace {
 
-// The flags' picture as a texture, made the first time one is drawn (nullptr: none to be had)
-SDL_Texture* texture(SDL_Renderer* renderer) {
-    static SDL_Texture* made = nullptr;
+// The flags' picture, read the first time one is drawn (nullptr: none to be had)
+SDL_Surface* picture() {
+    static SDL_Surface* made = nullptr;
     static bool tried = false;
-    if (!tried && renderer) {
+    if (!tried) {
         tried = true;
 #if SDL_VERSION_ATLEAST(3, 4, 0)
         const std::string_view png = blob("flags");
         SDL_Surface* surface = png.empty() ? nullptr : SDL_LoadPNG_IO(SDL_IOFromConstMem(png.data(), png.size()), true);
         if (surface) {
-            made = SDL_CreateTextureFromSurface(renderer, surface);
+            made = SDL_ConvertSurface(surface, SDL_PIXELFORMAT_RGBA32);
             SDL_DestroySurface(surface);
-            if (made) {
-                SDL_SetTextureScaleMode(made, SDL_SCALEMODE_LINEAR);
-            }
         }
 #endif
     }
     return made;
 }
 
-} // namespace
+// Light, not the numbers of a picture, is what is to be averaged: a red and a white stripe would come out too dark
+float light(int value) {
+    static const std::array<float, 256> table = [] {
+        std::array<float, 256> all{};
+        for (int i = 0; i < 256; i++) {
+            all[static_cast<size_t>(i)] = std::pow(static_cast<float>(i) / 255.0f, 2.2f);
+        }
+        return all;
+    }();
+    return table[static_cast<size_t>(value)];
+}
+
+// One flag at exactly the size it is drawn, each pixel the mean of all it covers: the renderer's own scaling looks at four
+// points only, and so loses thin stripes
+SDL_Texture* made_for(SDL_Renderer* renderer, int n, int wide, int high) {
+    static std::map<std::tuple<int, int, int>, SDL_Texture*> all;
+    SDL_Texture*& one = all[{n, wide, high}];
+    SDL_Surface* from = one ? nullptr : picture();
+    if (!from || from->w < (n % kFlagsAcross + 1) * kFlagWidth || from->h < (n / kFlagsAcross + 1) * kFlagHeight) {
+        return one;
+    }
+    const unsigned char* corner = static_cast<const unsigned char*>(from->pixels) + (n / kFlagsAcross) * kFlagHeight * from->pitch + (n % kFlagsAcross) * kFlagWidth * 4;
+    std::vector<unsigned char> pixels(static_cast<size_t>(wide) * static_cast<size_t>(high) * 4);
+    const float across = static_cast<float>(kFlagWidth) / static_cast<float>(wide), down = static_cast<float>(kFlagHeight) / static_cast<float>(high);
+    for (int y = 0; y < high; y++) {
+        const float top = static_cast<float>(y) * down, bottom = std::min(top + down, static_cast<float>(kFlagHeight));
+        for (int x = 0; x < wide; x++) {
+            const float left = static_cast<float>(x) * across, right = std::min(left + across, static_cast<float>(kFlagWidth));
+            float sum[3] = {}, whole = 0;
+            for (int v = static_cast<int>(top); static_cast<float>(v) < bottom; v++) {
+                const float tall = std::min(bottom, static_cast<float>(v + 1)) - std::max(top, static_cast<float>(v));
+                for (int h = static_cast<int>(left); static_cast<float>(h) < right; h++) {
+                    const float part = tall * (std::min(right, static_cast<float>(h + 1)) - std::max(left, static_cast<float>(h)));
+                    const unsigned char* pixel = corner + v * from->pitch + h * 4;
+                    for (int k = 0; k < 3; k++) {
+                        sum[k] += part * light(pixel[k]);
+                    }
+                    whole += part;
+                }
+            }
+            unsigned char* to = &pixels[(static_cast<size_t>(y) * static_cast<size_t>(wide) + static_cast<size_t>(x)) * 4];
+            for (int k = 0; k < 3; k++) {
+                to[k] = static_cast<unsigned char>(std::lround(255.0f * std::pow(std::min(1.0f, sum[k] / whole), 1 / 2.2f)));
+            }
+            to[3] = 255;
+        }
+    }
+    if (SDL_Surface* small = SDL_CreateSurfaceFrom(wide, high, SDL_PIXELFORMAT_RGBA32, pixels.data(), wide * 4)) {
+        one = SDL_CreateTextureFromSurface(renderer, small);
+        SDL_DestroySurface(small);
+    }
+    return one;
+}
+
+}  // namespace
 
 bool draw(SDL_Renderer* renderer, std::string_view code, float height) {
     const int n = find(code);
-    SDL_Texture* flags = n < 0 ? nullptr : texture(renderer);
-    if (!flags) {
+    if (n < 0 || !renderer) {
         return false;
     }
-    const float h = ui::px(height), w = h * kFlagWidth / kFlagHeight;
-    const float across = static_cast<float>(kFlagsAcross * kFlagWidth);
-    const float down = static_cast<float>(((kFlagCount + kFlagsAcross - 1) / kFlagsAcross) * kFlagHeight);
-    const float x = static_cast<float>((n % kFlagsAcross) * kFlagWidth), y = static_cast<float>((n / kFlagsAcross) * kFlagHeight);
-    const ImVec2 at = ImGui::GetCursorScreenPos();
+    const float h = std::max(1.0f, std::round(ui::px(height))), w = std::max(1.0f, std::round(h * kFlagWidth / kFlagHeight));
+    const ImVec2 scale = ImGui::GetIO().DisplayFramebufferScale;
+    SDL_Texture* flag = made_for(renderer, n, static_cast<int>(std::lround(w * std::max(1.0f, scale.x))), static_cast<int>(std::lround(h * std::max(1.0f, scale.y))));
+    if (!flag) {
+        return false;
+    }
+    // (on whole pixels, or it is scaled once more)
+    const ImVec2 cursor = ImGui::GetCursorScreenPos(), at(std::round(cursor.x), std::round(cursor.y));
     ImDrawList* list = ImGui::GetWindowDrawList();
-    list->AddImage(ImTextureRef(static_cast<ImTextureID>(reinterpret_cast<intptr_t>(flags))), at, ImVec2(at.x + w, at.y + h), ImVec2(x / across, y / down),
-                   ImVec2((x + kFlagWidth) / across, (y + kFlagHeight) / down));
+    list->AddImage(ImTextureRef(static_cast<ImTextureID>(reinterpret_cast<intptr_t>(flag))), at, ImVec2(at.x + w, at.y + h));
     list->AddRect(at, ImVec2(at.x + w, at.y + h), IM_COL32(0, 0, 0, 60));  // (a white flag's edge on a light page)
     ImGui::Dummy(ImVec2(w, h));
     return true;
