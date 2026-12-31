@@ -276,6 +276,20 @@ struct Target {
     bool full_screen = false;  // (the game full screen, its Display switch as it is: the Start up card's game)
 };
 
+// An App's slot as a Target, for arguments_for: its id and its game's too, which its covers are found by
+template <class Slot>
+Target target_of(const Slot& one) {
+    Target target;
+    target.about = one.about;
+    target.id = one.id;
+    target.mod_of = one.mod_of;
+    target.cover_name = one.cover_name;
+    target.file_section = one.file_section;
+    target.video_section = one.video_section;
+    target.folder = one.folder;
+    return target;
+}
+
 // A collection's game's folder, inside the collection's own (folders.h; one from before it was is moved in, once)
 std::filesystem::path collection_game_folder(const std::string& name) {
     return recomp::CollectionGameFolder(player_folder(LAUNCHER_GAME_NAME, LAUNCHER_HOME_ENV), name);
@@ -2443,11 +2457,7 @@ void App::folder_make_start(size_t which, int choice, const std::string& file) {
     folder_make_.choice = choice;
     folder_make_.folder = one.folder / std::filesystem::u8path(folder.make_folder);
     folder_make_.log = one.folder / "logs" / "make.log";
-    Target target;
-    target.about = one.about;
-    target.file_section = one.file_section;
-    target.video_section = one.video_section;
-    target.folder = one.folder;
+    Target target = target_of(one);
     std::error_code error;
     std::filesystem::create_directories(one.folder / "logs", error);
     std::filesystem::remove(folder_make_.log, error);
@@ -2844,11 +2854,7 @@ void App::play(size_t which, const std::vector<std::string>& extra, bool full_sc
     one.settings.save();
     one.values_before = recomp::FeatureValues(one.settings, one.features);
     one.own_shader_before = recomp::shaders::Chosen(one.settings);
-    Target target;
-    target.about = one.about;
-    target.file_section = one.file_section;
-    target.video_section = one.video_section;
-    target.folder = one.folder;
+    Target target = target_of(one);
     target.full_screen = full_screen;
     std::vector<std::string> arguments = arguments_for(prefs_, target);
     arguments.insert(arguments.end(), extra.begin(), extra.end());
@@ -2867,11 +2873,7 @@ void App::play(size_t which, const std::vector<std::string>& extra, bool full_sc
 // clip_argument), as it would be started
 std::vector<std::string> App::preview_arguments(size_t which, const char* argument) const {
     const Slot& one = *slots_[which];
-    Target target;
-    target.about = one.about;
-    target.file_section = one.file_section;
-    target.video_section = one.video_section;
-    target.folder = one.folder;
+    Target target = target_of(one);
     std::vector<std::string> arguments = arguments_for(prefs_, target);
     arguments.push_back(argument);
     if (!one.preview_end.empty()) {
@@ -6971,11 +6973,7 @@ void App::tool_step() {
             run.none++;
             continue;
         }
-        Target target;
-        target.about = one.about;
-        target.file_section = one.file_section;
-        target.video_section = one.video_section;
-        target.folder = one.folder;
+        Target target = target_of(one);
         std::error_code error;
         if (one.about->saves_folder) {
             std::filesystem::create_directories(one.folder / "saves", error);
