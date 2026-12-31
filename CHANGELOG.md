@@ -5,6 +5,10 @@ a minor version. A port's copy only changes when it runs `tools/sync-common.sh`.
 
 ## Unreleased
 
+- **Launcher: Input delay can be Automatic** (`Online::delay_auto`): first in the row's list and its default; no
+  `delay_argument` is passed, for a game that fits the delay to the connection. A number already chosen is kept.
+- **Launcher: Netcode, rollback or delay-based** (`Online::delay_based_argument`): the host's choice, Rollback until they
+  change it; Host and Invite pass the argument for Delay-based. Neither row changes for a port that doesn't set them.
 - **Launcher: several covers of the player's own** (a player's ask, 2026-12-30): beside `covers/<id>.png`, `<id>-2.png` to
   `<id>-9.png` are covers of the game's too, and its pane's **Cover** goes through them and then the downloaded ones. The
   player's own still comes first until another is chosen. A game with a cover of the player's own now has its others
