@@ -18,6 +18,11 @@ a minor version. A port's copy only changes when it runs `tools/sync-common.sh`.
   Start up's CRT launcher switch turns it off (`[crt] launcher=0`), Big Picture's button opens it again, and `--crt` opens it
   whatever CRT output is. A port of one game gets its picture alone. Nothing for a port to do but sync; `crt_view.h` draws
   for a port with a front of its own.
+- **CRT launcher: Picture size** (its menu): the picture's width, height and place set on the CRT itself, for a tube that hides
+  the edges. Kept in `launcher.ini` (`[crt] edges`), by the monitor's own edges. The games' CRT picture is apart from it.
+- **Launcher: a vertical game's last screen upright** (`CollectionGame::upright_turn`, new): one saved as the board sends it, for a
+  monitor on its side, was shown lying on its side on the game's tile, in Big Picture and in the CRT launcher. A port with
+  such games gives the turn that stands each up (its `rotate`).
 - **Launcher: official releases and homebrew apart** (`CollectionGame::homebrew`): a collection that has both kinds has a
   CATEGORY row in the Library's Filter & Sort (All, Official releases, Homebrew) and the same choice on the Games page,
   kept in `launcher.ini` (`[games] category`). A mod or a version counts as its game does. Nothing shows in a collection
