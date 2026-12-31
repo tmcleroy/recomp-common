@@ -60,10 +60,12 @@ Fit fit_screen(int width, int height, int turn) {
         fit.x = (width - fit.width) / 2;
         fit.y = (height - fit.height) / 2;
     }
-    // (whole screen lines for each of the picture's; the columns as near 320 as whole ones come)
-    const int columns = upended ? 240 : 320, lines = upended ? 320 : 240;
-    const int across = fit.width / std::max(1, static_cast<int>(std::lround(static_cast<double>(fit.width) / columns)));
-    const int down = fit.height / std::max(1, fit.height / lines);
+    // (whole screen lines for each of the picture's; the columns as near 320 as whole ones come, or as wide as the lines
+    // are high on a screen whose pixels are square)
+    const bool square = height > kLowLines || upended;
+    const int step = std::max(1, fit.height / (upended ? 320 : 240));
+    const int down = fit.height / step;
+    const int across = fit.width / (square ? step : std::max(1, static_cast<int>(std::lround(fit.width / 320.0))));
     const bool quarter = fit.turn % 180 != 0;
     fit.w = quarter ? down : across;
     fit.h = quarter ? across : down;
@@ -152,6 +154,18 @@ struct View::Letters {
             text.pop_back();
         }
         return text + "..";
+    }
+    // Cut before its last words, those kept: for names the same up to where they are cut ("Game II..Black Label")
+    std::string cut_middle(const std::string& text, int room) {
+        std::string end;
+        for (size_t space = text.rfind(' '); space != std::string::npos && space > 0; space = text.rfind(' ', space - 1)) {
+            const std::string words = text.substr(space + 1);
+            if (width(words) > room * 11 / 20) {
+                break;
+            }
+            end = words;
+        }
+        return end.empty() ? cut(text, room) : cut(text, room - width(end)) + end;
     }
     // In lines of at most `room`, broken at spaces; the last of `most` cut short
     std::vector<std::string> wrap(const std::string& text, int room, size_t most) {
@@ -342,7 +356,14 @@ void View::draw(const Model& model, double seconds, uint32_t* pixels, int w, int
                 box(x, row, names, kRow, look.focusFill);
                 letters.scrolled(canvas, x + 4, row + 2, names - 8, name, look.onAccent, seconds);
             } else {
-                letters.draw(canvas, x + 4, row + 2, letters.cut(name, names - 8), look.textColor);
+                std::string shown = letters.cut(name, names - 8);
+                const auto same = [&](int other) {
+                    return other >= 0 && other < total && letters.cut(Capitals(model.names[static_cast<size_t>(other)]), names - 8) == shown;
+                };
+                if (shown != name && (same(first + i - 1) || same(first + i + 1))) {
+                    shown = letters.cut_middle(name, names - 8);
+                }
+                letters.draw(canvas, x + 4, row + 2, shown, look.textColor);
             }
         }
         if (bar) {
@@ -365,7 +386,7 @@ void View::draw(const Model& model, double seconds, uint32_t* pixels, int w, int
         picture(in_left, y0, in_right - in_left, y1 - y0 - low);
         said(in_left, y1 - low + 6, in_right - in_left, 2);
     } else if (!tall) {
-        const int pane = (in_right - in_left) * 44 / 100;
+        const int pane = (in_right - in_left) * 40 / 100;
         const int px = in_right - pane;
         list(in_left, y0, px - in_left - 7, y1 - y0);
         // (a box of the picture's own shape, up to a little over half of the height: the words are under it)

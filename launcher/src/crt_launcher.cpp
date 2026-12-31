@@ -73,6 +73,9 @@ void App::open_crt_launcher() {
     big_picture_.chosen_at = SDL_GetTicks();
     crt_.menu = false;
     if (interactive_) {
+        // (a CRT's desktop may have fewer lines than the window's least)
+        SDL_GetWindowMinimumSize(window_, &crt_.least_w, &crt_.least_h);
+        SDL_SetWindowMinimumSize(window_, 0, 0);
         const int output = crt_setting("crt_output");
         const SDL_DisplayID display = recomp::sdl::ChosenDisplay(recomp::sdl::CrtScreen(crt_setting("crt_display"), output));
         if (display && display != SDL_GetDisplayForWindow(window_)) {
@@ -83,6 +86,8 @@ void App::open_crt_launcher() {
             SDL_SyncWindow(window_);
         }
         SDL_SetWindowFullscreen(window_, true);
+        const SDL_DisplayMode* mode = SDL_GetDesktopDisplayMode(display);
+        SDL_Log("CRT launcher: on %s, %dx%d", SDL_GetDisplayName(display), mode ? mode->w : 0, mode ? mode->h : 0);
     }
     ImGui::ClearActiveID();
 }
@@ -94,6 +99,9 @@ void App::crt_close() {
         crt_.texture = nullptr;
     }
     crt_.texture_w = crt_.texture_h = 0;
+    if (interactive_) {
+        SDL_SetWindowMinimumSize(window_, crt_.least_w, crt_.least_h);
+    }
 }
 
 int App::crt_turn() const {
@@ -338,6 +346,13 @@ void App::crt_frame() {
     } else {
         for (const BigPictureGame& game : games) {
             model.names.push_back(collection_ ? big_picture_name(game) : std::string(LAUNCHER_GAME_NAME));
+        }
+        // (two games of one name once their versions' words are off it: each its own whole one)
+        const std::vector<std::string> names = model.names;
+        for (size_t i = 0; i < names.size(); i++) {
+            if (std::count(names.begin(), names.end(), names[i]) > 1) {
+                model.names[i] = slots_[games[i].base]->name;
+            }
         }
         model.chosen = big_picture_place(games);
         const BigPictureGame& game = games[model.chosen];

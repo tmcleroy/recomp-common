@@ -406,7 +406,9 @@ int main(int argc, char** argv) {
         SDL_ShowSimpleMessageBox(SDL_MESSAGEBOX_ERROR, LAUNCHER_GAME_NAME, SDL_GetError(), nullptr);
         return 1;
     }
-    SDL_SetWindowMinimumSize(window, least_width, least_height);
+    if (!crt || !sized) {  // (a picture for a test of a CRT's 240 lines)
+        SDL_SetWindowMinimumSize(window, least_width, least_height);
+    }
     SDL_SetRenderVSync(renderer, 1);
     SDL_SetWindowPosition(window, SDL_WINDOWPOS_CENTERED, SDL_WINDOWPOS_CENTERED);
 

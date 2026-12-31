@@ -199,6 +199,7 @@ private:
         std::vector<uint32_t> upright, turned;
         SDL_Texture* texture = nullptr;
         int texture_w = 0, texture_h = 0;
+        int least_w = 0, least_h = 0;  // (the window's least size, as it was)
         bool menu = false;
         size_t line = 0;
         int armed = -1;  // (Restart or Shut down pressed once)
