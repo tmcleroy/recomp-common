@@ -32,6 +32,22 @@ int main() {
     CHECK(is(fit_screen(1920, 1080, 0), 240, 0, 1440, 1080, 360, 270));
     CHECK(is(fit_screen(1080, 1920, 0), 0, 240, 1080, 1440, 270, 360));
 
+    // (the edges: a monitor's seen from a picture turned on it, and back; changed until a limit)
+    const Edges monitor{1, 2, 3, 4};
+    CHECK((turned_edges(monitor, 0) == monitor) && (turned_edges(monitor, 90) == Edges{2, 3, 4, 1}));
+    for (int turn : {0, 90, 180, 270}) {
+        CHECK(turned_edges(turned_edges(monitor, turn), -turn) == monitor);
+    }
+    CHECK(turned_edges(usual_edges(320, 240), 90) == usual_edges(240, 320));
+    Edges edges;
+    CHECK(change_edges(edges, 240, 320, 1, 0, 0, 0) && (edges == Edges{0, -1, 0, -1}));
+    CHECK(change_edges(edges, 240, 320, 0, 0, 1, 2) && (edges == Edges{2, -2, -2, 0}));
+    edges = {};
+    int steps = 0;
+    while (change_edges(edges, 240, 320, 0, 0, 0, -1)) steps++;
+    CHECK(steps == 14);
+    CHECK(!change_edges(edges, 240, 320, 0, 1, 0, 0) && edges.top == -14);
+
     Picture tall, wide;
     tall.w = 240, tall.h = 320, tall.serial = 1;
     tall.pixels.assign(240 * 320, 0xFF0000FFu);
@@ -56,6 +72,8 @@ int main() {
                     model.single = kind == 3;
                     model.picture = picture;
                     model.menu_open = kind == 1;
+                    model.sizing = kind == 1 && games == 3;
+                    model.edges = games == 3 ? Edges{34, 34, 34, 34} : games == 1 ? Edges{-10, -10, -10, -10} : Edges{};
                     model.lines = {{"Screen", "Top to the right"}, {"Quit", "", true}};
                     // (guard pixels before and after: nothing is written outside; the sanitizer sees what is read)
                     const size_t count = static_cast<size_t>(size.first) * static_cast<size_t>(size.second);
@@ -66,8 +84,8 @@ int main() {
                     CHECK(pixels.front() == 0x12345678u && pixels.back() == 0x12345678u);
                     CHECK(std::all_of(pixels.begin() + 1, pixels.end() - 1, [](uint32_t p) { return p >> 24 == 0xFF; }));
                     // (the overscan's edge is black; the picture is there, once a game has one)
-                    CHECK(pixels[1] == 0xFF000000u);
-                    if (games && picture && kind == 0 && size.first >= 224) {
+                    CHECK(pixels[1] == 0xFF000000u || games == 1);
+                    if (games && games != 3 && picture && kind == 0 && size.first >= 224) {
                         CHECK(std::count(pixels.begin(), pixels.end(), 0xFF0000FFu) > 5000);
                     }
                     CHECK(view.rows() >= 1);
