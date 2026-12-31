@@ -1210,6 +1210,14 @@ inline constexpr Entry kSpanish[] = {
     {"SIDE ART: YOUR PICTURE MUST BE A PNG, JPG, GIF OR BMP", "ARTE LATERAL: TU IMAGEN DEBE SER PNG, JPG, GIF O BMP"},
     {"SIDE ART: NAME YOUR PICTURE LEFT, RIGHT OR SPLIT", "ARTE LATERAL: LLAMA A TU IMAGEN LEFT, RIGHT O SPLIT"},
     {"SIDE ART: ON SHOWS LEFT AND RIGHT, SPLIT SHOWS SPLIT", "ARTE LATERAL: ON MUESTRA LEFT Y RIGHT, SPLIT MUESTRA SPLIT"},
+    // (the CRT launcher: launcher/src/crt_launcher.cpp)
+    {"Page", "Página"},
+    {"Screen", "Pantalla"},
+    {"Full launcher", "Lanzador completo"},
+    {"CRT launcher", "Lanzador para CRT"},
+    {"With CRT output on, opens a simple 240p list of the games on the CRT.", "Con la salida CRT activada, abre una lista sencilla de los juegos a 240p en el CRT."},
+    {"No games are set up yet. Choose their files in the full launcher.", "Aún no hay juegos configurados. Elige sus archivos en el lanzador completo."},
+    {"The game stopped with an error.", "El juego se detuvo con un error."},
 };
 
 } // namespace recomp::i18n
