@@ -175,7 +175,7 @@ private:
         SDL_JoystickID pad_id = 0;     // (which)
         float scale = 0;               // (a front end's: what everything is drawn at there; 0: as the launcher's pages)
         float turned = 0;              // (a front end's: the wheel turned less than a game's worth so far)
-        Uint64 repeat_at = 0;
+        Uint64 repeat_at = 0;          // (ImGui::GetTime, in ms)
         std::map<std::filesystem::path, BigPicturePicture> pictures;
         std::map<size_t, std::pair<std::filesystem::path, Uint64>> screens;  // (a game's picture's file, and when it was looked for)
         // The live picture (Collection::preview_argument): the game's program run unseen for the game shown, once it

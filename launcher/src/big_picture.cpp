@@ -541,7 +541,7 @@ void App::big_picture_pads() {
 #endif
     }
     SDL_free(ids);
-    const Uint64 now = SDL_GetTicks();
+    const Uint64 now = static_cast<Uint64>(ImGui::GetTime() * 1000);  // (the frames' time, as a key's repeat)
     const unsigned fresh = held & ~big_picture_.held;
     unsigned step = fresh;
     if (held && !fresh && now >= big_picture_.repeat_at) {
