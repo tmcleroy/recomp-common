@@ -82,6 +82,12 @@ int main() {
                 geometry.across = 3;
                 geometry.width = -2;
                 Check(screen.SetGeometry(geometry) && Shown() == want + " 1", "made again for the CRT picture: " + Shown());
+                Check(SwitchresHeld(geometry) == geometry, "with room for it");
+                geometry = {-kCrtGeometrySteps, kCrtGeometrySteps, kCrtGeometrySteps};
+                Check(screen.SetGeometry(geometry) && Shown() == want + " 1", "made at the furthest steps: " + Shown());
+                const CrtGeometry held = SwitchresHeld(geometry);
+                Check(held.width == geometry.width && held.across > 0 && held.across < geometry.across && held.down > 0 && held.down <= geometry.down,
+                      "held where there is no room: " + std::to_string(held.across) + ", " + std::to_string(held.down));
                 Settle(window, renderer);
                 SDL_GetWindowSizeInPixels(window, &w, &h);
                 Check(!manager || (w == 2560 && h == board.lines), "the window still fills it");

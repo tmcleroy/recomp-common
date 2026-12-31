@@ -13,6 +13,9 @@ a minor version. A port's copy only changes when it runs `tools/sync-common.sh`.
   for a port with a front of its own.
 - **CRT launcher: Picture size** (its menu): the picture's width, height and place set on the CRT itself, for a tube that hides
   the edges. Kept in `launcher.ini` (`[crt] edges`), by the monitor's own edges. The games' CRT picture is apart from it.
+- **CRT picture goes further** (a player's ask): narrower and the place to 25 steps, from 10. At 25 the picture is about a fifth
+  narrower, its sync as it was; wider stays at 10. A place the mode has no room for goes back to the last step that fits,
+  where the number went on with nothing moving. A port only syncs. `crt.ini` is as before; a port with an older copy takes 10 at most.
 - **Launcher: a vertical game's last screen upright** (`CollectionGame::upright_turn`, new): one saved as the board sends it, for a
   monitor on its side, was shown lying on its side on the game's tile, in Big Picture and in the CRT launcher. A port with
   such games gives the turn that stands each up (its `rotate`).
