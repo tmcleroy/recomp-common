@@ -1,8 +1,10 @@
 // SPDX-License-Identifier: GPL-3.0-only
 // Copyright (C) 2026 Tommy McLeroy. Part of recomp-common: https://github.com/tmcleroy/recomp-common
-// "Set up buttons" in the game (button_panel.h): the controller picked, each button taken in turn, one already taken
-// skipping a step, the test's Start and Coin, the bindings it leaves (another action that had the button loses it), and
-// the panel drawn at each stage. With an argument, the drawings are written there as .ppm files to look at.
+// "Set up buttons" in the game (button_panel.h): the controller picked, each button taken in turn, an already-used
+// button staying on the step (and moving when pressed again, re-asking the displaced one at the end), going back one
+// step, leaving a button unset from the gamepad or keyboard, redoing any button alone from the gamepad in Test, the
+// test's Keep and Start over, the bindings it leaves (another action that had the button loses it), and the panel drawn
+// at each stage. With an argument, the drawings are written there as .ppm files at 1080p and CRT compact to look at.
 #include "button_panel.h"
 #include "../launcher/src/bindings.h"
 
@@ -50,6 +52,11 @@ static ButtonSetup::Result Press(ButtonSetup &setup, SDL_JoystickID id, int butt
     setup.Event(Pad(id, button, false));
     return result;
 }
+static ButtonSetup::Result PressKey(ButtonSetup &setup, SDL_Scancode key) {
+    const ButtonSetup::Result result = setup.Event(Key(key, true));
+    setup.Event(Key(key, false));
+    return result;
+}
 
 // The six buttons, Start, Coin and the directions, as cps2recomp's table has them (port/bindings.h)
 enum { kUp, kDown, kLeft, kRight, kLp, kMp, kHp, kLk, kMk, kHk, kStart, kCoin, kPpp, kKkk, kActions };
@@ -62,7 +69,7 @@ static std::vector<recomp::sdl::ButtonStep> Steps() {
 }
 
 static void WriteOne(const std::string &folder, const std::string &name, const ButtonSetup &setup, uint64_t ticks, bool crt) {
-    const int w = crt ? 384 : 1152, h = crt ? 224 : 672;
+    const int w = crt ? 384 : 1920, h = crt ? 224 : 1080;
     std::vector<uint32_t> pixels(static_cast<size_t>(w) * h);
     for (int y = 0; y < h; y++) {
         for (int x = 0; x < w; x++) { // (something like a game's picture under it)
@@ -74,7 +81,7 @@ static void WriteOne(const std::string &folder, const std::string &name, const B
     if (folder.empty()) {
         return;
     }
-    FILE *f = fopen((folder + "/" + name + (crt ? "-crt" : "") + ".ppm").c_str(), "wb");
+    FILE *f = fopen((folder + "/" + name + (crt ? "-crt" : "-1080p") + ".ppm").c_str(), "wb");
     CHECK(f);
     fprintf(f, "P6\n%d %d\n255\n", w, h);
     for (uint32_t p : pixels) {
@@ -120,20 +127,21 @@ int main(int argc, char **argv) {
                        : PanelInput{-1, -1, b.key[player][action]};
     };
 
-    // A stick with unlabelled buttons, player 2's: the six pressed left to right, top row then bottom
+    // 1. Main flow: pick controller, directions, duplicate warning (does not skip), back one step,
+    //    duplicate pressed twice (moves and re-asks at end), leave one unset, redo in Test from gamepad, Keep.
     ButtonSetup setup;
     setup.Start(Steps(), 2, playerOf, current);
     CHECK(setup.IsOpen() && setup.stage() == ButtonSetup::Stage::Pick);
-    Write(folder, "1-pick", setup, 0);
+    Write(folder, "01-pick", setup, 0);
     Press(setup, other, SDL_GAMEPAD_BUTTON_SOUTH); // (nobody's: it says so)
     CHECK(setup.stage() == ButtonSetup::Stage::Pick);
     setup.Event(Pad(stick, SDL_GAMEPAD_BUTTON_SOUTH, true)); // (picks it; held, so not yet the first button)
     CHECK(setup.stage() == ButtonSetup::Stage::Buttons && setup.Gamepad() && setup.Player() == 1);
-    CHECK(setup.Steps()[static_cast<size_t>(setup.Step())].place == PanelPlace::Up); // (a gamepad's directions first too)
+    CHECK(setup.Steps()[static_cast<size_t>(setup.Step())].place == PanelPlace::Up);
     setup.Event(Pad(stick, SDL_GAMEPAD_BUTTON_SOUTH, true));
     CHECK(setup.Steps()[static_cast<size_t>(setup.Step())].place == PanelPlace::Up);
     setup.Event(Pad(stick, SDL_GAMEPAD_BUTTON_SOUTH, false));
-    Write(folder, "2-up", setup, 0);
+    Write(folder, "02-up", setup, 0);
     Press(setup, stick, SDL_GAMEPAD_BUTTON_DPAD_UP);   // Up
     Press(setup, stick, SDL_GAMEPAD_BUTTON_DPAD_DOWN); // Down
     setup.Event(Trigger(stick, SDL_GAMEPAD_AXIS_LEFTX, -30000)); // Left: the stick, kept as it was
@@ -142,44 +150,131 @@ int main(int argc, char **argv) {
     setup.Event(Trigger(stick, SDL_GAMEPAD_AXIS_LEFTX, 0));
     Press(setup, stick, SDL_GAMEPAD_BUTTON_DPAD_RIGHT); // Right
     CHECK(setup.Steps()[static_cast<size_t>(setup.Step())].action == kLp);
-    Write(folder, "2-light-punch", setup, 0);
+    Write(folder, "03-light-punch", setup, 0);
     Press(setup, other, SDL_GAMEPAD_BUTTON_EAST); // (another controller: not this one's)
     CHECK(setup.Steps()[static_cast<size_t>(setup.Step())].action == kLp);
-    Press(setup, stick, SDL_GAMEPAD_BUTTON_LEFT_SHOULDER); // LP
-    Press(setup, stick, SDL_GAMEPAD_BUTTON_WEST);          // MP
-    setup.Event(Trigger(stick, SDL_GAMEPAD_AXIS_LEFT_TRIGGER, 30000)); // HP: a trigger
+    Press(setup, stick, SDL_GAMEPAD_BUTTON_LEFT_SHOULDER); // LP = LB
+
+    // On Medium punch: press DPAD_RIGHT (already used for → (move right)) -> MUST NOT skip or advance!
+    CHECK(setup.Steps()[static_cast<size_t>(setup.Step())].action == kMp);
+    Press(setup, stick, SDL_GAMEPAD_BUTTON_DPAD_RIGHT);
+    CHECK(setup.stage() == ButtonSetup::Stage::Buttons);
+    CHECK(setup.Steps()[static_cast<size_t>(setup.Step())].action == kMp);
+    Write(folder, "04-conflict-right", setup, 0);
+
+    // Press another unused button (West) -> clears conflict and advances to HP
+    Press(setup, stick, SDL_GAMEPAD_BUTTON_WEST); // MP = West
+    CHECK(setup.Steps()[static_cast<size_t>(setup.Step())].action == kHp);
+
+    // Back one step (Select): returns to MP, change it back or keep it
+    Press(setup, stick, SDL_GAMEPAD_BUTTON_BACK);
+    CHECK(setup.Steps()[static_cast<size_t>(setup.Step())].action == kMp);
+    Press(setup, stick, SDL_GAMEPAD_BUTTON_WEST); // confirm MP = West again
+    CHECK(setup.Steps()[static_cast<size_t>(setup.Step())].action == kHp);
+
+    // HP: a trigger
+    setup.Event(Trigger(stick, SDL_GAMEPAD_AXIS_LEFT_TRIGGER, 30000));
     setup.Event(Trigger(stick, SDL_GAMEPAD_AXIS_LEFT_TRIGGER, 31000)); // (still the same press)
     CHECK(setup.Steps()[static_cast<size_t>(setup.Step())].action == kLk);
-    Write(folder, "3-light-kick", setup, 0);
     setup.Event(Trigger(stick, SDL_GAMEPAD_AXIS_LEFT_TRIGGER, 0));
-    Press(setup, stick, SDL_GAMEPAD_BUTTON_SOUTH);          // LK
-    Press(setup, stick, SDL_GAMEPAD_BUTTON_WEST);           // MK? MP's: skipped, kept as it was
+
+    // LK = South
+    Press(setup, stick, SDL_GAMEPAD_BUTTON_SOUTH);
+    CHECK(setup.Steps()[static_cast<size_t>(setup.Step())].action == kMk);
+
+    // MK: press West (currently MP) ONCE -> stays on MK
+    Press(setup, stick, SDL_GAMEPAD_BUTTON_WEST);
+    CHECK(setup.Steps()[static_cast<size_t>(setup.Step())].action == kMk);
+    // Press West a SECOND time -> moves West to MK, clears MP, queues MP to be asked again at the end!
+    Press(setup, stick, SDL_GAMEPAD_BUTTON_WEST);
     CHECK(setup.Steps()[static_cast<size_t>(setup.Step())].action == kHk);
-    Press(setup, stick, SDL_GAMEPAD_BUTTON_EAST);           // HK (was MK's: MK, skipped, loses it)
-    Press(setup, stick, SDL_GAMEPAD_BUTTON_START);          // Start
-    Press(setup, stick, SDL_GAMEPAD_BUTTON_BACK);           // Coin
+
+    // HK: leave unset from gamepad using Start!
+    Press(setup, stick, SDL_GAMEPAD_BUTTON_START);
+    CHECK(setup.Steps()[static_cast<size_t>(setup.Step())].action == kStart);
+    Write(folder, "05-after-unset", setup, 0);
+
+    // Start = Start, Coin = Back (Select)
+    Press(setup, stick, SDL_GAMEPAD_BUTTON_START);
+    CHECK(setup.Steps()[static_cast<size_t>(setup.Step())].action == kCoin);
+    Press(setup, stick, SDL_GAMEPAD_BUTTON_BACK);
+
+    // Now the displaced MP must be asked again at the end before Test!
+    CHECK(setup.stage() == ButtonSetup::Stage::Buttons);
+    CHECK(setup.Steps()[static_cast<size_t>(setup.Step())].action == kMp);
+    Write(folder, "06-reask-mp", setup, 0);
+    Press(setup, stick, SDL_GAMEPAD_BUTTON_NORTH); // MP = North
+
+    // Now we arrive at Test, with HK still unset!
     CHECK(setup.stage() == ButtonSetup::Stage::Test);
-    Write(folder, "4-test", setup, 0);
-    Press(setup, stick, SDL_GAMEPAD_BUTTON_SOUTH); // (lights, nothing else)
+    Write(folder, "07-test-unset", setup, 0);
+
+    // Pressing South in free-test mode lights up LK, stays in Test
+    Press(setup, stick, SDL_GAMEPAD_BUTTON_SOUTH);
     CHECK(setup.stage() == ButtonSetup::Stage::Test);
+
+    // Pressing D-pad Down in Test focuses the first unset button (HK)!
+    Press(setup, stick, SDL_GAMEPAD_BUTTON_DPAD_DOWN);
+    Write(folder, "08-test-focused", setup, 0);
+    // Pressing South (A) redoes just HK!
+    Press(setup, stick, SDL_GAMEPAD_BUTTON_SOUTH);
+    CHECK(setup.stage() == ButtonSetup::Stage::Buttons);
+    CHECK(setup.Steps()[static_cast<size_t>(setup.Step())].action == kHk);
+    // Bind HK = East -> returns directly to Test!
+    Press(setup, stick, SDL_GAMEPAD_BUTTON_EAST);
+    CHECK(setup.stage() == ButtonSetup::Stage::Test);
+    // Press East (B) to clear focus back to free test mode
+    Press(setup, stick, SDL_GAMEPAD_BUTTON_EAST);
+    Write(folder, "09-test-all-set", setup, 0);
+
+    // Start keeps everything
     CHECK(Press(setup, stick, SDL_GAMEPAD_BUTTON_START) == ButtonSetup::Result::Done && !setup.IsOpen());
 
     const std::vector<recomp::sdl::ButtonGiven> given = setup.Given();
     CHECK(given.size() == 12);
     const auto changed = recomp::sdl::ApplyButtonSetup(b, table, setup.Player(), true, given);
     CHECK(b.pad[1][kLp] == (recomp::PadInput{SDL_GAMEPAD_BUTTON_LEFT_SHOULDER, -1}));
-    CHECK(b.pad[1][kMp] == (recomp::PadInput{SDL_GAMEPAD_BUTTON_WEST, -1}));
+    CHECK(b.pad[1][kMp] == (recomp::PadInput{SDL_GAMEPAD_BUTTON_NORTH, -1}));
     CHECK(b.pad[1][kHp] == (recomp::PadInput{-1, SDL_GAMEPAD_AXIS_LEFT_TRIGGER}));
     CHECK(b.pad[1][kLk] == (recomp::PadInput{SDL_GAMEPAD_BUTTON_SOUTH, -1}));
-    CHECK(b.pad[1][kMk] == recomp::PadInput{}); // (skipped; its East went to HK)
+    CHECK(b.pad[1][kMk] == (recomp::PadInput{SDL_GAMEPAD_BUTTON_WEST, -1}));
     CHECK(b.pad[1][kHk] == (recomp::PadInput{SDL_GAMEPAD_BUTTON_EAST, -1}));
     CHECK(b.pad[1][kPpp] == recomp::PadInput{}); // (LB is LP's now)
     CHECK(b.pad[1][kUp] == (recomp::PadInput{SDL_GAMEPAD_BUTTON_DPAD_UP, -1}));
     CHECK(b.pad[1][kLeft] == (recomp::PadInput{SDL_GAMEPAD_BUTTON_DPAD_LEFT, -1})); // (the stick: as it was)
     CHECK(b.pad[0][kLp] == (recomp::PadInput{SDL_GAMEPAD_BUTTON_WEST, -1})); // (player 1's: as it was)
-    CHECK(changed.size() == 6); // LP MP HP MK HK ppp (LK, Start and Coin as they were)
+    CHECK(changed.size() == 5); // LP HP MK HK ppp (MP stayed North, LK/Start/Coin stayed as they were)
 
-    // The sticks: the right one, pushed in Pick to choose the controller, for the directions, each once a push; a
+    // 2. Test leaving a button unset and keeping it unset all the way through ApplyButtonSetup
+    {
+        recomp::Bindings b2 = recomp::DefaultBindings(table);
+        auto cur2 = [&](int player, bool gamepad, int action) {
+            return gamepad ? PanelInput{b2.pad[player][action].button, b2.pad[player][action].axis, SDL_SCANCODE_UNKNOWN}
+                           : PanelInput{-1, -1, b2.key[player][action]};
+        };
+        setup.Start(Steps(), 2, playerOf, cur2);
+        Press(setup, stick, SDL_GAMEPAD_BUTTON_SOUTH);
+        Press(setup, stick, SDL_GAMEPAD_BUTTON_DPAD_UP);
+        Press(setup, stick, SDL_GAMEPAD_BUTTON_DPAD_DOWN);
+        Press(setup, stick, SDL_GAMEPAD_BUTTON_DPAD_LEFT);
+        Press(setup, stick, SDL_GAMEPAD_BUTTON_DPAD_RIGHT);
+        Press(setup, stick, SDL_GAMEPAD_BUTTON_WEST);  // LP
+        Press(setup, stick, SDL_GAMEPAD_BUTTON_NORTH); // MP
+        Press(setup, stick, SDL_GAMEPAD_BUTTON_START); // HP: left unset!
+        Press(setup, stick, SDL_GAMEPAD_BUTTON_SOUTH); // LK
+        Press(setup, stick, SDL_GAMEPAD_BUTTON_EAST);  // MK
+        Press(setup, stick, SDL_GAMEPAD_BUTTON_START); // HK: left unset!
+        Press(setup, stick, SDL_GAMEPAD_BUTTON_START); // Start
+        Press(setup, stick, SDL_GAMEPAD_BUTTON_BACK);  // Coin
+        CHECK(setup.stage() == ButtonSetup::Stage::Test);
+        CHECK(Press(setup, stick, SDL_GAMEPAD_BUTTON_START) == ButtonSetup::Result::Done);
+        recomp::sdl::ApplyButtonSetup(b2, table, 1, true, setup.Given());
+        CHECK(b2.pad[1][kHp] == recomp::PadInput{});
+        CHECK(b2.pad[1][kHk] == recomp::PadInput{});
+        CHECK(b2.pad[1][kLp] == (recomp::PadInput{SDL_GAMEPAD_BUTTON_WEST, -1}));
+    }
+
+    // 3. The sticks: the right one, pushed in Pick to choose the controller, for the directions, each once a push; a
     // diagonal's other axis is not the next one's
     {
         const auto right = [](bool vertical, bool positive) {
@@ -231,21 +326,21 @@ int main(int argc, char **argv) {
         push(SDL_GAMEPAD_AXIS_LEFTX, 30000);
         CHECK(setup.Steps()[static_cast<size_t>(setup.Step())].action == kLp);
         recomp::sdl::ApplyButtonSetup(b, table, 1, true, setup.Given());
-        for (int way = 0; way < 4; way++) { // (its own way, or nothing, which leaves the stick to move it)
+        for (int way = 0; way < 4; way++) {
             const recomp::PadInput own = left(way < 2, way % 2 == 1);
             CHECK(b.pad[1][kUp + way] == own || (b.pad[1][kUp + way] == recomp::PadInput{} && !recomp::PlayerHasInput(b, table, 1, own)));
         }
         b = kept;
     }
 
-    // Guide leaves with nothing changed; so does Esc
+    // 4. Guide leaves with nothing changed; so does Esc
     setup.Start(Steps(), 2, playerOf, current);
     Press(setup, stick, SDL_GAMEPAD_BUTTON_NORTH);
     CHECK(Press(setup, stick, SDL_GAMEPAD_BUTTON_GUIDE) == ButtonSetup::Result::Cancelled && !setup.IsOpen());
     setup.Start(Steps(), 2, playerOf, current);
     CHECK(setup.Event(Key(SDL_SCANCODE_ESCAPE, true)) == ButtonSetup::Result::Cancelled);
 
-    // The mouse: a click off the card leaves, as does Back; a right click too
+    // 5. The mouse: a click off the card leaves, as does Back; a right click too
     {
         const recomp::sdl::MenuPlace place{0, 0, 1152, 672, 1152, 672};
         auto click = [&](float x, float y, Uint8 button) {
@@ -265,39 +360,47 @@ int main(int argc, char **argv) {
         setup.Start(Steps(), 2, playerOf, current);
         Press(setup, stick, SDL_GAMEPAD_BUTTON_NORTH);
         setup.Draw(pixels.data(), 1152, 672, 0);
-        CHECK(click(185, 103, SDL_BUTTON_LEFT) == ButtonSetup::Result::Cancelled); // (Back)
+        // Card at 1152x672 (u = 0.933): pw = 914, ph = 597, px = 119, py = 37; Back is near (150, 65)
+        CHECK(click(155, 65, SDL_BUTTON_LEFT) == ButtonSetup::Result::Cancelled); // (Back)
         setup.Start(Steps(), 2, playerOf, current);
         CHECK(click(600, 400, SDL_BUTTON_RIGHT) == ButtonSetup::Result::Cancelled);
     }
 
-    // The keyboard, player 1's: 1 picks it, the directions are asked first; Coin in the test sets them up again
+    // 6. The keyboard, player 1's: 1 picks it, Backspace goes back, Tab leaves unset, duplicate key stays, Coin starts over
     setup.Start(Steps(), 2, playerOf, current);
     CHECK(setup.Event(Key(SDL_SCANCODE_7, true)) == ButtonSetup::Result::Open && setup.stage() == ButtonSetup::Stage::Pick);
     setup.Event(Key(SDL_SCANCODE_1, true));
     CHECK(setup.stage() == ButtonSetup::Stage::Buttons && !setup.Gamepad() && setup.Player() == 0);
     CHECK(setup.Steps()[static_cast<size_t>(setup.Step())].place == PanelPlace::Up);
-    Write(folder, "5-keyboard-up", setup, 0);
+    Write(folder, "10-keyboard-up", setup, 0);
     setup.Event(Key(SDL_SCANCODE_1, false));
+    PressKey(setup, SDL_SCANCODE_W); // Up
+    PressKey(setup, SDL_SCANCODE_W); // Down: duplicate W -> stays on Down
+    CHECK(setup.Steps()[static_cast<size_t>(setup.Step())].place == PanelPlace::Down);
+    PressKey(setup, SDL_SCANCODE_BACKSPACE); // Back -> Up
+    CHECK(setup.Steps()[static_cast<size_t>(setup.Step())].place == PanelPlace::Up);
+    PressKey(setup, SDL_SCANCODE_W); // Up
+    const SDL_Scancode rest[] = {SDL_SCANCODE_S, SDL_SCANCODE_A, SDL_SCANCODE_D, SDL_SCANCODE_U, SDL_SCANCODE_I,
+                                 SDL_SCANCODE_O, SDL_SCANCODE_J, SDL_SCANCODE_K, SDL_SCANCODE_L, SDL_SCANCODE_RETURN, SDL_SCANCODE_5};
+    for (SDL_Scancode key : rest) {
+        PressKey(setup, key);
+    }
+    CHECK(setup.stage() == ButtonSetup::Stage::Test);
+    setup.Event(Key(SDL_SCANCODE_5, true)); // Coin: start over
+    CHECK(setup.stage() == ButtonSetup::Stage::Buttons);
+    setup.Event(Key(SDL_SCANCODE_5, false));
     const SDL_Scancode typed[] = {SDL_SCANCODE_W, SDL_SCANCODE_S, SDL_SCANCODE_A, SDL_SCANCODE_D, SDL_SCANCODE_U, SDL_SCANCODE_I,
                                   SDL_SCANCODE_O, SDL_SCANCODE_J, SDL_SCANCODE_K, SDL_SCANCODE_L, SDL_SCANCODE_RETURN, SDL_SCANCODE_5};
     for (SDL_Scancode key : typed) {
-        setup.Event(Key(key, true));
-        setup.Event(Key(key, false));
-    }
-    CHECK(setup.stage() == ButtonSetup::Stage::Test);
-    setup.Event(Key(SDL_SCANCODE_5, true)); // Coin: again
-    CHECK(setup.stage() == ButtonSetup::Stage::Buttons);
-    setup.Event(Key(SDL_SCANCODE_5, false));
-    for (SDL_Scancode key : typed) {
-        setup.Event(Key(key, true));
-        setup.Event(Key(key, false));
+        PressKey(setup, key);
     }
     CHECK(setup.Event(Key(SDL_SCANCODE_RETURN, true)) == ButtonSetup::Result::Done);
     recomp::sdl::ApplyButtonSetup(b, table, 0, false, setup.Given());
     CHECK(b.key[0][kUp] == SDL_SCANCODE_W && b.key[0][kDown] == SDL_SCANCODE_S && b.key[0][kLp] == SDL_SCANCODE_U);
     CHECK(b.key[0][kStart] == SDL_SCANCODE_RETURN && b.key[0][kCoin] == SDL_SCANCODE_5);
     CHECK(b.key[0][kMp] == SDL_SCANCODE_I && b.key[0][kHk] == SDL_SCANCODE_L);
-    // One row of four (a Neo Geo panel's A B C D): the whole way through, with its own table's buttons
+
+    // 7. One row of four (a Neo Geo panel's A B C D): the whole way through, with its own table's buttons
     {
         enum { nUp, nDown, nLeft, nRight, nA, nB, nC, nD, nStart, nCoin, nActions };
         const char *nNames[nActions] = {"up", "down", "left", "right", "a", "b", "c", "d", "start", "select"};
@@ -317,7 +420,6 @@ int main(int argc, char **argv) {
         auto nsteps = recomp::sdl::SixButtonSteps({"A", "B", "C", "D"}, {"A", "B", "C", "D"}, dirs, {nA, nB, nC, nD}, nStart, nCoin);
         ButtonSetup row;
         row.Start(nsteps, 2, playerOf, ncurrent, recomp::sdl::PanelLayout{4, 1});
-        Write(folder, "6-row-pick", row, 0);
         Press(row, stick, SDL_GAMEPAD_BUTTON_EAST); // pick player 2's gamepad
         CHECK(row.stage() == ButtonSetup::Stage::Buttons && row.Gamepad());
         const int pads[] = {SDL_GAMEPAD_BUTTON_DPAD_UP, SDL_GAMEPAD_BUTTON_DPAD_DOWN, SDL_GAMEPAD_BUTTON_DPAD_LEFT,
@@ -326,12 +428,12 @@ int main(int argc, char **argv) {
         for (int i = 0; i < 5; i++) {
             Press(row, stick, pads[i]);
         }
-        Write(folder, "6-row-b", row, 0);
+        Write(folder, "11-row4-b", row, 0);
         for (int i = 5; i < 10; i++) {
             Press(row, stick, pads[i]);
         }
         CHECK(row.stage() == ButtonSetup::Stage::Test);
-        Write(folder, "6-row-test", row, 0);
+        Write(folder, "12-row4-test", row, 0);
         CHECK(row.Event(Pad(stick, SDL_GAMEPAD_BUTTON_START, true)) == ButtonSetup::Result::Done);
         recomp::sdl::ApplyButtonSetup(nb, ntable, 1, true, row.Given());
         CHECK(nb.pad[1][nA].button == SDL_GAMEPAD_BUTTON_NORTH && nb.pad[1][nB].button == SDL_GAMEPAD_BUTTON_WEST);

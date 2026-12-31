@@ -14,13 +14,15 @@
 //   Pick     "Press any button on the controller to set up": the gamepad pressed is the player's whose gamepad it is
 //            (the port's playerOf); a keyboard's 1 to 4 sets up that player's keys
 //   Buttons  each of the port's steps in turn, its button lit on the panel; any button, trigger or stick (a key) is taken for
-//            it. One already taken in this setup skips the step (it stays as it was, unless that was the button now
-//            taken). The directions first (a gamepad's d-pad, buttons or right stick; its left stick moves with
-//            nothing set, so pushed the way asked for it keeps that direction as it was).
-//   Test     the panel lights what is pressed, the lever too: Start keeps it all, Coin sets them up again
+//            it. One already taken in this setup stays on the step and says which action uses it (directions marked with
+//            arrows); pressing it a second time moves it here and queues the displaced action to be asked again at the end.
+//            Start (gamepad, on non-Start steps) or Tab/Delete (keyboard) leaves a button unset; Select (gamepad, on
+//            non-Coin steps) or Backspace (keyboard) goes back one step.
+//   Test     the panel lights what is pressed, the lever too; empty/unset buttons stand out. D-pad/stick/arrows pick any
+//            button (or Keep / Start over) to redo it alone from the gamepad or keyboard; Start keeps, Coin starts over.
 //
 // Esc, a gamepad's Guide button, or its Start and Select together leave at any time with nothing changed, as does the
-// mouse's right button, a click off the card or on Back; Keep and Again are Start's and Coin's; a key clicked sets
+// mouse's right button, a click off the card or on Back; Keep and Start over are Start's and Coin's; a key clicked sets
 // that one alone. The port opens it from a menu command,
 // gives it every event while it is open (none go to the game, which doesn't run), draws it over the game's picture
 // each frame and, on Done, puts Given() into its bindings (ApplyButtonSetup) and settings.ini. Header only, SDL 3.
@@ -38,6 +40,7 @@
 #include <cmath>
 #include <cstdint>
 #include <functional>
+#include <limits>
 #include <string>
 #include <vector>
 
@@ -100,11 +103,19 @@ public:
         m_open = true;
         m_stage = Stage::Pick;
         m_note.clear();
+        m_noteIsWarning = false;
         m_held = PanelInput();
         m_sticks.Begin();
         m_pad = 0;
         m_player = 0;
         m_gamepad = false;
+        m_step = 0;
+        m_queue.clear();
+        m_queuePos = 0;
+        m_single = false;
+        m_conflictOwner = -1;
+        m_conflictInput = PanelInput();
+        m_testFocus = -1;
     }
     bool IsOpen() const { return m_open; }
     Stage stage() const { return m_stage; }
@@ -114,7 +125,7 @@ public:
     // The step being asked for (Buttons), its place in the steps
     int Step() const { return m_step; }
     const std::vector<ButtonStep> &Steps() const { return m_steps; }
-    // What the steps' actions are now (those this setup didn't reach or skipped: as they were)
+    // What the steps' actions are now (those this setup didn't reach: as they were; left unset: empty)
     std::vector<ButtonGiven> Given() const {
         std::vector<ButtonGiven> given;
         for (size_t i = 0; i < m_steps.size(); i++) {
@@ -236,6 +247,193 @@ private:
     static bool Way(PanelPlace place) {
         return place == PanelPlace::Up || place == PanelPlace::Down || place == PanelPlace::Left || place == PanelPlace::Right;
     }
+    // Clear, unambiguous name for a step: directions always show an arrow so "Right" is never misread as "correct"
+    static std::string StepDisplayName(const ButtonStep &step) {
+        switch (step.place) {
+        case PanelPlace::Up: return i18n::Tr("↑ (move up)");
+        case PanelPlace::Down: return i18n::Tr("↓ (move down)");
+        case PanelPlace::Left: return i18n::Tr("← (move left)");
+        case PanelPlace::Right: return i18n::Tr("→ (move right)");
+        default: return i18n::Tr(step.title);
+        }
+    }
+    // Short label for what an input is bound to, for showing inside each panel button
+    static std::string ShortInputName(const PanelInput &in) {
+        if (in.key != SDL_SCANCODE_UNKNOWN) {
+            const char *name = SDL_GetScancodeName(in.key);
+            return name ? name : "";
+        }
+        if (in.button >= 0) {
+            switch (static_cast<SDL_GamepadButton>(in.button)) {
+            case SDL_GAMEPAD_BUTTON_SOUTH: return "A";
+            case SDL_GAMEPAD_BUTTON_EAST: return "B";
+            case SDL_GAMEPAD_BUTTON_WEST: return "X";
+            case SDL_GAMEPAD_BUTTON_NORTH: return "Y";
+            case SDL_GAMEPAD_BUTTON_BACK: return "Select";
+            case SDL_GAMEPAD_BUTTON_GUIDE: return "Guide";
+            case SDL_GAMEPAD_BUTTON_START: return "Start";
+            case SDL_GAMEPAD_BUTTON_LEFT_STICK: return "L3";
+            case SDL_GAMEPAD_BUTTON_RIGHT_STICK: return "R3";
+            case SDL_GAMEPAD_BUTTON_LEFT_SHOULDER: return "LB";
+            case SDL_GAMEPAD_BUTTON_RIGHT_SHOULDER: return "RB";
+            case SDL_GAMEPAD_BUTTON_DPAD_UP: return "D↑";
+            case SDL_GAMEPAD_BUTTON_DPAD_DOWN: return "D↓";
+            case SDL_GAMEPAD_BUTTON_DPAD_LEFT: return "D←";
+            case SDL_GAMEPAD_BUTTON_DPAD_RIGHT: return "D→";
+            case SDL_GAMEPAD_BUTTON_MISC1: return "Misc";
+            case SDL_GAMEPAD_BUTTON_RIGHT_PADDLE1: return "P1";
+            case SDL_GAMEPAD_BUTTON_LEFT_PADDLE1: return "P2";
+            case SDL_GAMEPAD_BUTTON_RIGHT_PADDLE2: return "P3";
+            case SDL_GAMEPAD_BUTTON_LEFT_PADDLE2: return "P4";
+            case SDL_GAMEPAD_BUTTON_TOUCHPAD: return "Pad";
+            default: {
+                const char *s = SDL_GetGamepadStringForButton(static_cast<SDL_GamepadButton>(in.button));
+                return s ? s : "";
+            }
+            }
+        }
+        if (in.axis >= 0) {
+            if (in.axis == SDL_GAMEPAD_AXIS_LEFT_TRIGGER) {
+                return "LT";
+            }
+            if (in.axis == SDL_GAMEPAD_AXIS_RIGHT_TRIGGER) {
+                return "RT";
+            }
+            if (IsStickInput(in.axis)) {
+                static const char *const kStickShort[] = {"L←", "L→", "L↑", "L↓", "R←", "R→", "R↑", "R↓"};
+                return kStickShort[in.axis - kStickInputs];
+            }
+        }
+        return "";
+    }
+    int TestItemCount() const { return static_cast<int>(m_steps.size()) + 2; } // steps, then Start over, then Keep
+    int TestAgainIdx() const { return static_cast<int>(m_steps.size()); }
+    int TestKeepIdx() const { return static_cast<int>(m_steps.size()) + 1; }
+    // Logical 2D position of each Test item (independent of screen size, so gamepad navigation works before Draw)
+    void TestItemPos(int idx, float &x, float &y) const {
+        const int n = static_cast<int>(m_steps.size());
+        if (idx == n) { // Start over
+            x = 2.0f;
+            y = 4.0f;
+            return;
+        }
+        if (idx == n + 1) { // Keep
+            x = 4.5f;
+            y = 4.0f;
+            return;
+        }
+        const ButtonStep &s = m_steps[static_cast<size_t>(idx)];
+        const int cols = m_layout.columns, rows = m_layout.rows;
+        switch (s.place) {
+        case PanelPlace::Up: x = 1.0f; y = 0.0f; return;
+        case PanelPlace::Left: x = 0.0f; y = 1.0f; return;
+        case PanelPlace::Right: x = 2.0f; y = 1.0f; return;
+        case PanelPlace::Down: x = 1.0f; y = 2.0f; return;
+        case PanelPlace::Button: {
+            const float rowOff = (2.0f - static_cast<float>(rows - 1)) * 0.5f;
+            x = 3.5f + static_cast<float>(s.slot % cols);
+            y = rowOff + static_cast<float>(s.slot / cols);
+            return;
+        }
+        case PanelPlace::Coin: x = 2.0f; y = 3.0f; return;
+        case PanelPlace::Start: x = 4.5f; y = 3.0f; return;
+        }
+        x = 0.0f;
+        y = 0.0f;
+    }
+    int FirstUnsetStep() const {
+        for (size_t i = 0; i < m_steps.size(); i++) {
+            if (!m_now[i].Any()) {
+                return static_cast<int>(i);
+            }
+        }
+        return -1;
+    }
+    int UnsetCount() const {
+        int count = 0;
+        for (size_t i = 0; i < m_steps.size(); i++) {
+            if (!m_now[i].Any()) {
+                count++;
+            }
+        }
+        return count;
+    }
+    void MoveTestFocus(int dx, int dy) {
+        const int total = TestItemCount();
+        if (total <= 0) {
+            return;
+        }
+        if (m_testFocus < 0 || m_testFocus >= total) {
+            const int unset = FirstUnsetStep();
+            m_testFocus = unset >= 0 ? unset : (m_steps.empty() ? TestKeepIdx() : 0);
+            return;
+        }
+        float cx = 0, cy = 0;
+        TestItemPos(m_testFocus, cx, cy);
+        int best = -1;
+        float bestScore = std::numeric_limits<float>::max();
+        for (int i = 0; i < total; i++) {
+            if (i == m_testFocus) {
+                continue;
+            }
+            float ix = 0, iy = 0;
+            TestItemPos(i, ix, iy);
+            const float ox = ix - cx, oy = iy - cy;
+            const float primary = dx != 0 ? ox * static_cast<float>(dx) : oy * static_cast<float>(dy);
+            const float cross = dx != 0 ? std::abs(oy) : std::abs(ox);
+            if (primary <= 0.05f) {
+                continue;
+            }
+            const float score = primary + cross * 2.2f;
+            if (score < bestScore) {
+                bestScore = score;
+                best = i;
+            }
+        }
+        if (best >= 0) {
+            m_testFocus = best;
+        }
+    }
+    void BeginSingle(int step, const PanelInput &held) {
+        m_stage = Stage::Buttons;
+        m_queue = {step};
+        m_queuePos = 0;
+        m_step = step;
+        m_single = true;
+        m_held = held;
+        m_conflictOwner = -1;
+        m_conflictInput = PanelInput();
+        m_note.clear();
+        m_noteIsWarning = false;
+    }
+    void ClearConflict() {
+        m_conflictOwner = -1;
+        m_conflictInput = PanelInput();
+    }
+    void PrevStep() {
+        ClearConflict();
+        m_note.clear();
+        m_noteIsWarning = false;
+        if (m_queuePos > 0) {
+            m_queuePos--;
+            m_step = m_queue[static_cast<size_t>(m_queuePos)];
+        } else if (m_single) {
+            m_single = false;
+            m_stage = Stage::Test;
+        }
+    }
+    void SkipStep() {
+        if (!Asked(m_step)) {
+            return;
+        }
+        ClearConflict();
+        m_now[static_cast<size_t>(m_step)] = PanelInput();
+        m_taken[static_cast<size_t>(m_step)] = false;
+        m_skipped[static_cast<size_t>(m_step)] = true;
+        m_note = i18n::TrFormat("Left {} unset.", {StepDisplayName(m_steps[static_cast<size_t>(m_step)])});
+        m_noteIsWarning = false;
+        Next();
+    }
     // A stick pushed one way (StickPushes: once a push). It picks its controller and is taken for a step as a button is,
     // but for the left stick the way asked for: that moves it already (bindings.h), so the direction is left as it was
     // and goes on. One of the left stick's ways given to something else is taken for it like any other.
@@ -248,6 +446,26 @@ private:
             return result;
         }
         if (m_stage == Stage::Test) {
+            if (!Ours(input, from)) {
+                return Result::Open;
+            }
+            const PanelPlace dir = LeftStickPlace(way);
+            if (dir == PanelPlace::Up) {
+                MoveTestFocus(0, -1);
+                return Result::Open;
+            }
+            if (dir == PanelPlace::Down) {
+                MoveTestFocus(0, 1);
+                return Result::Open;
+            }
+            if (dir == PanelPlace::Left) {
+                MoveTestFocus(-1, 0);
+                return Result::Open;
+            }
+            if (dir == PanelPlace::Right) {
+                MoveTestFocus(1, 0);
+                return Result::Open;
+            }
             return Try(input, from);
         }
         if (!Ours(input, from) || !Asked(m_step)) {
@@ -255,7 +473,9 @@ private:
         }
         const ButtonStep &step = m_steps[static_cast<size_t>(m_step)];
         if (step.place == LeftStickPlace(way) && std::find(m_now.begin(), m_now.end(), input) == m_now.end()) {
-            m_note = i18n::TrFormat("{}: the stick always moves it, so it is kept as it was.", {i18n::Tr(step.title)});
+            ClearConflict();
+            m_note = i18n::TrFormat("{}: the stick always moves it, so it is kept as it was.", {StepDisplayName(step)});
+            m_noteIsWarning = false;
             Next();
             return Result::Open;
         }
@@ -271,8 +491,8 @@ private:
                : way == StickInput(SDL_GAMEPAD_AXIS_LEFTY, true)  ? PanelPlace::Down
                                                                   : PanelPlace::Button;
     }
-    // The mouse: a left click on Back (or off the card) leaves, on Keep or Again does what Start or Coin does, on a key
-    // sets that one alone; a right click leaves
+    // The mouse: a left click on Back (or off the card) leaves, on Keep or Start over does what Start or Coin does,
+    // on Previous/Leave unset steps back or leaves unset, on a key sets that one alone; a right click leaves
     Result Mouse(const SDL_Event &ev, SDL_Window *window, const MenuPlace *place) {
         if (!place || place->w <= 0 || place->h <= 0) {
             return Result::Open;
@@ -305,13 +525,19 @@ private:
         case HitKind::Back: return Close(Result::Cancelled);
         case HitKind::Keep: return Close(Result::Done);
         case HitKind::Again: Again(); return Result::Open;
+        case HitKind::Prev:
+            if (m_stage == Stage::Buttons) {
+                PrevStep();
+            }
+            return Result::Open;
+        case HitKind::Skip:
+            if (m_stage == Stage::Buttons) {
+                SkipStep();
+            }
+            return Result::Open;
         case HitKind::Key:
             if (m_stage != Stage::Pick && Asked(hit->step)) {
-                m_stage = Stage::Buttons;
-                m_step = hit->step;
-                m_single = true;
-                m_held = PanelInput();
-                m_note.clear();
+                BeginSingle(hit->step, PanelInput());
             }
             return Result::Open;
         }
@@ -336,23 +562,34 @@ private:
         }
         m_was = m_now;
         m_taken.assign(m_steps.size(), false);
-        m_stage = Stage::Buttons;
-        m_step = -1;
+        m_skipped.assign(m_steps.size(), false);
+        m_queue.clear();
+        for (size_t i = 0; i < m_steps.size(); i++) {
+            m_queue.push_back(static_cast<int>(i));
+        }
+        m_queuePos = 0;
         m_single = false;
-        Next();
+        ClearConflict();
+        m_note.clear();
+        m_noteIsWarning = false;
+        m_testFocus = -1;
+        if (m_queue.empty()) {
+            m_stage = Stage::Test;
+            m_step = -1;
+        } else {
+            m_stage = Stage::Buttons;
+            m_step = m_queue[0];
+        }
     }
     void Next() {
-        if (m_single) { // (a key clicked: that one alone, then trying them again)
+        m_queuePos++;
+        if (m_queuePos >= static_cast<int>(m_queue.size())) {
             m_single = false;
             m_stage = Stage::Test;
+            m_step = static_cast<int>(m_steps.size());
             return;
         }
-        do {
-            m_step++;
-        } while (m_step < static_cast<int>(m_steps.size()) && !Asked(m_step));
-        if (m_step >= static_cast<int>(m_steps.size())) {
-            m_stage = Stage::Test;
-        }
+        m_step = m_queue[static_cast<size_t>(m_queuePos)];
     }
     Result Pick(const PanelInput &input, SDL_JoystickID from) {
         if (input.key != SDL_SCANCODE_UNKNOWN) {
@@ -366,6 +603,7 @@ private:
             const int player = m_playerOf ? m_playerOf(from) : 0;
             if (player < 0 || player >= m_players) {
                 m_note = i18n::Tr("That controller plays for nobody: choose its player on the launcher's Controllers page.");
+                m_noteIsWarning = true;
                 return Result::Open;
             }
             m_gamepad = true;
@@ -374,26 +612,79 @@ private:
         }
         m_held = input; // (let go before it counts for the first button)
         m_note.clear();
+        m_noteIsWarning = false;
         Begin();
         return Result::Open;
     }
     Result Press(const PanelInput &input, SDL_JoystickID from) {
-        if (!Ours(input, from) || m_held == input) {
+        if (!Ours(input, from) || m_held == input || !Asked(m_step)) {
             return Result::Open;
         }
         m_held = input;
-        for (size_t i = 0; i < m_steps.size(); i++) {
-            if (m_taken[i] && m_now[i] == input) {
-                m_note = i18n::TrFormat("Skipped {1}: that button is {2}.", {i18n::Tr(m_steps[static_cast<size_t>(m_step)].title),
-                                                                             i18n::Tr(m_steps[i].title)});
-                Next();
+        const ButtonStep &cur = m_steps[static_cast<size_t>(m_step)];
+        // Gamepad Back (Select) goes back one step (except on the Coin step, where Select binds Coin)
+        // Gamepad Start leaves the button unset (except on the Start step, where Start binds Start)
+        if (m_gamepad) {
+            if (input.button == SDL_GAMEPAD_BUTTON_BACK && cur.place != PanelPlace::Coin) {
+                PrevStep();
+                return Result::Open;
+            }
+            if (input.button == SDL_GAMEPAD_BUTTON_START && cur.place != PanelPlace::Start) {
+                SkipStep();
+                return Result::Open;
+            }
+        } else {
+            if (input.key == SDL_SCANCODE_BACKSPACE) {
+                PrevStep();
+                return Result::Open;
+            }
+            if (input.key == SDL_SCANCODE_TAB || input.key == SDL_SCANCODE_DELETE) {
+                SkipStep();
                 return Result::Open;
             }
         }
+        // Check whether another already-set step owns this input
+        int owner = -1;
+        for (size_t i = 0; i < m_steps.size(); i++) {
+            if (static_cast<int>(i) != m_step && m_taken[i] && m_now[i] == input) {
+                owner = static_cast<int>(i);
+                break;
+            }
+        }
+        if (owner >= 0) {
+            if (m_conflictOwner == owner && m_conflictInput == input) {
+                // Pressed a second time: move it here and ask for the displaced step again at the end
+                ClearConflict();
+                m_now[static_cast<size_t>(m_step)] = input;
+                m_taken[static_cast<size_t>(m_step)] = true;
+                m_skipped[static_cast<size_t>(m_step)] = false;
+                m_now[static_cast<size_t>(owner)] = PanelInput();
+                m_taken[static_cast<size_t>(owner)] = false;
+                const bool pending = std::find(m_queue.begin() + m_queuePos + 1, m_queue.end(), owner) != m_queue.end();
+                if (!pending) {
+                    m_queue.push_back(owner);
+                }
+                m_note = i18n::TrFormat("Moved from {}. You will set it again at the end.", {StepDisplayName(m_steps[static_cast<size_t>(owner)])});
+                m_noteIsWarning = false;
+                Next();
+                return Result::Open;
+            }
+            // First press of an already-used button: stay on this step and explain clearly
+            m_conflictOwner = owner;
+            m_conflictInput = input;
+            m_note = i18n::TrFormat(m_gamepad ? "Already used for {}. Press another button, or press it again to use it here."
+                                              : "Already used for {}. Press another key, or press it again to use it here.",
+                                    {StepDisplayName(m_steps[static_cast<size_t>(owner)])});
+            m_noteIsWarning = true;
+            return Result::Open;
+        }
+        ClearConflict();
         m_note.clear();
+        m_noteIsWarning = false;
         m_now[static_cast<size_t>(m_step)] = input;
         m_taken[static_cast<size_t>(m_step)] = true;
-        // (a step skipped earlier that had this input: it no longer has, as the game will see it)
+        m_skipped[static_cast<size_t>(m_step)] = false;
+        // (an untouched step that had this input from before: it no longer has, as the game will see it)
         for (size_t i = 0; i < m_steps.size(); i++) {
             if (static_cast<int>(i) != m_step && !m_taken[i] && m_now[i] == input) {
                 m_now[i] = PanelInput();
@@ -405,6 +696,81 @@ private:
     Result Try(const PanelInput &input, SDL_JoystickID from) {
         if (!Ours(input, from)) {
             return Result::Open;
+        }
+        // D-pad / arrow keys move selection in Test so any button (or Keep / Start over) can be chosen from gamepad/keyboard
+        if (m_gamepad) {
+            if (input.button == SDL_GAMEPAD_BUTTON_DPAD_UP) {
+                MoveTestFocus(0, -1);
+                return Result::Open;
+            }
+            if (input.button == SDL_GAMEPAD_BUTTON_DPAD_DOWN) {
+                MoveTestFocus(0, 1);
+                return Result::Open;
+            }
+            if (input.button == SDL_GAMEPAD_BUTTON_DPAD_LEFT) {
+                MoveTestFocus(-1, 0);
+                return Result::Open;
+            }
+            if (input.button == SDL_GAMEPAD_BUTTON_DPAD_RIGHT) {
+                MoveTestFocus(1, 0);
+                return Result::Open;
+            }
+            if (m_testFocus >= 0) {
+                if (input.button == SDL_GAMEPAD_BUTTON_EAST) {
+                    m_testFocus = -1;
+                    return Result::Open;
+                }
+                if (input.button == SDL_GAMEPAD_BUTTON_SOUTH) {
+                    if (m_testFocus == TestKeepIdx()) {
+                        return Close(Result::Done);
+                    }
+                    if (m_testFocus == TestAgainIdx()) {
+                        m_held = input;
+                        Again();
+                        return Result::Open;
+                    }
+                    if (Asked(m_testFocus)) {
+                        BeginSingle(m_testFocus, input);
+                        return Result::Open;
+                    }
+                }
+            }
+        } else {
+            if (input.key == SDL_SCANCODE_UP) {
+                MoveTestFocus(0, -1);
+                return Result::Open;
+            }
+            if (input.key == SDL_SCANCODE_DOWN) {
+                MoveTestFocus(0, 1);
+                return Result::Open;
+            }
+            if (input.key == SDL_SCANCODE_LEFT) {
+                MoveTestFocus(-1, 0);
+                return Result::Open;
+            }
+            if (input.key == SDL_SCANCODE_RIGHT) {
+                MoveTestFocus(1, 0);
+                return Result::Open;
+            }
+            if (input.key == SDL_SCANCODE_TAB) {
+                const int total = TestItemCount();
+                m_testFocus = total > 0 ? (m_testFocus + 1) % total : -1;
+                return Result::Open;
+            }
+            if (m_testFocus >= 0 && (input.key == SDL_SCANCODE_RETURN || input.key == SDL_SCANCODE_KP_ENTER || input.key == SDL_SCANCODE_SPACE)) {
+                if (m_testFocus == TestKeepIdx()) {
+                    return Close(Result::Done);
+                }
+                if (m_testFocus == TestAgainIdx()) {
+                    m_held = input;
+                    Again();
+                    return Result::Open;
+                }
+                if (Asked(m_testFocus)) {
+                    BeginSingle(m_testFocus, input);
+                    return Result::Open;
+                }
+            }
         }
         int start = -1, coin = -1;
         for (size_t i = 0; i < m_steps.size(); i++) {
@@ -441,12 +807,19 @@ private:
     PanelLayout m_layout;
     std::vector<PanelInput> m_now, m_was;
     std::vector<bool> m_taken;
+    std::vector<bool> m_skipped;
+    std::vector<int> m_queue;
+    int m_queuePos = 0;
     PanelInput m_held; // (pressed last, until let go: a press, not a hold, is taken)
     std::string m_note; // (translated)
-    bool m_single = false;    // (a key clicked: only it is asked for)
+    bool m_noteIsWarning = false;
+    int m_conflictOwner = -1;
+    PanelInput m_conflictInput;
+    bool m_single = false;    // (a key clicked or chosen in Test: only it is asked for)
+    int m_testFocus = -1;     // (-1: free testing; 0..N-1: step; N: Start over; N+1: Keep)
     StickPushes m_sticks; // (a stick's push, once until it is back)
     // What the mouse can click, as last drawn (in the picture's pixels), and where it is
-    enum class HitKind { Back, Keep, Again, Key };
+    enum class HitKind { Back, Keep, Again, Prev, Skip, Key };
     struct Hit {
         float x, y, w, h;
         HitKind kind;
@@ -622,25 +995,27 @@ inline void ButtonSetup::Draw(uint32_t *pixels, int width, int height, uint64_t 
     const text::Canvas canvas{pixels, width, height};
     const Look look = crt ? CrtLook(width, height, font) : WindowLook(width, height, font);
     const Type type{canvas, look.font};
-    const bool lettered = crt && look.font; // (a font's letters on an arcade monitor: taller than the dots, the panel as much)
+    const bool lettered = crt && look.font;
     const float u = look.u;
     const auto words = [&look](std::string s) { return WordsOf(look, std::move(s)); };
-    const float dot = look.dot, small = look.small, big = crt ? 2 * dot : std::max(2.0f, std::round(3 * u));
+    const float dot = look.dot, small = look.small;
+    const float big = crt ? (lettered ? dot : 2 * dot) : std::max(3.0f, std::round(4.0f * u));
+    const float tiny = crt ? small : std::max(1.0f, std::round(1.6f * u));
     const auto centred = [&](float x, float y, float d, text::Color c, const std::string &s) {
         type.Draw(std::round(x - type.Width(s, d) / 2), std::round(y), d, c, s);
     };
-    const float line = look.lineStep; // (of the small text)
+    const float line = look.lineStep;
 
-    // The card, as the menu's: the window look's a rounded card over the darkened game, the CRT look's the screen
+    // The card, as the menu's: the window look's a generous rounded card over the darkened game, the CRT look's the screen
     float px, py, pw, ph;
     if (crt) {
-        px = std::round(width * 0.03f);
-        py = std::round(height * 0.035f);
+        px = std::round(width * 0.025f);
+        py = std::round(height * 0.025f);
         pw = width - 2 * px;
         ph = height - 2 * py;
     } else {
-        pw = std::min(width - 32 * u, 900 * u);
-        ph = std::min(height - 48 * u, 560 * u);
+        pw = std::min(width - 32 * u, 980 * u);
+        ph = std::min(height - 32 * u, 640 * u);
         px = std::round((width - pw) / 2);
         py = std::round((height - ph) / 2);
     }
@@ -652,8 +1027,7 @@ inline void ButtonSetup::Draw(uint32_t *pixels, int width, int height, uint64_t 
     }
     const float edge = crt ? 6 * u : 28 * u;
 
-    // The heading row, as the menu's command row: Back at the left, what this is and whose in the middle, and, trying
-    // them, Again and Keep at the right (Keep filled, as the menu's Resume)
+    // Header row: Back on the left, player/stage title in the middle, progress (Buttons) or Start over / Keep (Test) on the right
     m_hits.clear();
     m_card[0] = px, m_card[1] = py, m_card[2] = pw, m_card[3] = ph;
     const float barH = look.barHeight;
@@ -665,9 +1039,9 @@ inline void ButtonSetup::Draw(uint32_t *pixels, int width, int height, uint64_t 
     const auto hovered = [&](float x, float y, float w, float h) {
         return m_mouseX >= x && m_mouseY >= y && m_mouseX < x + w && m_mouseY < y + h;
     };
-    const auto item = [&](float x, const std::string &label, bool filled, HitKind kind) {
+    const auto drawBarBtn = [&](float x, const std::string &label, bool filled, bool focused, HitKind kind) {
         const float w = std::round(type.Width(label, dot) + 2 * itemPad);
-        const bool over = hovered(x, itemY, w, itemH);
+        const bool over = hovered(x, itemY, w, itemH) || focused;
         text::Color fill = filled ? look.accent : text::Color{0, 0, 0, 0}, ink = filled ? look.onAccent : look.textColor;
         if (over && !filled) {
             fill = look.focusFill;
@@ -680,75 +1054,121 @@ inline void ButtonSetup::Draw(uint32_t *pixels, int width, int height, uint64_t 
                 FillRound(canvas, x, itemY, w, itemH, corner, fill);
             }
         }
-        if (over && !crt) {
+        if (over) {
             Ring(canvas, x, itemY, w, itemH, ring, filled ? look.strong : look.accent);
         }
         type.Draw(std::round(x + itemPad), MiddleOf(look, itemY, itemH, dot), dot, ink, label);
         m_hits.push_back({x, itemY, w, itemH, kind, -1});
         return w;
     };
-    const float backW = item(px + (crt ? 2 * u : 10 * u), words("< " + std::string(i18n::Tr("Back"))), false, HitKind::Back);
-    float rightEdge = px + pw - (crt ? 2 * u : 10 * u);
+    const float backW = drawBarBtn(px + (crt ? 2 * u : 12 * u), words("< " + std::string(i18n::Tr("Back"))), false, false, HitKind::Back);
+    float rightEdge = px + pw - (crt ? 2 * u : 12 * u);
     if (m_stage == Stage::Test) {
-        const std::string keep = words(i18n::Tr("Keep")), again = words(i18n::Tr("Again"));
+        const std::string keep = words(i18n::Tr("Keep")), again = words(i18n::Tr("Start over"));
         const float keepW = std::round(type.Width(keep, dot) + 2 * itemPad), againW = std::round(type.Width(again, dot) + 2 * itemPad);
-        const float gapItems = crt ? 4 * u : 6 * u;
-        item(rightEdge - keepW, keep, true, HitKind::Keep);
-        item(rightEdge - keepW - gapItems - againW, again, false, HitKind::Again);
+        const float gapItems = crt ? 4 * u : 8 * u;
+        drawBarBtn(rightEdge - keepW, keep, true, m_testFocus == TestKeepIdx(), HitKind::Keep);
+        drawBarBtn(rightEdge - keepW - gapItems - againW, again, false, m_testFocus == TestAgainIdx(), HitKind::Again);
         rightEdge -= keepW + gapItems + againW;
+    } else if (m_stage == Stage::Buttons && !m_queue.empty()) {
+        const std::string prog = m_single && m_queue.size() == 1
+                                     ? words(i18n::Tr("Redo"))
+                                     : words(i18n::TrFormat("{} of {}", {std::to_string(m_queuePos + 1), std::to_string(m_queue.size())}));
+        const float progPad = crt ? 3 * u : 12 * u;
+        const float progH = crt ? barH - 4 * u : 34 * u;
+        const float progY = std::round(py + (barH - progH) / 2);
+        const float progW = std::round(type.Width(prog, dot) + 2 * progPad);
+        if (crt) {
+            canvas.Fill(rightEdge - progW, progY, progW, progH, look.badge);
+        } else {
+            FillRound(canvas, rightEdge - progW, progY, progW, progH, corner, look.badge);
+        }
+        type.Draw(std::round(rightEdge - progW + progPad), MiddleOf(look, progY, progH, dot), dot, look.value, prog);
+        rightEdge -= progW;
     }
     const std::string who = m_stage == Stage::Pick ? words(i18n::Tr("Set up buttons"))
                                                    : words(i18n::TrFormat("Player {}: {}", {std::to_string(m_player + 1), i18n::Tr(m_gamepad ? "gamepad" : "keyboard")}));
-    const float whoLeft = px + (crt ? 2 * u : 10 * u) + backW, whoRoom = rightEdge - whoLeft;
+    const float whoLeft = px + (crt ? 2 * u : 12 * u) + backW, whoRoom = rightEdge - whoLeft;
     const std::string whoShown = type.Fit(who, dot, std::max(0.0f, whoRoom - 2 * itemPad));
     centred(whoLeft + whoRoom / 2, MiddleOf(look, py, barH, dot), dot, m_stage == Stage::Pick ? look.textColor : look.dim, whoShown);
-    canvas.Fill(px + (crt ? 0 : edge), py + barH, pw - (crt ? 0 : 2 * edge), std::max(1.0f, std::round(u)), look.line);
 
-    // What to press: the action asked for large, in the accent colour
+    // Header divider + thin progress bar while stepping through Buttons
+    const float divH = std::max(1.0f, std::round(crt ? u : 2 * u));
+    const float barLineX = px + (crt ? 0 : edge), barLineW = pw - (crt ? 0 : 2 * edge);
+    canvas.Fill(barLineX, py + barH, barLineW, divH, look.line);
+    if (m_stage == Stage::Buttons && !m_queue.empty() && !m_single) {
+        const float frac = std::clamp(static_cast<float>(m_queuePos + 1) / static_cast<float>(m_queue.size()), 0.0f, 1.0f);
+        canvas.Fill(barLineX, py + barH, std::round(barLineW * frac), divH, look.accent);
+    }
+
+    // Prompt area: what is asked for right now in large type
     std::string lead, ask;
+    text::Color askColor = look.textColor;
     switch (m_stage) {
     case Stage::Pick:
         ask = i18n::Tr("Press any button on the controller to set up");
         break;
     case Stage::Buttons:
-        if (m_step >= 0 && m_step < static_cast<int>(m_steps.size())) {
-            lead = i18n::Tr("Press the button for");
-            ask = i18n::Tr(m_steps[static_cast<size_t>(m_step)].title);
+        if (Asked(m_step)) {
+            const bool reasked = !m_single && m_queuePos >= static_cast<int>(m_steps.size());
+            lead = reasked ? i18n::TrFormat("Set {} again", {StepDisplayName(m_steps[static_cast<size_t>(m_step)])})
+                           : i18n::Tr(m_gamepad ? "Press the button for" : "Press the key for");
+            ask = StepDisplayName(m_steps[static_cast<size_t>(m_step)]);
+            askColor = look.accent;
         }
         break;
-    case Stage::Test:
-        ask = i18n::Tr("Try them: what you press lights up");
+    case Stage::Test: {
+        const int unset = UnsetCount();
+        if (unset == 1) {
+            ask = i18n::Tr("1 button unset — pick it to set");
+            askColor = look.danger;
+        } else if (unset > 1) {
+            ask = i18n::TrFormat("{} buttons unset — pick one to set", {std::to_string(unset)});
+            askColor = look.danger;
+        } else {
+            ask = i18n::Tr("Try them: what you press lights up");
+            askColor = look.textColor;
+        }
+        if (m_testFocus >= 0 && Asked(m_testFocus)) {
+            const ButtonStep &fs = m_steps[static_cast<size_t>(m_testFocus)];
+            const std::string cur = ShortInputName(m_now[static_cast<size_t>(m_testFocus)]);
+            lead = StepDisplayName(fs) + " — " + (cur.empty() ? std::string(i18n::Tr("Unset")) : cur);
+        }
         break;
     }
-    float y = py + barH + (crt ? 6 * u : 26 * u);
-    if (!lead.empty()) {
-        centred(px + pw / 2, y, small, look.dim, words(lead));
-        y += line + (crt ? 2 * u : 6 * u);
     }
-    const bool asking = m_stage == Stage::Buttons;
+    float y = py + barH + (crt ? 5 * u : 20 * u);
+    if (!lead.empty()) {
+        centred(px + pw / 2, y, small, m_stage == Stage::Test ? look.value : look.dim, type.Fit(words(lead), small, pw - 2 * edge));
+        y += line + (crt ? 1 * u : 6 * u);
+    } else if (!crt && m_stage != Stage::Pick) {
+        y += line * 0.5f;
+    }
     const float askDot = type.Width(words(ask), big) <= pw - 2 * edge ? big : dot;
-    // (in the CRT look a long one in two lines)
-    const std::vector<std::string> asked = lettered ? type.Wrap(words(ask), askDot, pw - 2 * edge) : std::vector<std::string>{words(ask)};
+    const std::vector<std::string> asked = lettered ? type.Wrap(words(ask), askDot, pw - 2 * edge) : std::vector<std::string>{type.Fit(words(ask), askDot, pw - 2 * edge)};
     for (size_t i = 0; i < asked.size(); i++) {
         y += i ? line : 0;
-        centred(px + pw / 2, y, askDot, asking ? look.accent : look.textColor, asked[i]);
+        centred(px + pw / 2, y, askDot, askColor, asked[i]);
     }
-    y += 7 * askDot + (crt ? 8 * u : 30 * u);
+    y += 7 * askDot + (crt ? 6 * u : 22 * u);
 
-    // The panel: the four directions as a cross of arrow keys, the six buttons in two rows of three (punches over
-    // kicks, as a stick's are), Coin and Start small under them. Each key lights in the accent colour while asked for
-    // (and, trying them, while held); one set in this setup shows its letters in the accent colour; one still to come is
-    // dim.
-    const float key = crt ? (lettered ? 23 : 20) * u : 64 * u, gap = crt ? 3 * u : 10 * u, wide = crt ? 26 * u : 84 * u;
+    // The panel: four directions as a cross of arrow keys, action buttons in layout grid, Coin and Start below.
+    // Every button shows what it is set to so far (for both gamepad and keyboard), or "—" / Unset when empty.
+    const float key = crt ? (lettered ? 22 : 21) * u : 76 * u;
+    const float gap = crt ? 3 * u : 10 * u;
+    const float wide = crt ? 34 * u : 104 * u;
     const int cols = m_layout.columns, rows = m_layout.rows, slots = cols * rows;
-    const float crossW = 3 * key + 2 * gap, buttonsW = 3 * wide + 2 * gap, between = crt ? 18 * u : 70 * u;
+    const float crossW = 3 * key + 2 * gap;
+    const float buttonsW = 3 * wide + 2 * gap;
+    const float between = crt ? 16 * u : 64 * u;
     const float groupW = crossW + between + buttonsW;
     const float gx = std::round(px + (pw - groupW) / 2), gy = std::round(y);
     const float bx0 = gx + crossW + between;
-    const float rowsTop = gy + (crossW - (rows * key + (rows - 1) * gap)) / 2; // (the buttons' rows level with the cross's middle)
-    const float slotW = cols == 3 ? wide : (buttonsW - (cols - 1) * gap) / cols; // (as wide together as three)
-    const float pillH = crt ? (lettered ? 14 : 11) * u : 34 * u, pillW = crt ? (lettered ? 54 : 34) * u : 110 * u;
-    const float pillY = gy + crossW + (crt ? 5 * u : 18 * u);
+    const float rowsTop = gy + (crossW - (rows * key + (rows - 1) * gap)) / 2;
+    const float slotW = cols == 3 ? wide : (buttonsW - (cols - 1) * gap) / cols;
+    const float pillH = crt ? (lettered ? 14 : 13) * u : 42 * u;
+    const float pillW = crt ? (lettered ? 96 : 86) * u : 164 * u;
+    const float pillY = gy + crossW + (crt ? 4 * u : 16 * u);
 
     struct Spot {
         float x, y, w, h;
@@ -765,52 +1185,95 @@ inline void ButtonSetup::Draw(uint32_t *pixels, int width, int height, uint64_t 
         }
         return false;
     };
-    enum class Lit { Plain, Waiting, Set, Asked, Held };
+    enum class Lit { Plain, Waiting, Set, Unset, Conflict, Asked, Held, Focused };
     const auto drawKey = [&](const Spot &k, Lit lit, PanelPlace place, const std::string &label, const std::string &under, int step) {
-        text::Color fill = look.strip, edgeC = look.line, ink = look.textColor;
+        text::Color fill = look.strip, edgeC = look.line, ink = look.textColor, underInk = look.value;
+        const bool isFocused = m_stage == Stage::Test && step >= 0 && m_testFocus == step;
         if (step >= 0 && m_stage != Stage::Pick) {
             m_hits.push_back({k.x, k.y, k.w, k.h, HitKind::Key, step});
-            if (hovered(k.x, k.y, k.w, k.h) && lit != Lit::Asked && lit != Lit::Held) {
-                fill = look.focusFill;
-                edgeC = look.accent;
-                ink = crt ? look.onAccent : look.textColor;
-                lit = Lit::Plain;
+            if ((hovered(k.x, k.y, k.w, k.h) || isFocused) && lit != Lit::Asked && lit != Lit::Held && lit != Lit::Conflict) {
+                lit = Lit::Focused;
             }
         }
         switch (lit) {
         case Lit::Plain: break;
-        case Lit::Waiting: ink = look.dim; break;
-        case Lit::Set: ink = look.accent; edgeC = look.accent; break;
+        case Lit::Waiting:
+            ink = look.dim;
+            underInk = look.dim;
+            break;
+        case Lit::Set:
+            fill = look.selected;
+            edgeC = look.accent;
+            ink = look.textColor;
+            underInk = look.value;
+            break;
+        case Lit::Unset:
+            fill = look.panel;
+            edgeC = look.danger;
+            ink = look.danger;
+            underInk = look.danger;
+            break;
+        case Lit::Conflict:
+            fill = look.dangerFill;
+            edgeC = look.danger;
+            ink = look.strong;
+            underInk = look.danger;
+            break;
+        case Lit::Focused:
+            fill = look.focusFill;
+            edgeC = look.strong;
+            ink = crt ? look.onAccent : look.strong;
+            underInk = crt ? look.onAccent : look.accent;
+            break;
         case Lit::Asked:
-        case Lit::Held: fill = look.accent; edgeC = look.accent; ink = look.onAccent; break;
+        case Lit::Held:
+            fill = look.accent;
+            edgeC = look.accent;
+            ink = look.onAccent;
+            underInk = look.onAccent;
+            break;
         }
+        const float borderT = (lit == Lit::Asked || lit == Lit::Focused || lit == Lit::Conflict) ? std::max(ring, crt ? u : 3 * u) : ring;
         if (crt) {
             canvas.Fill(k.x, k.y, k.w, k.h, fill);
             if (lit != Lit::Asked && lit != Lit::Held) {
-                Ring(canvas, k.x, k.y, k.w, k.h, ring, edgeC);
+                Ring(canvas, k.x, k.y, k.w, k.h, borderT, edgeC);
             }
         } else {
             FillRound(canvas, k.x, k.y, k.w, k.h, corner, edgeC);
-            FillRound(canvas, k.x + ring, k.y + ring, k.w - 2 * ring, k.h - 2 * ring, std::max(0.0f, corner - ring), fill);
+            FillRound(canvas, k.x + borderT, k.y + borderT, k.w - 2 * borderT, k.h - 2 * borderT, std::max(0.0f, corner - borderT), fill);
         }
         const float cx = k.x + k.w / 2, cy = k.y + k.h / 2;
-        if (place == PanelPlace::Up || place == PanelPlace::Down || place == PanelPlace::Left || place == PanelPlace::Right) {
-            panel_draw::Arrow(canvas, cx, cy, k.h * 0.42f, place, ink);
-        } else {
-            const float d = place == PanelPlace::Button && under.empty() ? (crt ? dot : big) : small;
-            const float room = k.w - 4 * ring;
-            const std::string shown = type.Width(label, d) <= room ? label : type.Fit(label, small, room);
-            const float dd = type.Width(label, d) <= room ? d : small;
-            // (a keyboard's key under the letters, in the key: "LP" over "Z")
-            const float space = crt ? (lettered ? 0 : u) : 4 * u, tall = 7 * dd + (under.empty() ? 0 : space + 7 * small);
-            centred(cx, std::round(cy - tall / 2), dd, ink, shown);
+        const float room = k.w - 4 * borderT;
+        if (Way(place)) {
+            if (!under.empty() && !crt) {
+                panel_draw::Arrow(canvas, cx, k.y + k.h * 0.36f, k.h * 0.32f, place, ink);
+                centred(cx, std::round(k.y + k.h * 0.62f), tiny, underInk, type.Fit(under, tiny, room));
+            } else {
+                panel_draw::Arrow(canvas, cx, cy, k.h * 0.42f, place, ink);
+            }
+        } else if (place == PanelPlace::Start || place == PanelPlace::Coin) {
             if (!under.empty()) {
-                centred(cx, std::round(cy - tall / 2 + 7 * dd + space), small, lit == Lit::Asked || lit == Lit::Held ? ink : look.dim,
-                        type.Fit(under, small, room));
+                const std::string combined = label + ": " + under;
+                const float d = crt ? small : tiny;
+                centred(cx, MiddleOf(look, k.y, k.h, d), d, ink, type.Fit(combined, d, room));
+            } else {
+                const float d = crt ? small : dot;
+                centred(cx, MiddleOf(look, k.y, k.h, d), d, ink, type.Fit(label, d, room));
+            }
+        } else {
+            const float mainDot = crt ? small : (under.empty() ? big : dot);
+            const float dd = type.Width(label, mainDot) <= room ? mainDot : small;
+            const float subDot = crt ? small : tiny;
+            const float space = crt ? (lettered ? 0 : u) : 6 * u;
+            const float tall = 7 * dd + (under.empty() ? 0 : space + 7 * subDot);
+            centred(cx, std::round(cy - tall / 2), dd, ink, type.Fit(label, dd, room));
+            if (!under.empty()) {
+                centred(cx, std::round(cy - tall / 2 + 7 * dd + space), subDot, underInk, type.Fit(under, subDot, room));
             }
         }
     };
-    // (every place first, plain: a game with fewer buttons still shows the panel whole, the ones it lacks blank)
+
     bool shown[7][18] = {};
     for (size_t i = 0; i < m_steps.size(); i++) {
         const ButtonStep &step = m_steps[i];
@@ -820,28 +1283,37 @@ inline void ButtonSetup::Draw(uint32_t *pixels, int width, int height, uint64_t 
         }
         shown[static_cast<int>(step.place)][step.place == PanelPlace::Button ? std::clamp(step.slot, 0, slots - 1) : 0] = true;
         const bool now = m_stage == Stage::Buttons && static_cast<int>(i) == m_step;
+        const bool conflict = m_stage == Stage::Buttons && static_cast<int>(i) == m_conflictOwner;
         const bool held = m_stage == Stage::Test && (Way(step.place) ? LeverHeld(step.place) : Held(i));
-        const bool set = m_stage != Stage::Pick && i < m_taken.size() && m_taken[i];
+        const bool set = m_stage != Stage::Pick && i < m_taken.size() && m_taken[i] && i < m_now.size() && m_now[i].Any();
+        const bool empty = m_stage != Stage::Pick && i < m_now.size() && !m_now[i].Any();
+        const bool passed = m_stage == Stage::Test || (m_stage == Stage::Buttons && (set || (i < m_skipped.size() && m_skipped[i]) || empty));
         Lit lit = Lit::Plain;
         if (now) {
             lit = Lit::Asked;
+        } else if (conflict) {
+            lit = Lit::Conflict;
         } else if (held) {
             lit = Lit::Held;
+        } else if (empty && (m_stage == Stage::Test || (i < m_skipped.size() && m_skipped[i]) || static_cast<int>(i) < m_step)) {
+            lit = Lit::Unset;
         } else if (set) {
             lit = Lit::Set;
-        } else if (m_stage == Stage::Buttons && static_cast<int>(i) > m_step) {
+        } else if (m_stage == Stage::Buttons && !passed) {
             lit = Lit::Waiting;
         }
         std::string under;
-        if (!m_gamepad && m_stage != Stage::Pick && i < m_now.size() && m_now[i].key != SDL_SCANCODE_UNKNOWN &&
-            step.place == PanelPlace::Button) {
-            const char *name = SDL_GetScancodeName(m_now[i].key);
-            under = name ? words(name) : "";
+        if (m_stage != Stage::Pick && i < m_now.size()) {
+            if (m_now[i].Any()) {
+                under = words(ShortInputName(m_now[i]));
+            } else if (lit == Lit::Unset) {
+                under = crt ? "-" : words(i18n::Tr("Unset"));
+            }
         }
-        drawKey(k, lit, step.place, step.place == PanelPlace::Start || step.place == PanelPlace::Coin ? words(i18n::Tr(step.title)) : step.label, under,
-                static_cast<int>(i));
+        drawKey(k, lit, step.place,
+                step.place == PanelPlace::Start || step.place == PanelPlace::Coin ? words(i18n::Tr(step.title)) : step.label,
+                under, static_cast<int>(i));
     }
-    // (a game without a way among its steps: the arrow there all the same, lit while held when trying them)
     const PanelPlace ways[4] = {PanelPlace::Up, PanelPlace::Down, PanelPlace::Left, PanelPlace::Right};
     for (PanelPlace way : ways) {
         if (shown[static_cast<int>(way)][0]) {
@@ -864,8 +1336,38 @@ inline void ButtonSetup::Draw(uint32_t *pixels, int width, int height, uint64_t 
         }
     }
 
-    // The foot: a note (what just happened), then what else can be pressed
-    std::string help[3];
+    // Optional action pills under the panel in Buttons stage (Previous / Leave unset) for mouse + clear visual cue
+    float belowPanelY = pillY + pillH + (crt ? 4 * u : 14 * u);
+    if (!crt && m_stage == Stage::Buttons && Asked(m_step)) {
+        const ButtonStep &cur = m_steps[static_cast<size_t>(m_step)];
+        const bool showPrev = m_queuePos > 0 || m_single;
+        const bool showSkip = !m_gamepad || cur.place != PanelPlace::Start;
+        const float btnH = 34 * u, btnPad = 14 * u, btnGap = 12 * u;
+        const std::string prevLbl = words("< " + std::string(i18n::Tr("Previous")));
+        const std::string skipLbl = words(i18n::Tr("Leave unset"));
+        const float prevW = showPrev ? std::round(type.Width(prevLbl, tiny) + 2 * btnPad) : 0;
+        const float skipW = showSkip ? std::round(type.Width(skipLbl, tiny) + 2 * btnPad) : 0;
+        const float totalW = prevW + skipW + (showPrev && showSkip ? btnGap : 0);
+        float bx = std::round(px + (pw - totalW) / 2);
+        auto drawMiniBtn = [&](float x, float w, const std::string &lbl, HitKind kind) {
+            const bool over = hovered(x, belowPanelY, w, btnH);
+            FillRound(canvas, x, belowPanelY, w, btnH, corner, over ? look.focusFill : look.strip);
+            Ring(canvas, x, belowPanelY, w, btnH, ring, over ? look.accent : look.line);
+            type.Draw(std::round(x + btnPad), MiddleOf(look, belowPanelY, btnH, tiny), tiny, over ? look.strong : look.textColor, lbl);
+            m_hits.push_back({x, belowPanelY, w, btnH, kind, -1});
+        };
+        if (showPrev) {
+            drawMiniBtn(bx, prevW, prevLbl, HitKind::Prev);
+            bx += prevW + btnGap;
+        }
+        if (showSkip) {
+            drawMiniBtn(bx, skipW, skipLbl, HitKind::Skip);
+        }
+        belowPanelY += btnH + 10 * u;
+    }
+
+    // Footer: controls help + conflict/status banner
+    std::string help[2];
     switch (m_stage) {
     case Stage::Pick:
         help[0] = m_players > 2    ? i18n::TrFormat("Keyboard: 1 to {} for that player's keys", {std::to_string(m_players)})
@@ -874,28 +1376,77 @@ inline void ButtonSetup::Draw(uint32_t *pixels, int width, int height, uint64_t 
         help[1] = i18n::Tr("Esc, Guide or Start+Select: leave");
         break;
     case Stage::Buttons:
-        help[0] = i18n::Tr("A button already set skips this one");
+        if (m_gamepad && Asked(m_step)) {
+            const PanelPlace pl = m_steps[static_cast<size_t>(m_step)].place;
+            if (pl == PanelPlace::Start) {
+                help[0] = i18n::Tr("Select: back");
+            } else if (pl == PanelPlace::Coin) {
+                help[0] = i18n::Tr("Start: leave unset");
+            } else {
+                help[0] = i18n::Tr("Select: back   Start: leave unset");
+            }
+        } else {
+            help[0] = i18n::Tr("Backspace: back   Tab: leave unset");
+        }
         help[1] = i18n::Tr("Esc, Guide or Start+Select: leave, nothing changed");
         break;
     case Stage::Test:
-        help[0] = i18n::Tr("Start: keep them   Coin: set them up again");
-        help[2] = i18n::Tr("Click a key to set just that one");
+        if (m_gamepad) {
+            if (m_testFocus >= 0 && Asked(m_testFocus)) {
+                help[0] = i18n::TrFormat("A: redo {}   B: back to test   Start: keep", {StepDisplayName(m_steps[static_cast<size_t>(m_testFocus)])});
+            } else if (m_testFocus >= 0) {
+                help[0] = i18n::Tr("A: choose   D-pad: move");
+            } else {
+                help[0] = i18n::Tr("D-pad: pick button   Start: keep   Coin: start over");
+            }
+        } else {
+            if (m_testFocus >= 0 && Asked(m_testFocus)) {
+                help[0] = i18n::TrFormat("Enter: redo {}   Arrows: move", {StepDisplayName(m_steps[static_cast<size_t>(m_testFocus)])});
+            } else {
+                help[0] = i18n::Tr("Arrows: pick a button   Enter: keep   Click a key to redo");
+            }
+        }
         help[1] = i18n::Tr("Esc, Guide or Start+Select: leave, nothing changed");
         break;
     }
-    const float footLines = 2 + (help[2].empty() ? 0 : 1) + (m_note.empty() ? 0 : 1);
-    float fy = py + ph - (crt ? 4 * u : 22 * u) - footLines * line - (footLines - 1) * (crt ? (lettered ? 0 : u) : 4 * u);
-    canvas.Fill(px + (crt ? 0 : edge), std::round(fy - (crt ? 4 * u : 14 * u)), pw - (crt ? 0 : 2 * edge), std::max(1.0f, std::round(u)), look.line);
-    if (!m_note.empty()) {
-        centred(px + pw / 2, fy, small, look.accent, type.Fit(words(m_note), small, pw - 2 * edge));
-        fy += line + (crt ? (lettered ? 0 : u) : 4 * u);
-    }
+
+    const float footGap = crt ? (lettered ? 0 : u) : 4 * u;
+    const float footH = 2 * line + footGap;
+    const float footY = py + ph - (crt ? 3 * u : 16 * u) - footH;
+    canvas.Fill(px + (crt ? 0 : edge), std::round(footY - (crt ? 3 * u : 10 * u)), pw - (crt ? 0 : 2 * edge), std::max(1.0f, std::round(u)), look.line);
+    float fy = footY;
     for (const std::string &h : help) {
         if (h.empty()) {
             continue;
         }
         centred(px + pw / 2, fy, small, look.dim, type.Fit(words(h), small, pw - 2 * edge));
-        fy += line + (crt ? (lettered ? 0 : u) : 4 * u);
+        fy += line + footGap;
+    }
+
+    // Status / conflict banner between the panel and the footer divider
+    if (!m_note.empty()) {
+        const float noteMaxW = pw - 2 * edge - (crt ? 4 * u : 24 * u);
+        const float noteDot = crt ? small : tiny;
+        const std::vector<std::string> lines = type.Wrap(words(m_note), noteDot, noteMaxW);
+        const size_t shownLines = std::min<size_t>(lines.size(), 2);
+        const float bannerStep = crt ? line : std::max(line * 0.9f, 7 * noteDot + 4 * u);
+        const float padY = crt ? 2 * u : 8 * u;
+        const float bannerH = static_cast<float>(shownLines) * bannerStep - (bannerStep - 7 * noteDot) + 2 * padY;
+        const float availTop = belowPanelY;
+        const float availBot = footY - (crt ? 5 * u : 14 * u);
+        const float bannerY = std::round(std::max(availTop, (availTop + availBot - bannerH) / 2));
+        if (!crt) {
+            const float bx = px + edge, bw = pw - 2 * edge;
+            FillRound(canvas, bx, bannerY, bw, bannerH, corner, m_noteIsWarning ? look.dangerFill : look.badge);
+            Ring(canvas, bx, bannerY, bw, bannerH, ring, m_noteIsWarning ? look.danger : look.accent);
+        } else if (m_noteIsWarning) {
+            canvas.Fill(px + 2 * u, bannerY, pw - 4 * u, bannerH, look.dangerFill);
+        }
+        const text::Color noteColor = m_noteIsWarning ? (crt ? look.strong : look.danger) : look.accent;
+        for (size_t i = 0; i < shownLines; i++) {
+            centred(px + pw / 2, std::round(bannerY + padY + static_cast<float>(i) * bannerStep), noteDot, noteColor,
+                    type.Fit(lines[i], noteDot, noteMaxW));
+        }
     }
 }
 
