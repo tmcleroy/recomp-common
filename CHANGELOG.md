@@ -12,6 +12,12 @@ a minor version. A port's copy only changes when it runs `tools/sync-common.sh`.
   `MenuFont` that gives one in `Monitor()` has the compact menu, the button setup and the CRT picture drawn in it, its
   capitals 10 of the board's pixels tall and the rows as much taller. Without one the dots are as they were, pixel for pixel.
 - **A long folder path in the menu's help no longer runs out of its panel**: a word wider than the line is broken, after a slash where it can be.
+- **Launcher: the CRT launcher** (`launcher/src/crt_launcher.cpp`, `crt_view.h`, `crt_view.cpp`, new; a player's ask): with the
+  games' CRT output on, the launcher opens full screen on the CRT as a 240p list of the games, with the chosen one's picture
+  and version, for a stick and buttons alone. Its menu (B) turns it for a monitor on its side, and goes to the full launcher.
+  Start up's CRT launcher switch turns it off (`[crt] launcher=0`), Big Picture's button opens it again, and `--crt` opens it
+  whatever CRT output is. A port of one game gets its picture alone. Nothing for a port to do but sync; `crt_view.h` draws
+  for a port with a front of its own.
 - **Launcher: official releases and homebrew apart** (`CollectionGame::homebrew`): a collection that has both kinds has a
   CATEGORY row in the Library's Filter & Sort (All, Official releases, Homebrew) and the same choice on the Games page,
   kept in `launcher.ini` (`[games] category`). A mod or a version counts as its game does. Nothing shows in a collection

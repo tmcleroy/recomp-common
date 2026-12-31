@@ -1220,6 +1220,14 @@ inline constexpr Entry kKorean[] = {
     {"No gamepad button", "게임패드 버튼 없음"},
     {"Taken from {}, which has no button now.", "{}에서 가져왔습니다. 이제 그 기능에는 버튼이 없습니다."},
     {"Your monitor's type. Choose the right one: a wrong one can damage it. Set it in the launcher.", "모니터 종류입니다. 맞는 것을 고르세요. 잘못 고르면 모니터가 손상될 수 있습니다. 런처에서 설정합니다."},
+    // (the CRT launcher: launcher/src/crt_launcher.cpp)
+    {"Page", "페이지"},
+    {"Screen", "화면"},
+    {"Full launcher", "전체 런처"},
+    {"CRT launcher", "CRT 런처"},
+    {"With CRT output on, opens a simple 240p list of the games on the CRT.", "CRT 출력이 켜져 있으면 CRT에 간단한 240p 게임 목록을 엽니다."},
+    {"No games are set up yet. Choose their files in the full launcher.", "아직 설정된 게임이 없습니다. 전체 런처에서 파일을 선택하세요."},
+    {"The game stopped with an error.", "게임이 오류로 중지되었습니다."},
 };
 
 } // namespace recomp::i18n

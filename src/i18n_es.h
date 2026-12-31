@@ -1227,6 +1227,14 @@ inline constexpr Entry kSpanish[] = {
     {"No gamepad button", "Sin botón en el mando"},
     {"Taken from {}, which has no button now.", "Era el de {}, que ahora no tiene botón."},
     {"Your monitor's type. Choose the right one: a wrong one can damage it. Set it in the launcher.", "El tipo de tu monitor. Elige el correcto: uno equivocado puede dañarlo. Se ajusta en el lanzador."},
+    // (the CRT launcher: launcher/src/crt_launcher.cpp)
+    {"Page", "Página"},
+    {"Screen", "Pantalla"},
+    {"Full launcher", "Lanzador completo"},
+    {"CRT launcher", "Lanzador para CRT"},
+    {"With CRT output on, opens a simple 240p list of the games on the CRT.", "Con la salida CRT activada, abre una lista sencilla de los juegos a 240p en el CRT."},
+    {"No games are set up yet. Choose their files in the full launcher.", "Aún no hay juegos configurados. Elige sus archivos en el lanzador completo."},
+    {"The game stopped with an error.", "El juego se detuvo con un error."},
 };
 
 } // namespace recomp::i18n

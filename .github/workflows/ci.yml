@@ -76,6 +76,10 @@ jobs:
           SDL_VIDEO_DRIVER=dummy SDL_RENDER_DRIVER=software EXAMPLE_HOME=build/launcher-shots/home build/launcher/example-launcher --screenshot build/launcher-shots/keys --press "dddre"
           SDL_VIDEO_DRIVER=dummy SDL_RENDER_DRIVER=software EXAMPLE_HOME=build/launcher-shots/home build/launcher/example-launcher --screenshot build/launcher-shots/pad --press "]RADA[B"
           test -s build/launcher-shots/keys.png && test -s build/launcher-shots/pad.png
+          # (the CRT launcher: its picture on 240 lines, its menu, and the game started from it)
+          SDL_VIDEO_DRIVER=dummy SDL_RENDER_DRIVER=software EXAMPLE_HOME=build/launcher-shots/home build/launcher/example-launcher --crt --size 640x240 --screenshot build/launcher-shots/crt --press "B"
+          test -s build/launcher-shots/crt.png
+          make crt-view-test
           # (the close button, with a gamepad alone: the ring gets to it in either layout, and A there ends the launcher,
           # so that no picture is taken)
           export SDL_VIDEO_DRIVER=dummy SDL_RENDER_DRIVER=software EXAMPLE_HOME=build/launcher-shots/home

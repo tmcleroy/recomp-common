@@ -307,6 +307,11 @@ one for one on a mode of more lines; and a vertical game is shown as the board s
   (`CrtGeometry`: width, across, down, ±`kCrtGeometrySteps`) is the machine's, `crt.ini` in
   `SDL_GetPrefPath("recomp", "CRT")`, read by every `ArcadeScreen` and given to each mode Switchres makes.
 
+With CRT output on (features named `crt_output` and `crt_display`, as above), the shared launcher opens as the **CRT
+launcher**: a list of the games drawn at the CRT's own 240 lines, full screen on that screen in its desktop's mode, upright
+or turned for a monitor on its side. A port does nothing for it. One with a launcher front of its own can draw it from
+`launcher/src/crt_view.h` (`fit_screen`, a `Model` of names, version and picture, `View::draw`), then `turn::TurnPixels`.
+
 The port keeps one `ArcadeScreen` and fills an `ArcadeChoices` from its features each frame: `SetFullscreen` when the
 window is made, `Follow` each frame (instead of `ArcadeFollow`), `OnArcade` (instead of `OnArcadeMode`), `Paced` to
 know whether the screen paces this frame (VSync on; no frame timer), `WorkDone` just before the picture is drawn and

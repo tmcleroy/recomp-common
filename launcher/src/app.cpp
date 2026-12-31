@@ -3497,11 +3497,15 @@ void App::frame() {
     }
 #endif
     if (big_picture_.on) {
+        if (big_picture_.crt) {
+            crt_frame();
+        } else {
 #ifdef LAUNCHER_FRONT
-        launcher::Front::big_picture(*this);
+            launcher::Front::big_picture(*this);
 #else
-        big_picture_frame();
+            big_picture_frame();
 #endif
+        }
         popup_was_open_ = false;
         return;
     }
@@ -3580,7 +3584,9 @@ void App::set_interactive() {
     if (prefs_.get("launcher", "fullscreen") == "1") {
         full_screen(true);
     }
-    if (prefs_.get("launcher", "big_picture") == "1") {
+    if (crt_launcher_wanted()) {
+        open_crt_launcher();
+    } else if (prefs_.get("launcher", "big_picture") == "1") {
         open_big_picture();  // (the Start up card's Open in Big Picture)
     }
     launcher::refresh_starts_with_computer();
@@ -6473,6 +6479,16 @@ void App::startup_card(float width, const std::function<void()>& more) {
         row(width, "Open in Big Picture", "", 42.0f, 24.0f, [&] {
             if (ui::toggle("##startup_big_picture", on)) {
                 prefs_.set("launcher", "big_picture", on ? "0" : "1");
+                prefs_.save();
+            }
+        });
+    }
+    if (crt_output_on()) {
+        inset_separator(width);
+        const bool on = crt_launcher_wanted();
+        row(width, "CRT launcher", "With CRT output on, opens a simple 240p list of the games on the CRT.", 42.0f, 24.0f, [&] {
+            if (ui::toggle("##startup_crt", on)) {
+                prefs_.set("crt", "launcher", on ? "0" : "1");
                 prefs_.save();
             }
         });
