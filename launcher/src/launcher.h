@@ -132,6 +132,12 @@ struct Online {
     bool delay_own = false;
     // The delay the row shows, and Host, Invite and Join add, until the player chooses one (the game's own default)
     int delay_default = 2;
+    // ... or Automatic, first in the row's list and what it says until the player chooses a number: nothing is passed, and
+    // the game fits the delay to the connection (delay_default is not used)
+    bool delay_auto = false;
+    // Netcode: the host's choice between rollback (the default) and delay-based play ([online] netcode, under Host), for
+    // which Host and Invite add this. nullptr: no such choice.
+    const char *delay_based_argument = nullptr; // "--net-delay-based"
     // Inviting a player from the waiting room (Collection::room): Host with `invite_argument THEIRS:MINE` (the two
     // players' ids) and `invite_name_argument NAME` (theirs), and the player's own name with `name_argument`; the match
     // isn't listed. nullptr: no Invite.

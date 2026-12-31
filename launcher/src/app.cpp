@@ -4535,6 +4535,9 @@ std::vector<std::string> App::host_arguments(const launcher::Online& online) con
         args.push_back(online.arcade_argument);
     }
     delay_arguments(args, online);
+    if (delay_based(online)) {
+        args.push_back(online.delay_based_argument);
+    }
     return args;
 }
 
@@ -4551,7 +4554,7 @@ std::vector<std::string> App::join_arguments(const launcher::Online& online, con
 }
 
 void App::delay_arguments(std::vector<std::string>& args, const launcher::Online& online) const {
-    if (online.delay_argument) {
+    if (online.delay_argument && delay_chosen(online) >= 0) {
         args.push_back(online.delay_argument);
         args.push_back(std::to_string(delay_chosen(online)));
     }
@@ -4600,7 +4603,14 @@ void App::addresses_row(float width, bool first) {
 
 int App::delay_chosen(const launcher::Online& online) const {
     const std::string delay = prefs_.get("online", "delay");
-    return delay.size() == 1 && delay[0] >= '0' && delay[0] <= '8' ? delay[0] - '0' : std::clamp(online.delay_default, 0, 8);
+    if (delay.size() == 1 && delay[0] >= '0' && delay[0] <= '8') {
+        return delay[0] - '0';
+    }
+    return online.delay_auto ? -1 : std::clamp(online.delay_default, 0, 8);
+}
+
+bool App::delay_based(const launcher::Online& online) const {
+    return online.delay_based_argument && prefs_.get("online", "netcode") == "delay";
 }
 
 void App::arcade_row(float width, const launcher::Online& online, bool first) {
@@ -4622,16 +4632,36 @@ void App::arcade_row(float width, const launcher::Online& online, bool first) {
                 }
             });
     }
+    if (online.delay_based_argument) {
+        line();
+        int chosen = delay_based(online) ? 1 : 0;
+        const std::vector<std::string> kinds = {Tr("Rollback"), Tr("Delay-based")};
+        row(width, "Netcode",
+            "For the matches you host. Rollback feels quicker. Delay-based never corrects a move, but waits when the connection "
+            "does: for a steady, low ping or a slow device.",
+            190.0f, 36.0f, [&] {
+                if (ui::dropdown("##online_netcode", kinds, chosen, 190.0f)) {
+                    prefs_.set("online", "netcode", chosen ? "delay" : "rollback");
+                    prefs_.save();
+                }
+            });
+    }
     if (online.delay_argument) {
         line();
         int chosen = delay_chosen(online);
         const std::string usual = std::to_string(std::clamp(online.delay_default, 0, 8));
         std::vector<std::string> frames;
+        if (online.delay_auto) {
+            frames.push_back(Tr("Automatic"));
+            chosen++;
+        }
         for (int n = 0; n <= 8; n++) {
             frames.push_back(n == 1 ? Tr("1 frame") : TrFormat("{} frames", {std::to_string(n)}));
         }
         const std::string said =
-            online.delay_own
+            online.delay_auto
+                ? std::string(Tr("Frames each player's controls wait in the matches you host. Automatic fits the connection."))
+            : online.delay_own
                 ? TrFormat("Frames your own controls wait in every match you host or join; the other player chooses theirs. Fewer "
                            "feel quicker, but the other player sees more of your moves corrected on a slow connection. {} unless "
                            "you choose.",
@@ -4642,7 +4672,7 @@ void App::arcade_row(float width, const launcher::Online& online, bool first) {
         row(width, "Input delay", said.c_str(),
             190.0f, 36.0f, [&] {
                 if (ui::dropdown("##online_delay", frames, chosen, 190.0f)) {
-                    prefs_.set("online", "delay", std::to_string(chosen));
+                    prefs_.set("online", "delay", online.delay_auto ? (chosen ? std::to_string(chosen - 1) : "auto") : std::to_string(chosen));
                     prefs_.save();
                 }
             });
@@ -5591,6 +5621,9 @@ std::vector<std::string> App::invite_arguments(const launcher::Online& online, c
         args.push_back(online.arcade_argument);
     }
     delay_arguments(args, online);
+    if (delay_based(online)) {
+        args.push_back(online.delay_based_argument);
+    }
     return args;
 }
 

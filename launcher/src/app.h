@@ -510,7 +510,8 @@ private:
     bool arcade_on(const launcher::Online& online) const; // (Arcade while waiting: Online::arcade_default until switched)
     bool addresses_shown() const;  // (IP addresses: off until the player asks, Online::address_feature)
     void addresses_row(float width, bool first = false);  // (their switch, in a port whose games have none)
-    int delay_chosen(const launcher::Online& online) const;
+    int delay_chosen(const launcher::Online& online) const; // (-1: Automatic)
+    bool delay_based(const launcher::Online& online) const;
     void lobby_card(size_t which, float width, bool ready);
     // The matches on this network (launcher::LanListener, no online service: cps2recomp #751), of every game, or of
     // `only`'s; drawn when there are some, or when the online service can't be reached
