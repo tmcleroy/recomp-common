@@ -441,6 +441,451 @@ int main(int argc, char **argv) {
         // (the default layout is still two rows of three)
         CHECK(recomp::sdl::PanelLayout{}.columns == 3 && recomp::sdl::PanelLayout{}.rows == 2);
     }
+
+    // 8. Regression (Fault 1): Left Stick "kept as it was" must still protect its D-pad binding from conflicts
+    {
+        recomp::Bindings b8 = recomp::DefaultBindings(table);
+        auto cur8 = [&](int player, bool gamepad, int action) {
+            return gamepad ? PanelInput{b8.pad[player][action].button, b8.pad[player][action].axis, SDL_SCANCODE_UNKNOWN}
+                           : PanelInput{-1, -1, b8.key[player][action]};
+        };
+        auto push = [&](int axis, int value) {
+            setup.Event(Trigger(stick, axis, value));
+            setup.Event(Trigger(stick, axis, 0));
+        };
+        setup.Start(Steps(), 2, playerOf, cur8);
+        Press(setup, stick, SDL_GAMEPAD_BUTTON_SOUTH); // pick player 2's gamepad
+        push(SDL_GAMEPAD_AXIS_LEFTY, -30000); // Up: kept as DPAD_UP
+        push(SDL_GAMEPAD_AXIS_LEFTY, 30000);  // Down: kept as DPAD_DOWN
+        push(SDL_GAMEPAD_AXIS_LEFTX, -30000); // Left: kept as DPAD_LEFT
+        push(SDL_GAMEPAD_AXIS_LEFTX, 30000);  // Right: kept as DPAD_RIGHT
+        CHECK(setup.Steps()[static_cast<size_t>(setup.Step())].action == kLp);
+
+        // First press of DPAD_UP on LP must trigger conflict warning, stay on LP, and NOT clear Up
+        Press(setup, stick, SDL_GAMEPAD_BUTTON_DPAD_UP);
+        CHECK(setup.stage() == ButtonSetup::Stage::Buttons);
+        CHECK(setup.Steps()[static_cast<size_t>(setup.Step())].action == kLp);
+        CHECK(setup.Given()[kUp].input.button == SDL_GAMEPAD_BUTTON_DPAD_UP);
+
+        // Second press of DPAD_UP moves it to LP, clears Up, advances to MP, and re-asks Up at the end
+        Press(setup, stick, SDL_GAMEPAD_BUTTON_DPAD_UP);
+        CHECK(setup.Steps()[static_cast<size_t>(setup.Step())].action == kMp);
+        CHECK(!setup.Given()[kUp].input.Any());
+        CHECK(setup.Given()[kLp].input.button == SDL_GAMEPAD_BUTTON_DPAD_UP);
+    }
+
+    // 9. Regression (Fault 2): Keyboard Stage::Test: Arrow key does not hijack Enter; Tab focuses, Backspace exits focus
+    {
+        setup.Start(Steps(), 2, playerOf, current);
+        PressKey(setup, SDL_SCANCODE_1); // pick keyboard P1
+        const SDL_Scancode bindAll[] = {SDL_SCANCODE_UP, SDL_SCANCODE_DOWN, SDL_SCANCODE_LEFT, SDL_SCANCODE_RIGHT,
+                                        SDL_SCANCODE_A,  SDL_SCANCODE_S,    SDL_SCANCODE_D,    SDL_SCANCODE_Z,
+                                        SDL_SCANCODE_X,  SDL_SCANCODE_C,    SDL_SCANCODE_RETURN, SDL_SCANCODE_5};
+        for (SDL_Scancode key : bindAll) {
+            PressKey(setup, key);
+        }
+        CHECK(setup.stage() == ButtonSetup::Stage::Test);
+        // Pressing Up Arrow in free-test mode tests Up without entering focus mode, so Enter still keeps
+        PressKey(setup, SDL_SCANCODE_UP);
+        CHECK(setup.stage() == ButtonSetup::Stage::Test);
+        CHECK(PressKey(setup, SDL_SCANCODE_RETURN) == ButtonSetup::Result::Done);
+
+        // Entering focus mode with Tab, moving with Arrows, then exiting focus with Backspace restores Enter = Keep
+        setup.Start(Steps(), 2, playerOf, current);
+        PressKey(setup, SDL_SCANCODE_1);
+        for (SDL_Scancode key : bindAll) {
+            PressKey(setup, key);
+        }
+        CHECK(setup.stage() == ButtonSetup::Stage::Test);
+        PressKey(setup, SDL_SCANCODE_TAB);       // enter focus mode (focuses Up)
+        PressKey(setup, SDL_SCANCODE_DOWN);      // move focus
+        PressKey(setup, SDL_SCANCODE_BACKSPACE); // exit focus mode back to free test
+        CHECK(PressKey(setup, SDL_SCANCODE_RETURN) == ButtonSetup::Result::Done);
+    }
+
+    // 10. Regression (Fault 3): Clicking a panel button during Stage::Buttons must not skip remaining steps
+    {
+        const int w = 1152, h = 672;
+        const recomp::sdl::MenuPlace place{0, 0, w, h, w, h};
+        const recomp::menu_look::Look look = recomp::menu_look::WindowLook(w, h, nullptr);
+        const float u = look.u;
+        const float pw = std::min(w - 32 * u, 980 * u), ph = std::min(h - 32 * u, 640 * u);
+        const float px = std::round((w - pw) / 2), py = std::round((h - ph) / 2);
+        const float big = std::max(3.0f, std::round(4.0f * u));
+        const float gy = std::round(py + look.barHeight + 20 * u + look.lineStep + 6 * u + 7 * big + 22 * u);
+        const float key = 76 * u, gap = 10 * u, wide = 104 * u, between = 64 * u;
+        const float crossW = 3 * key + 2 * gap, buttonsW = 3 * wide + 2 * gap;
+        const float gx = std::round(px + (pw - (crossW + between + buttonsW)) / 2);
+        const float bx0 = gx + crossW + between;
+        const float rowsTop = gy + (crossW - (2 * key + gap)) / 2;
+        auto click = [&](float x, float y) {
+            SDL_Event e{};
+            e.type = SDL_EVENT_MOUSE_BUTTON_DOWN;
+            e.button.button = SDL_BUTTON_LEFT;
+            e.button.x = x;
+            e.button.y = y;
+            return setup.Event(e, nullptr, &place);
+        };
+        std::vector<uint32_t> pixels(static_cast<size_t>(w) * h);
+        setup.Start(Steps(), 2, playerOf, current);
+        PressKey(setup, SDL_SCANCODE_1);
+        PressKey(setup, SDL_SCANCODE_W); // Up
+        PressKey(setup, SDL_SCANCODE_S); // Down -> now on step 2 (Left)
+        CHECK(setup.Step() == 2);
+        setup.Draw(pixels.data(), w, h, 0);
+        // Click Up (step 0) on the panel
+        CHECK(click(gx + key + gap + key / 2, gy + key / 2) == ButtonSetup::Result::Open);
+        CHECK(setup.stage() == ButtonSetup::Stage::Buttons && setup.Step() == 0);
+        // Rebind Up to I -> must resume step 2 (Left), NOT jump to Stage::Test
+        PressKey(setup, SDL_SCANCODE_I);
+        CHECK(setup.stage() == ButtonSetup::Stage::Buttons && setup.Step() == 2);
+        CHECK(setup.Given()[kUp].input.key == SDL_SCANCODE_I);
+        // Click a later step (HP, slot 2, step 6) -> jumps to HP, then resumes Left, and skips HP when reaching it
+        setup.Draw(pixels.data(), w, h, 0);
+        CHECK(click(bx0 + 2 * (wide + gap) + wide / 2, rowsTop + key / 2) == ButtonSetup::Result::Open);
+        CHECK(setup.stage() == ButtonSetup::Stage::Buttons && setup.Step() == 6);
+        PressKey(setup, SDL_SCANCODE_O); // HP = O
+        CHECK(setup.stage() == ButtonSetup::Stage::Buttons && setup.Step() == 2);
+        PressKey(setup, SDL_SCANCODE_A); // Left
+        PressKey(setup, SDL_SCANCODE_D); // Right
+        PressKey(setup, SDL_SCANCODE_U); // LP
+        PressKey(setup, SDL_SCANCODE_P); // MP -> next should be LK (step 7), not HP (step 6) again
+        CHECK(setup.stage() == ButtonSetup::Stage::Buttons && setup.Step() == 7);
+    }
+
+    // 11. Regression (Fault 4): Stage::Test Up from top row reaches Start over / Keep; Down from Coin does not jump to top bar
+    {
+        auto finishPad = [&]() {
+            const int seq[] = {SDL_GAMEPAD_BUTTON_DPAD_UP, SDL_GAMEPAD_BUTTON_DPAD_DOWN, SDL_GAMEPAD_BUTTON_DPAD_LEFT,
+                               SDL_GAMEPAD_BUTTON_DPAD_RIGHT, SDL_GAMEPAD_BUTTON_WEST, SDL_GAMEPAD_BUTTON_NORTH,
+                               SDL_GAMEPAD_BUTTON_RIGHT_SHOULDER, SDL_GAMEPAD_BUTTON_SOUTH, SDL_GAMEPAD_BUTTON_EAST,
+                               SDL_GAMEPAD_BUTTON_LEFT_SHOULDER, SDL_GAMEPAD_BUTTON_START, SDL_GAMEPAD_BUTTON_BACK};
+            for (int btn : seq) {
+                Press(setup, stick, btn);
+            }
+            CHECK(setup.stage() == ButtonSetup::Stage::Test);
+        };
+        setup.Start(Steps(), 2, playerOf, current);
+        Press(setup, stick, SDL_GAMEPAD_BUTTON_SOUTH);
+        finishPad();
+        // Up focuses step 0 (Up); Up again moves up to Start over in the header bar; A starts over
+        Press(setup, stick, SDL_GAMEPAD_BUTTON_DPAD_UP);
+        Press(setup, stick, SDL_GAMEPAD_BUTTON_DPAD_UP);
+        Press(setup, stick, SDL_GAMEPAD_BUTTON_SOUTH);
+        CHECK(setup.stage() == ButtonSetup::Stage::Buttons && setup.Step() == 0);
+        // Pressing Up after Start over must advance to Down (step 1), proving it restarted all steps (not single-step Redo Up)
+        Press(setup, stick, SDL_GAMEPAD_BUTTON_DPAD_UP);
+        CHECK(setup.stage() == ButtonSetup::Stage::Buttons && setup.Step() == 1);
+        // Finish the rest of the restarted setup
+        const int restPad[] = {SDL_GAMEPAD_BUTTON_DPAD_DOWN, SDL_GAMEPAD_BUTTON_DPAD_LEFT, SDL_GAMEPAD_BUTTON_DPAD_RIGHT,
+                               SDL_GAMEPAD_BUTTON_WEST, SDL_GAMEPAD_BUTTON_NORTH, SDL_GAMEPAD_BUTTON_RIGHT_SHOULDER,
+                               SDL_GAMEPAD_BUTTON_SOUTH, SDL_GAMEPAD_BUTTON_EAST, SDL_GAMEPAD_BUTTON_LEFT_SHOULDER,
+                               SDL_GAMEPAD_BUTTON_START, SDL_GAMEPAD_BUTTON_BACK};
+        for (int btn : restPad) {
+            Press(setup, stick, btn);
+        }
+        CHECK(setup.stage() == ButtonSetup::Stage::Test);
+
+        // Up -> Up (Start over) -> Right (Keep) -> A keeps (Done)
+        Press(setup, stick, SDL_GAMEPAD_BUTTON_DPAD_UP);
+        Press(setup, stick, SDL_GAMEPAD_BUTTON_DPAD_UP);
+        Press(setup, stick, SDL_GAMEPAD_BUTTON_DPAD_RIGHT);
+        CHECK(Press(setup, stick, SDL_GAMEPAD_BUTTON_SOUTH) == ButtonSetup::Result::Done);
+
+        // Finish again; navigate down to Coin (Up -> Down -> Down -> Down -> Down), Down again must stay on Coin
+        setup.Start(Steps(), 2, playerOf, current);
+        Press(setup, stick, SDL_GAMEPAD_BUTTON_SOUTH);
+        finishPad();
+        Press(setup, stick, SDL_GAMEPAD_BUTTON_DPAD_UP);   // focuses Up (y=0)
+        Press(setup, stick, SDL_GAMEPAD_BUTTON_DPAD_DOWN); // Down (y=2)
+        Press(setup, stick, SDL_GAMEPAD_BUTTON_DPAD_DOWN); // Coin (y=3)
+        Press(setup, stick, SDL_GAMEPAD_BUTTON_DPAD_DOWN); // stays on Coin (must NOT jump to Start over / Keep)
+        Press(setup, stick, SDL_GAMEPAD_BUTTON_SOUTH);     // redoes Coin
+        CHECK(setup.stage() == ButtonSetup::Stage::Buttons && setup.Steps()[static_cast<size_t>(setup.Step())].place == PanelPlace::Coin);
+    }
+
+    // 12. Full screen from gamepad alone: Pick, Buttons (mixed Left Stick + D-pad, back, leave unset, conflict,
+    //     displace + re-ask), Test (mixed Left Stick + D-pad nav, single-step redo + back, Start over, Keep),
+    //     cancel from every stage changes nothing, and kept == shown.
+    {
+        recomp::Bindings bg = recomp::DefaultBindings(table);
+        const recomp::Bindings bgOrig = bg;
+        auto curG = [&](int player, bool gamepad, int action) {
+            return gamepad ? PanelInput{bg.pad[player][action].button, bg.pad[player][action].axis, SDL_SCANCODE_UNKNOWN}
+                           : PanelInput{-1, -1, bg.key[player][action]};
+        };
+        auto push = [&](int axis, int value) {
+            setup.Event(Trigger(stick, axis, value));
+            setup.Event(Trigger(stick, axis, 0));
+        };
+        // Cancel from Pick changes nothing
+        setup.Start(Steps(), 2, playerOf, curG);
+        CHECK(setup.stage() == ButtonSetup::Stage::Pick);
+        CHECK(Press(setup, stick, SDL_GAMEPAD_BUTTON_GUIDE) == ButtonSetup::Result::Cancelled && !setup.IsOpen());
+        // Cancel from Buttons changes nothing
+        setup.Start(Steps(), 2, playerOf, curG);
+        push(SDL_GAMEPAD_AXIS_LEFTY, -30000); // pick with Left Stick
+        CHECK(setup.stage() == ButtonSetup::Stage::Buttons && setup.Gamepad() && setup.Player() == 1);
+        Press(setup, stick, SDL_GAMEPAD_BUTTON_WEST); // change Up
+        CHECK(Press(setup, stick, SDL_GAMEPAD_BUTTON_GUIDE) == ButtonSetup::Result::Cancelled && !setup.IsOpen());
+        CHECK(bg.pad[1][kUp] == bgOrig.pad[1][kUp]);
+
+        // Full pass with mixed D-pad and Left Stick
+        setup.Start(Steps(), 2, playerOf, curG);
+        push(SDL_GAMEPAD_AXIS_LEFTX, 30000); // pick with Left Stick
+        Press(setup, stick, SDL_GAMEPAD_BUTTON_DPAD_UP);    // Up = D-pad Up
+        push(SDL_GAMEPAD_AXIS_LEFTY, 30000);                // Down = Left Stick (kept as DPAD_DOWN)
+        push(SDL_GAMEPAD_AXIS_LEFTX, -30000);               // Left = Left Stick (kept as DPAD_LEFT)
+        Press(setup, stick, SDL_GAMEPAD_BUTTON_DPAD_RIGHT); // Right = D-pad Right
+        CHECK(setup.Steps()[static_cast<size_t>(setup.Step())].action == kLp);
+        // Back one step (Select) -> Right, re-confirm with Left Stick Right
+        Press(setup, stick, SDL_GAMEPAD_BUTTON_BACK);
+        CHECK(setup.Steps()[static_cast<size_t>(setup.Step())].place == PanelPlace::Right);
+        push(SDL_GAMEPAD_AXIS_LEFTX, 30000); // Right = Left Stick (kept as DPAD_RIGHT)
+        CHECK(setup.Steps()[static_cast<size_t>(setup.Step())].action == kLp);
+        // Pressing DPAD_DOWN (kept by Left Stick) must warn and stay on LP
+        Press(setup, stick, SDL_GAMEPAD_BUTTON_DPAD_DOWN);
+        CHECK(setup.Steps()[static_cast<size_t>(setup.Step())].action == kLp);
+        CHECK(setup.Given()[kDown].input.button == SDL_GAMEPAD_BUTTON_DPAD_DOWN);
+        // Bind LP = West, MP = North, HP = Start (leave unset), LK = South, MK = East, HK = RB, Start = Start, Coin = Back
+        Press(setup, stick, SDL_GAMEPAD_BUTTON_WEST);           // LP
+        Press(setup, stick, SDL_GAMEPAD_BUTTON_NORTH);          // MP
+        Press(setup, stick, SDL_GAMEPAD_BUTTON_START);          // HP: unset
+        Press(setup, stick, SDL_GAMEPAD_BUTTON_SOUTH);          // LK
+        Press(setup, stick, SDL_GAMEPAD_BUTTON_EAST);           // MK
+        Press(setup, stick, SDL_GAMEPAD_BUTTON_RIGHT_SHOULDER); // HK
+        Press(setup, stick, SDL_GAMEPAD_BUTTON_START);          // Start
+        Press(setup, stick, SDL_GAMEPAD_BUTTON_BACK);           // Coin
+        CHECK(setup.stage() == ButtonSetup::Stage::Test);
+
+        // Mix Left Stick and D-pad in Test: Left Stick Down focuses first unset (HP)
+        push(SDL_GAMEPAD_AXIS_LEFTY, 30000);
+        Press(setup, stick, SDL_GAMEPAD_BUTTON_SOUTH); // enter Redo HP
+        CHECK(setup.stage() == ButtonSetup::Stage::Buttons && setup.Steps()[static_cast<size_t>(setup.Step())].action == kHp);
+        // Go back from single-step redo with Select -> returns to Test with HP still unset
+        Press(setup, stick, SDL_GAMEPAD_BUTTON_BACK);
+        CHECK(setup.stage() == ButtonSetup::Stage::Test);
+        CHECK(!setup.Given()[kHp].input.Any());
+        // Redo HP again and bind LB
+        Press(setup, stick, SDL_GAMEPAD_BUTTON_SOUTH);
+        Press(setup, stick, SDL_GAMEPAD_BUTTON_LEFT_SHOULDER);
+        CHECK(setup.stage() == ButtonSetup::Stage::Test);
+        // From HP (top-right button), Left Stick Up reaches Keep, D-pad Left reaches Start over, Left Stick Right back to Keep
+        push(SDL_GAMEPAD_AXIS_LEFTY, -30000);               // Keep
+        Press(setup, stick, SDL_GAMEPAD_BUTTON_DPAD_LEFT);  // Start over
+        push(SDL_GAMEPAD_AXIS_LEFTX, 30000);                // Keep
+        // Cancel from Test with Guide first (to prove leaving from Test changes nothing)
+        CHECK(Press(setup, stick, SDL_GAMEPAD_BUTTON_GUIDE) == ButtonSetup::Result::Cancelled);
+        CHECK(bg.pad[1][kHp] == bgOrig.pad[1][kHp]);
+
+        // Re-run and finish via Keep (A on focused Keep)
+        setup.Start(Steps(), 2, playerOf, curG);
+        Press(setup, stick, SDL_GAMEPAD_BUTTON_SOUTH);
+        push(SDL_GAMEPAD_AXIS_LEFTY, -30000);               // Up (DPAD_UP)
+        Press(setup, stick, SDL_GAMEPAD_BUTTON_DPAD_DOWN);  // Down (DPAD_DOWN)
+        push(SDL_GAMEPAD_AXIS_LEFTX, -30000);               // Left (DPAD_LEFT)
+        Press(setup, stick, SDL_GAMEPAD_BUTTON_DPAD_RIGHT); // Right (DPAD_RIGHT)
+        Press(setup, stick, SDL_GAMEPAD_BUTTON_WEST);       // LP
+        Press(setup, stick, SDL_GAMEPAD_BUTTON_NORTH);      // MP
+        Press(setup, stick, SDL_GAMEPAD_BUTTON_LEFT_SHOULDER); // HP = LB
+        Press(setup, stick, SDL_GAMEPAD_BUTTON_SOUTH);      // LK
+        Press(setup, stick, SDL_GAMEPAD_BUTTON_EAST);       // MK
+        Press(setup, stick, SDL_GAMEPAD_BUTTON_START);      // HK = unset
+        Press(setup, stick, SDL_GAMEPAD_BUTTON_START);      // Start
+        Press(setup, stick, SDL_GAMEPAD_BUTTON_BACK);       // Coin
+        CHECK(setup.stage() == ButtonSetup::Stage::Test);
+        // Snapshot what was shown (Given()) before Keep
+        const std::vector<recomp::sdl::ButtonGiven> shown = setup.Given();
+        Press(setup, stick, SDL_GAMEPAD_BUTTON_DPAD_UP);    // focuses first unset (HK)
+        push(SDL_GAMEPAD_AXIS_LEFTY, -30000);               // HP
+        push(SDL_GAMEPAD_AXIS_LEFTY, -30000);               // Keep
+        CHECK(Press(setup, stick, SDL_GAMEPAD_BUTTON_SOUTH) == ButtonSetup::Result::Done && !setup.IsOpen());
+        const std::vector<recomp::sdl::ButtonGiven> kept = setup.Given();
+        CHECK(kept.size() == shown.size());
+        for (size_t i = 0; i < kept.size(); i++) {
+            CHECK(kept[i].action == shown[i].action && kept[i].input == shown[i].input);
+        }
+        recomp::sdl::ApplyButtonSetup(bg, table, 1, true, kept);
+        for (const auto &g : kept) {
+            CHECK(bg.pad[1][g.action].button == g.input.button && bg.pad[1][g.action].axis == g.input.axis);
+        }
+    }
+
+    // 13. Full screen from keyboard alone: Pick, Buttons (back, Tab/Delete unset, conflict, displace),
+    //     Test (free-test Arrows, Tab focus, Arrows to Start over / Keep, single redo + Backspace back,
+    //     Backspace to exit focus, Enter to Keep), cancel from every stage changes nothing, kept == shown.
+    {
+        recomp::Bindings bk = recomp::DefaultBindings(table);
+        const recomp::Bindings bkOrig = bk;
+        auto curK = [&](int player, bool gamepad, int action) {
+            return gamepad ? PanelInput{bk.pad[player][action].button, bk.pad[player][action].axis, SDL_SCANCODE_UNKNOWN}
+                           : PanelInput{-1, -1, bk.key[player][action]};
+        };
+        // Cancel from Pick and Buttons with Esc
+        setup.Start(Steps(), 2, playerOf, curK);
+        CHECK(PressKey(setup, SDL_SCANCODE_ESCAPE) == ButtonSetup::Result::Cancelled);
+        setup.Start(Steps(), 2, playerOf, curK);
+        PressKey(setup, SDL_SCANCODE_1);
+        PressKey(setup, SDL_SCANCODE_W);
+        CHECK(PressKey(setup, SDL_SCANCODE_ESCAPE) == ButtonSetup::Result::Cancelled);
+        CHECK(bk.key[0][kUp] == bkOrig.key[0][kUp]);
+
+        // Full keyboard flow
+        setup.Start(Steps(), 2, playerOf, curK);
+        PressKey(setup, SDL_SCANCODE_1);
+        PressKey(setup, SDL_SCANCODE_UP);        // Up
+        PressKey(setup, SDL_SCANCODE_DOWN);      // Down
+        PressKey(setup, SDL_SCANCODE_LEFT);      // Left
+        PressKey(setup, SDL_SCANCODE_RIGHT);     // Right
+        PressKey(setup, SDL_SCANCODE_A);         // LP
+        PressKey(setup, SDL_SCANCODE_BACKSPACE); // back to LP
+        CHECK(setup.Steps()[static_cast<size_t>(setup.Step())].action == kLp);
+        PressKey(setup, SDL_SCANCODE_A);         // LP = A
+        PressKey(setup, SDL_SCANCODE_S);         // MP = S
+        PressKey(setup, SDL_SCANCODE_TAB);       // HP = unset
+        PressKey(setup, SDL_SCANCODE_Z);         // LK = Z
+        PressKey(setup, SDL_SCANCODE_X);         // MK = X
+        PressKey(setup, SDL_SCANCODE_DELETE);    // HK = unset
+        PressKey(setup, SDL_SCANCODE_RETURN);    // Start = Enter
+        PressKey(setup, SDL_SCANCODE_5);         // Coin = 5
+        CHECK(setup.stage() == ButtonSetup::Stage::Test);
+        Write(folder, "13-keyboard-test-free", setup, 0);
+
+        // Arrows in free test do not hijack Enter or change focus
+        PressKey(setup, SDL_SCANCODE_UP);
+        PressKey(setup, SDL_SCANCODE_DOWN);
+        // Tab enters focus on first unset (HP)
+        PressKey(setup, SDL_SCANCODE_TAB);
+        Write(folder, "14-keyboard-test-focused", setup, 0);
+        // Enter enters single-step redo on HP; Backspace returns to Test without setting HP
+        PressKey(setup, SDL_SCANCODE_RETURN);
+        CHECK(setup.stage() == ButtonSetup::Stage::Buttons && setup.Steps()[static_cast<size_t>(setup.Step())].action == kHp);
+        PressKey(setup, SDL_SCANCODE_BACKSPACE);
+        CHECK(setup.stage() == ButtonSetup::Stage::Test && !setup.Given()[kHp].input.Any());
+        // Space also activates focused HP; bind D
+        PressKey(setup, SDL_SCANCODE_SPACE);
+        CHECK(setup.stage() == ButtonSetup::Stage::Buttons && setup.Steps()[static_cast<size_t>(setup.Step())].action == kHp);
+        PressKey(setup, SDL_SCANCODE_D);
+        CHECK(setup.stage() == ButtonSetup::Stage::Test && setup.Given()[kHp].input.key == SDL_SCANCODE_D);
+        // Up from HP reaches Keep; Left reaches Start over; Right back to Keep; Enter keeps
+        PressKey(setup, SDL_SCANCODE_UP);
+        Write(folder, "15-keyboard-test-keep", setup, 0);
+        PressKey(setup, SDL_SCANCODE_LEFT);  // Start over
+        PressKey(setup, SDL_SCANCODE_RIGHT); // Keep
+        const std::vector<recomp::sdl::ButtonGiven> shownK = setup.Given();
+        CHECK(PressKey(setup, SDL_SCANCODE_RETURN) == ButtonSetup::Result::Done && !setup.IsOpen());
+        const std::vector<recomp::sdl::ButtonGiven> keptK = setup.Given();
+        CHECK(keptK.size() == shownK.size());
+        recomp::sdl::ApplyButtonSetup(bk, table, 0, false, keptK);
+        for (const auto &g : keptK) {
+            CHECK(bk.key[0][g.action] == g.input.key);
+        }
+        CHECK(bk.key[0][kHp] == SDL_SCANCODE_D && bk.key[0][kHk] == SDL_SCANCODE_UNKNOWN);
+    }
+
+    // 14. Full screen with the mouse: Back, Previous, Leave unset, clicking keys mid-setup and in Test,
+    //     Start over, Keep, cancel changes nothing, kept == shown.
+    {
+        const int w = 1152, h = 672;
+        const recomp::sdl::MenuPlace place{0, 0, w, h, w, h};
+        const recomp::menu_look::Look look = recomp::menu_look::WindowLook(w, h, nullptr);
+        const float u = look.u;
+        const float pw = std::min(w - 32 * u, 980 * u), ph = std::min(h - 32 * u, 640 * u);
+        const float px = std::round((w - pw) / 2), py = std::round((h - ph) / 2);
+        const float barMidY = py + look.barHeight / 2;
+        const float big = std::max(3.0f, std::round(4.0f * u));
+        const float gy = std::round(py + look.barHeight + 20 * u + look.lineStep + 6 * u + 7 * big + 22 * u);
+        const float key = 76 * u, gap = 10 * u, wide = 104 * u, between = 64 * u;
+        const float crossW = 3 * key + 2 * gap, buttonsW = 3 * wide + 2 * gap;
+        const float gx = std::round(px + (pw - (crossW + between + buttonsW)) / 2);
+        const float bx0 = gx + crossW + between;
+        const float pillH = 42 * u;
+        const float pillY = gy + crossW + 16 * u;
+        const float miniMidY = pillY + pillH + 14 * u + 17 * u;
+        std::vector<uint32_t> pixels(static_cast<size_t>(w) * h);
+        auto clickAt = [&](float x, float y, Uint8 button = SDL_BUTTON_LEFT) {
+            setup.Draw(pixels.data(), w, h, 0);
+            SDL_Event e{};
+            e.type = SDL_EVENT_MOUSE_BUTTON_DOWN;
+            e.button.button = button;
+            e.button.x = x;
+            e.button.y = y;
+            return setup.Event(e, nullptr, &place);
+        };
+        recomp::Bindings bm = recomp::DefaultBindings(table);
+        const recomp::Bindings bmOrig = bm;
+        auto curM = [&](int player, bool gamepad, int action) {
+            return gamepad ? PanelInput{bm.pad[player][action].button, bm.pad[player][action].axis, SDL_SCANCODE_UNKNOWN}
+                           : PanelInput{-1, -1, bm.key[player][action]};
+        };
+
+        // Start, click Back in Pick -> Cancelled
+        setup.Start(Steps(), 2, playerOf, curM);
+        CHECK(clickAt(px + 30 * u, barMidY) == ButtonSetup::Result::Cancelled);
+
+        // Pick keyboard P1, use mouse pills (Leave unset, Previous) and click panel keys mid-setup
+        setup.Start(Steps(), 2, playerOf, curM);
+        PressKey(setup, SDL_SCANCODE_1);
+        PressKey(setup, SDL_SCANCODE_W); // Up
+        // Click Leave unset pill on Down (center-right of centered Previous+Leave unset pair)
+        CHECK(setup.Step() == 1);
+        CHECK(clickAt(px + pw / 2 + 60 * u, miniMidY) == ButtonSetup::Result::Open);
+        CHECK(setup.Step() == 2 && !setup.Given()[kDown].input.Any());
+        // Click Previous pill -> returns to Down (step 1)
+        CHECK(clickAt(px + pw / 2 - 60 * u, miniMidY) == ButtonSetup::Result::Open);
+        CHECK(setup.Step() == 1);
+        PressKey(setup, SDL_SCANCODE_S); // Down = S
+        // Finish remaining steps
+        const SDL_Scancode restM[] = {SDL_SCANCODE_A, SDL_SCANCODE_D, SDL_SCANCODE_U, SDL_SCANCODE_I, SDL_SCANCODE_O,
+                                      SDL_SCANCODE_J, SDL_SCANCODE_K, SDL_SCANCODE_L, SDL_SCANCODE_RETURN, SDL_SCANCODE_5};
+        for (SDL_Scancode k : restM) {
+            PressKey(setup, k);
+        }
+        CHECK(setup.stage() == ButtonSetup::Stage::Test);
+        // In Test, click LK (slot 3: bottom-left button) -> enters single-step redo
+        // (Note: in Test with no lead line, y is slightly higher by ~0.5*lineStep; Draw computes exact hits,
+        //  so click near the vertical middle of bottom-left button)
+        const float testGy = std::round(py + look.barHeight + 20 * u + look.lineStep * 0.5f + 7 * big + 22 * u);
+        const float testRowsTop = testGy + (crossW - (2 * key + gap)) / 2;
+        CHECK(clickAt(bx0 + wide / 2, testRowsTop + key + gap + key / 2) == ButtonSetup::Result::Open);
+        CHECK(setup.stage() == ButtonSetup::Stage::Buttons && setup.Steps()[static_cast<size_t>(setup.Step())].action == kLk);
+        // Click Previous pill to return to Test without changing LK
+        CHECK(clickAt(px + pw / 2 - 60 * u, miniMidY) == ButtonSetup::Result::Open);
+        CHECK(setup.stage() == ButtonSetup::Stage::Test && setup.Given()[kLk].input.key == SDL_SCANCODE_J);
+        // Click LK again and rebind to N
+        CHECK(clickAt(bx0 + wide / 2, testRowsTop + key + gap + key / 2) == ButtonSetup::Result::Open);
+        PressKey(setup, SDL_SCANCODE_N);
+        CHECK(setup.stage() == ButtonSetup::Stage::Test && setup.Given()[kLk].input.key == SDL_SCANCODE_N);
+        // Click Start over in header bar (just left of Keep on the right)
+        CHECK(clickAt(px + pw - 150 * u, barMidY) == ButtonSetup::Result::Open);
+        CHECK(setup.stage() == ButtonSetup::Stage::Buttons && setup.Step() == 0);
+        // Complete again, then click Back from Test -> Cancelled, nothing changed
+        const SDL_Scancode allM[] = {SDL_SCANCODE_W, SDL_SCANCODE_S, SDL_SCANCODE_A, SDL_SCANCODE_D, SDL_SCANCODE_U, SDL_SCANCODE_I,
+                                     SDL_SCANCODE_O, SDL_SCANCODE_N, SDL_SCANCODE_K, SDL_SCANCODE_L, SDL_SCANCODE_RETURN, SDL_SCANCODE_5};
+        for (SDL_Scancode k : allM) {
+            PressKey(setup, k);
+        }
+        CHECK(setup.stage() == ButtonSetup::Stage::Test);
+        CHECK(clickAt(px + 30 * u, barMidY) == ButtonSetup::Result::Cancelled && !setup.IsOpen());
+        CHECK(bm.key[0][kUp] == bmOrig.key[0][kUp]);
+
+        // Re-enter, complete, and click Keep in top-right header bar
+        setup.Start(Steps(), 2, playerOf, curM);
+        PressKey(setup, SDL_SCANCODE_1);
+        for (SDL_Scancode k : allM) {
+            PressKey(setup, k);
+        }
+        CHECK(setup.stage() == ButtonSetup::Stage::Test);
+        const std::vector<recomp::sdl::ButtonGiven> shownM = setup.Given();
+        CHECK(clickAt(px + pw - 35 * u, barMidY) == ButtonSetup::Result::Done && !setup.IsOpen());
+        const std::vector<recomp::sdl::ButtonGiven> keptM = setup.Given();
+        CHECK(keptM.size() == shownM.size());
+        recomp::sdl::ApplyButtonSetup(bm, table, 0, false, keptM);
+        for (const auto &g : keptM) {
+            CHECK(bm.key[0][g.action] == g.input.key);
+        }
+        CHECK(bm.key[0][kLk] == SDL_SCANCODE_N && bm.key[0][kUp] != bmOrig.key[0][kUp]);
+    }
     printf("button_panel_test: ok\n");
     return 0;
 }

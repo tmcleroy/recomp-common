@@ -312,14 +312,14 @@ private:
     // Logical 2D position of each Test item (independent of screen size, so gamepad navigation works before Draw)
     void TestItemPos(int idx, float &x, float &y) const {
         const int n = static_cast<int>(m_steps.size());
-        if (idx == n) { // Start over
-            x = 2.0f;
-            y = 4.0f;
+        if (idx == n) { // Start over (top-right header bar, left of Keep)
+            x = 4.0f;
+            y = -1.0f;
             return;
         }
-        if (idx == n + 1) { // Keep
-            x = 4.5f;
-            y = 4.0f;
+        if (idx == n + 1) { // Keep (top-right header bar)
+            x = 5.5f;
+            y = -1.0f;
             return;
         }
         const ButtonStep &s = m_steps[static_cast<size_t>(idx)];
@@ -406,6 +406,26 @@ private:
         m_note.clear();
         m_noteIsWarning = false;
     }
+    void JumpToStep(int step) {
+        if (!Asked(step) || m_stage != Stage::Buttons || m_single) {
+            BeginSingle(step, PanelInput());
+            return;
+        }
+        ClearConflict();
+        m_note.clear();
+        m_noteIsWarning = false;
+        m_held = PanelInput();
+        if (step == m_step) {
+            return;
+        }
+        const auto from = m_queue.begin() + m_queuePos;
+        const auto it = std::find(from, m_queue.end(), step);
+        if (it != m_queue.end()) {
+            m_queue.erase(it);
+        }
+        m_queue.insert(m_queue.begin() + m_queuePos, step);
+        m_step = step;
+    }
     void ClearConflict() {
         m_conflictOwner = -1;
         m_conflictInput = PanelInput();
@@ -474,6 +494,8 @@ private:
         const ButtonStep &step = m_steps[static_cast<size_t>(m_step)];
         if (step.place == LeftStickPlace(way) && std::find(m_now.begin(), m_now.end(), input) == m_now.end()) {
             ClearConflict();
+            m_taken[static_cast<size_t>(m_step)] = m_now[static_cast<size_t>(m_step)].Any();
+            m_skipped[static_cast<size_t>(m_step)] = false;
             m_note = i18n::TrFormat("{}: the stick always moves it, so it is kept as it was.", {StepDisplayName(step)});
             m_noteIsWarning = false;
             Next();
@@ -537,7 +559,7 @@ private:
             return Result::Open;
         case HitKind::Key:
             if (m_stage != Stage::Pick && Asked(hit->step)) {
-                BeginSingle(hit->step, PanelInput());
+                JumpToStep(hit->step);
             }
             return Result::Open;
         }
@@ -736,39 +758,50 @@ private:
                 }
             }
         } else {
-            if (input.key == SDL_SCANCODE_UP) {
-                MoveTestFocus(0, -1);
-                return Result::Open;
-            }
-            if (input.key == SDL_SCANCODE_DOWN) {
-                MoveTestFocus(0, 1);
-                return Result::Open;
-            }
-            if (input.key == SDL_SCANCODE_LEFT) {
-                MoveTestFocus(-1, 0);
-                return Result::Open;
-            }
-            if (input.key == SDL_SCANCODE_RIGHT) {
-                MoveTestFocus(1, 0);
-                return Result::Open;
-            }
             if (input.key == SDL_SCANCODE_TAB) {
                 const int total = TestItemCount();
-                m_testFocus = total > 0 ? (m_testFocus + 1) % total : -1;
+                if (m_testFocus < 0) {
+                    const int unset = FirstUnsetStep();
+                    m_testFocus = unset >= 0 ? unset : (m_steps.empty() ? TestKeepIdx() : 0);
+                } else {
+                    m_testFocus = total > 0 ? (m_testFocus + 1) % total : -1;
+                }
                 return Result::Open;
             }
-            if (m_testFocus >= 0 && (input.key == SDL_SCANCODE_RETURN || input.key == SDL_SCANCODE_KP_ENTER || input.key == SDL_SCANCODE_SPACE)) {
-                if (m_testFocus == TestKeepIdx()) {
-                    return Close(Result::Done);
-                }
-                if (m_testFocus == TestAgainIdx()) {
-                    m_held = input;
-                    Again();
+            if (m_testFocus >= 0) {
+                if (input.key == SDL_SCANCODE_BACKSPACE) {
+                    m_testFocus = -1;
                     return Result::Open;
                 }
-                if (Asked(m_testFocus)) {
-                    BeginSingle(m_testFocus, input);
+                if (input.key == SDL_SCANCODE_UP) {
+                    MoveTestFocus(0, -1);
                     return Result::Open;
+                }
+                if (input.key == SDL_SCANCODE_DOWN) {
+                    MoveTestFocus(0, 1);
+                    return Result::Open;
+                }
+                if (input.key == SDL_SCANCODE_LEFT) {
+                    MoveTestFocus(-1, 0);
+                    return Result::Open;
+                }
+                if (input.key == SDL_SCANCODE_RIGHT) {
+                    MoveTestFocus(1, 0);
+                    return Result::Open;
+                }
+                if (input.key == SDL_SCANCODE_RETURN || input.key == SDL_SCANCODE_KP_ENTER || input.key == SDL_SCANCODE_SPACE) {
+                    if (m_testFocus == TestKeepIdx()) {
+                        return Close(Result::Done);
+                    }
+                    if (m_testFocus == TestAgainIdx()) {
+                        m_held = input;
+                        Again();
+                        return Result::Open;
+                    }
+                    if (Asked(m_testFocus)) {
+                        BeginSingle(m_testFocus, input);
+                        return Result::Open;
+                    }
                 }
             }
         }
@@ -1110,7 +1143,7 @@ inline void ButtonSetup::Draw(uint32_t *pixels, int width, int height, uint64_t 
         break;
     case Stage::Buttons:
         if (Asked(m_step)) {
-            const bool reasked = !m_single && m_queuePos >= static_cast<int>(m_steps.size());
+            const bool reasked = !m_single && std::find(m_queue.begin(), m_queue.begin() + m_queuePos, m_step) != m_queue.begin() + m_queuePos;
             lead = reasked ? i18n::TrFormat("Set {} again", {StepDisplayName(m_steps[static_cast<size_t>(m_step)])})
                            : i18n::Tr(m_gamepad ? "Press the button for" : "Press the key for");
             ask = StepDisplayName(m_steps[static_cast<size_t>(m_step)]);
@@ -1401,9 +1434,11 @@ inline void ButtonSetup::Draw(uint32_t *pixels, int width, int height, uint64_t 
             }
         } else {
             if (m_testFocus >= 0 && Asked(m_testFocus)) {
-                help[0] = i18n::TrFormat("Enter: redo {}   Arrows: move", {StepDisplayName(m_steps[static_cast<size_t>(m_testFocus)])});
+                help[0] = i18n::TrFormat("Enter: redo {}   Backspace: test   Arrows: move", {StepDisplayName(m_steps[static_cast<size_t>(m_testFocus)])});
+            } else if (m_testFocus >= 0) {
+                help[0] = i18n::Tr("Enter: choose   Backspace: test   Arrows: move");
             } else {
-                help[0] = i18n::Tr("Arrows: pick a button   Enter: keep   Click a key to redo");
+                help[0] = i18n::Tr("Tab: pick a button   Enter: keep   Click a key to redo");
             }
         }
         help[1] = i18n::Tr("Esc, Guide or Start+Select: leave, nothing changed");
