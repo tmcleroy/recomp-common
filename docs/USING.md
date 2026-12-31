@@ -307,7 +307,8 @@ one for one on a mode of more lines; and a vertical game is shown as the board s
   place, set on the CRT. `CrtPictureAdjust::Start(screen.Geometry())`, the player's presses to `Press`, `Due` each
   frame to `ArcadeScreen::SetGeometry`, `Draw` (the board's size) in place of the game's picture, no game frame while
   `IsOpen()`; Kept: `SaveCrtGeometry(Now())`, Cancelled: `SetGeometry(Was())` where `Applied()` isn't it. The geometry
-  (`CrtGeometry`: width, across, down, ±`kCrtGeometrySteps`) is the machine's, `crt.ini` in
+  (`CrtGeometry`: width, across, down, ±`kCrtGeometrySteps`, wider only `kCrtWiderSteps`; a place the mode has no room for goes
+  back to the last step that fits) is the machine's, `crt.ini` in
   `SDL_GetPrefPath("recomp", "CRT")`, read by every `ArcadeScreen` and given to each mode Switchres makes.
 
 With CRT output on (features named `crt_output` and `crt_display`, as above), the shared launcher opens as the **CRT

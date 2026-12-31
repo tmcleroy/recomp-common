@@ -94,7 +94,11 @@ int main() {
         for (int i = 0; i < 30; i++) {
             adjust.Press(CrtAction::Wider, 3000);
         }
-        CHECK(adjust.Now().width == kCrtGeometrySteps);
+        CHECK(adjust.Now().width == kCrtWiderSteps);
+        for (int i = 0; i < 60; i++) {
+            adjust.Press(CrtAction::Narrower, 3000);
+        }
+        CHECK(adjust.Now().width == -kCrtGeometrySteps && CrtHSize(adjust.Now()) >= 0.5);
         adjust.Press(CrtAction::Reset, 4000);
         CHECK(adjust.Now() == CrtGeometry{} && adjust.Was() == (CrtGeometry{1, 2, 3}));
         CHECK(adjust.Press(CrtAction::Cancel, 5000) == CrtPictureAdjust::Result::Cancelled && !adjust.IsOpen());
@@ -104,6 +108,10 @@ int main() {
         CHECK(recomp::text::TextWidth("A / Enter: keep   B / Esc: cancel", 1) + 12 <= 384);
     }
     CHECK(CrtHSize({5, 0, 0}) > 1.09 && CrtHSize({5, 0, 0}) < 1.11 && CrtHShift({0, 8, 0}, 2560, 384) == 107 && CrtHShift({0, -1, 0}, 384, 384) == -2);
+    // (a place the mode has no room for: the last whole step that fits; one it has room for: itself)
+    CHECK(CrtGeometryHeld({-10, 20, 25}, 2560, 320, 135, 2) == (CrtGeometry{-10, 8, 2}));
+    CHECK(CrtGeometryHeld({0, -25, -20}, 2560, 384, -200, -15) == (CrtGeometry{0, -15, -15}));
+    CHECK(CrtGeometryHeld({3, 8, -4}, 2560, 384, 107, -4) == (CrtGeometry{3, 8, -4}));
     // (the choices' words)
     CHECK(ArcadeBoardName(cps2) == "384 x 224");
     CHECK(ArcadeDescription(cps2).find("59.64 Hz") != std::string::npos && ArcadeDescription(cps2).find("240 lines") != std::string::npos);
