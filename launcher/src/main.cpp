@@ -829,6 +829,9 @@ int main(int argc, char** argv) {
         previous = now;
         ImGui_ImplSDLRenderer3_NewFrame();
         ImGui_ImplSDL3_NewFrame();
+        if (pressing) {
+            io.DeltaTime = 1.0f / 60.0f;  // (the test's keys are held for frames: on a slow computer they would be long enough to repeat)
+        }
         ignore_held();
         ImGui::NewFrame();
         touch.frame();
