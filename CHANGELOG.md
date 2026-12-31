@@ -5,6 +5,12 @@ a minor version. A port's copy only changes when it runs `tools/sync-common.sh`.
 
 ## Unreleased
 
+- **Launcher: the CRT launcher** (`launcher/src/crt_launcher.cpp`, `crt_view.h`, `crt_view.cpp`, new; a player's ask): with the
+  games' CRT output on, the launcher opens full screen on the CRT as a 240p list of the games, with the chosen one's picture
+  and version, for a stick and buttons alone. Its menu (B) turns it for a monitor on its side, and goes to the full launcher.
+  Start up's CRT launcher switch turns it off (`[crt] launcher=0`), Big Picture's button opens it again, and `--crt` opens it
+  whatever CRT output is. A port of one game gets its picture alone. Nothing for a port to do but sync; `crt_view.h` draws
+  for a port with a front of its own.
 - **Launcher: Input delay can be Automatic** (`Online::delay_auto`): first in the row's list and its default; no
   `delay_argument` is passed, for a game that fits the delay to the connection. A number already chosen is kept.
 - **Launcher: Netcode, rollback or delay-based** (`Online::delay_based_argument`): the host's choice, Rollback until they

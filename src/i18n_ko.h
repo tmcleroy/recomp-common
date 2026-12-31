@@ -1203,6 +1203,14 @@ inline constexpr Entry kKorean[] = {
     {"SIDE ART: YOUR PICTURE MUST BE A PNG, JPG, GIF OR BMP", "사이드 아트: 그림은 PNG, JPG, GIF, BMP여야 합니다"},
     {"SIDE ART: NAME YOUR PICTURE LEFT, RIGHT OR SPLIT", "사이드 아트: 그림 이름을 LEFT, RIGHT, SPLIT 중 하나로 하세요"},
     {"SIDE ART: ON SHOWS LEFT AND RIGHT, SPLIT SHOWS SPLIT", "사이드 아트: ON은 LEFT와 RIGHT, SPLIT은 SPLIT을 표시합니다"},
+    // (the CRT launcher: launcher/src/crt_launcher.cpp)
+    {"Page", "페이지"},
+    {"Screen", "화면"},
+    {"Full launcher", "전체 런처"},
+    {"CRT launcher", "CRT 런처"},
+    {"With CRT output on, opens a simple 240p list of the games on the CRT.", "CRT 출력이 켜져 있으면 CRT에 간단한 240p 게임 목록을 엽니다."},
+    {"No games are set up yet. Choose their files in the full launcher.", "아직 설정된 게임이 없습니다. 전체 런처에서 파일을 선택하세요."},
+    {"The game stopped with an error.", "게임이 오류로 중지되었습니다."},
 };
 
 } // namespace recomp::i18n

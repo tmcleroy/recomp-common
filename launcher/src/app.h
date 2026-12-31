@@ -33,6 +33,7 @@
 #include <cstdint>
 #include "own_shaders.h"
 #include "clips.h"
+#include "crt_view.h"
 #include "preview.h"
 #include "start_cache.h"
 #include "scene_page.h"
@@ -119,6 +120,9 @@ public:
     // alone. Opened from the top bar, the Start up card ([launcher] big_picture) or --big-picture; Esc leaves it.
     void open_big_picture();
     bool in_big_picture() const { return big_picture_.on; }
+    // The CRT launcher (crt_launcher.cpp): Big Picture's games at a CRT's 240 lines. Opened with the launcher while the games'
+    // CRT output is on, by Big Picture's button then, or by --crt
+    void open_crt_launcher();
     // Text and UI scale multiplier chosen on the Settings page ([launcher] ui_scale); main.cpp multiplies the
     // display's content scale by it before each frame so changes apply immediately.
     float ui_scale() const { return ui_scale_; }
@@ -138,6 +142,7 @@ private:
     };
     struct BigPictureState {
         bool on = false;
+        bool crt = false;              // (the CRT launcher: crt_frame, crt_event)
         bool was_full_screen = false;  // (the window before it: as it was again after)
         std::string id;                // the game shown ([big_picture] game)
         unsigned held = 0;             // (the gamepads' directions held, and when they next repeat)
@@ -158,7 +163,7 @@ private:
         uint64_t live_serial = 0;
         std::vector<uint32_t> live_pixels;
     };
-    enum { kBigLeft, kBigRight, kBigUp, kBigDown, kBigPlay, kBigVersion };
+    enum { kBigLeft, kBigRight, kBigUp, kBigDown, kBigPlay, kBigVersion, kBigPageUp, kBigPageDown };
     BigPictureState big_picture_;
     void close_big_picture();
     void big_picture_frame();
@@ -179,6 +184,40 @@ private:
     const BigPicturePicture* big_picture_picture(const std::filesystem::path& path, double aspect, bool blurred);
     const BigPicturePicture* big_picture_title(size_t which);
     const BigPicturePicture* big_picture_screen(size_t which);
+    std::filesystem::path big_picture_title_file(size_t which) const;
+    std::filesystem::path big_picture_screen_file(size_t which) const;
+
+    // The CRT launcher (crt_launcher.cpp)
+    struct CrtState {
+        launcher::crt::View view;
+        launcher::crt::Picture picture;  // (the chosen game's, its file, and when that was last looked for)
+        std::filesystem::path picture_file;
+        std::filesystem::file_time_type picture_time{};
+        size_t picture_for = static_cast<size_t>(-1);
+        Uint64 picture_looked = 0;
+        uint64_t serial = 0;
+        std::vector<uint32_t> upright, turned;
+        SDL_Texture* texture = nullptr;
+        int texture_w = 0, texture_h = 0;
+        int least_w = 0, least_h = 0;  // (the window's least size, as it was)
+        bool menu = false;
+        size_t line = 0;
+        int armed = -1;  // (Restart or Shut down pressed once)
+    };
+    CrtState crt_;
+    int crt_setting(const char* name) const;
+    bool crt_output_on() const;
+    bool crt_launcher_wanted() const;
+    int crt_turn() const;
+    std::vector<BigPictureGame> crt_games() const;
+    void crt_move(int by, bool round);
+    void crt_play();
+    void crt_action(int action);
+    void crt_menu_action(int action);
+    bool crt_event(const SDL_Event& event);
+    const launcher::crt::Picture* crt_picture(size_t which);
+    void crt_frame();
+    void crt_close();
 
     // One game the launcher starts: a port's launcher has one, a collection's one for each of its games.
     struct Slot {

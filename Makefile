@@ -6,7 +6,7 @@ CC ?= cc
 CXXFLAGS := -std=c++17 -O2 -Wall -Wextra -Wpedantic -Isrc
 B := build
 
-.PHONY: test example launcher launcher-no-updates launcher-shots audit clean
+.PHONY: test example launcher crt-view-test launcher-no-updates launcher-shots audit clean
 test: $(B)/overlay_text_test $(B)/menu_test $(B)/menu_tabs_test $(B)/i18n_test $(B)/c_test $(B)/settings_test $(B)/settings_c_test $(B)/folders_test $(B)/proxy_test $(B)/update_test $(B)/messages_test $(B)/online_test $(B)/covers_test $(B)/layout_test $(B)/curl_args_test $(B)/menu_buttons_test $(B)/menu_buttons_port_test $(B)/own_shaders_test $(B)/own_shaders_test20 $(B)/shader_params_test $(B)/menu_turn_test $(B)/frame_delay_test $(B)/report_test $(B)/archive_test $(B)/scene_page_test $(B)/scene_page_test20 $(B)/idle_cursor_test $(B)/state_slots_test $(B)/frame_time_test $(B)/menu_theme_test $(B)/developers_test
 	@$(B)/menu_test
 	@$(B)/menu_tabs_test
@@ -267,6 +267,10 @@ $(B)/shot: examples/shot.cpp src/menu.cpp src/menu.h src/menu_look.h src/menu_th
 launcher:
 	@cmake -S launcher/example -B $(B)/launcher > /dev/null
 	@cmake --build $(B)/launcher
+# The CRT launcher's picture (launcher/src/crt_view.cpp; stb_truetype.h is the one `make launcher` fetched)
+crt-view-test: launcher
+	$(CXX) $(CXXFLAGS) -Ilauncher/src -isystem $(B)/launcher/_deps/stb-src -fsanitize=address,undefined tests/crt_view_test.cpp launcher/src/crt_view.cpp -o $(B)/crt_view_test
+	@$(B)/crt_view_test
 # The same with no updates (no LAUNCHER_UPDATE_REPO), as some ports build it: only that it compiles
 launcher-no-updates:
 	@cmake -S launcher/example -B $(B)/launcher-no-updates -DEXAMPLE_NO_UPDATES=ON > /dev/null
