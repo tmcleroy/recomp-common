@@ -72,6 +72,38 @@ namespace {
 
 int main() {
     const MenuConfig config = Config();
+    {
+        // MenuPage::order: the rows it names first, a page's and Speed's too; the rest as they were, and no row lost
+        g_values = {{1, 1}};
+        MenuConfig ordered = Config();
+        for (MenuPage &page : ordered.pages) {
+            if (page.name == layout::kGame) {
+                page.order = {"Not there", "Free play", "Mute"};
+            }
+        }
+        ordered.pages.push_back({layout::kDisplay, "", ""});
+        ordered.pages.back().order = {"Wide", "Arcade monitor"};
+        Menu menu;
+        menu.Configure(ordered);
+        menu.Open();
+        const auto rows = [&](int count) {
+            std::string all;
+            for (int i = 0; i < count; i++) {
+                const std::string line = menu.Line();
+                for (const char *title : {"Free play", "Mute", "Speed", "Wide", "Arcade monitor", "Shader"}) {
+                    if (line.find(title) != std::string::npos) {
+                        all += std::string(title) + ",";
+                        break;
+                    }
+                }
+                menu.Buttons(kMenuDown);
+            }
+            return all;
+        };
+        CHECK(rows(3) == "Free play,Mute,Speed,");
+        Press(menu, {kMenuTabNext});
+        CHECK(rows(3) == "Wide,Arcade monitor,Shader,");
+    }
     CHECK(config.tabs.size() == 10); // (System only shown when the launcher offers it: below)
     CHECK(config.bar.size() == 5); // Save, Load, Slot, Reset, Quit
     {

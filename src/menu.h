@@ -116,6 +116,9 @@ struct MenuPage {
     std::vector<MenuRow::Kind> rows = {};
     // Its commands first, above those rows (the Training mode page's Start, which a player comes to the page for)
     bool commandsFirst = false;
+    // Rows that come first on this page, in this order, by what they say: a feature's or a command's title, a page's name,
+    // "Speed", "Mute". One that is not there is passed over; the rest follow as they would have been
+    std::vector<std::string> order = {};
 };
 
 // A tab of the tabbed menu (MenuConfig::tabs): the rows of its pages one after another (each page's under a heading of
@@ -349,6 +352,7 @@ private:
     };
     void Fill();
     void PageRows(const std::string &page, bool tabbed);
+    void OrderRows(size_t from, const std::vector<std::string> &order);
     Chosen RowButtons(unsigned pressed);
     void Describe(const Row &row, std::string &title, std::string &value, int &valueKind, std::string &description) const;
     // (the tabbed menu)

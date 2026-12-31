@@ -186,6 +186,7 @@ int Menu::PageChanges(const std::string &page) const {
 }
 
 void Menu::PageRows(const std::string &name, bool tabbed) {
+    const size_t from = m_rows.size();
     const auto commandRows = [&] {
         for (size_t i = 0; i < m_config.commands.size(); i++) {
             if (name == m_config.commands[i].category) {
@@ -237,6 +238,26 @@ void Menu::PageRows(const std::string &name, bool tabbed) {
     if (tabbed && !commands) {
         pages();
     }
+    for (const MenuPage &page : m_config.pages) {
+        if (page.name == name && !page.order.empty()) {
+            OrderRows(from, page.order);
+        }
+    }
+}
+
+// The rows from `from` on: those `order` names first, as it has them (MenuPage::order); a favourites row stays under its feature's
+void Menu::OrderRows(size_t from, const std::vector<std::string> &order) {
+    const auto place = [&](const Row &row) {
+        const std::string says = row.kind == kRowFeature || row.kind == kRowFavourites ? m_config.features[row.index].title
+                                 : row.kind == kRowCommand                             ? m_config.commands[row.index].title
+                                 : row.kind == kRowPage                                ? row.page
+                                 : row.kind == kRowSpeed                               ? "Speed"
+                                 : row.kind == kRowMute                                ? "Mute"
+                                                                                       : "";
+        return std::find(order.begin(), order.end(), says) - order.begin(); // (none: after them all)
+    };
+    std::stable_sort(m_rows.begin() + static_cast<std::ptrdiff_t>(from), m_rows.end(),
+                     [&](const Row &a, const Row &b) { return place(a) < place(b); });
 }
 
 // The rows of the page being shown
