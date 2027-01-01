@@ -5,6 +5,11 @@ a minor version. A port's copy only changes when it runs `tools/sync-common.sh`.
 
 ## Unreleased
 
+- **Launcher: every game's soundtrack from one folder of discs** (`launcher/src/disc_folders.cpp`, new; a player's ask): a card on a
+  collection's Tools tab takes a folder, lists the games that are ready and the discs that are missing, and makes every ready
+  game's folder with Extract all. Prefer chooses the system for games with more than one disc. A port gives
+  `Collection::disc_scan_argument` (its programs then look in the folder) and each `FolderChoice::make_discs`; without them,
+  no card.
 - **Launcher: the CRT launcher** (`launcher/src/crt_launcher.cpp`, `crt_view.h`, `crt_view.cpp`, new; a player's ask): with the
   games' CRT output on, the launcher opens full screen on the CRT as a 240p list of the games, with the chosen one's picture
   and version, for a stick and buttons alone. Its menu (B) turns it for a monitor on its side, and goes to the full launcher.
