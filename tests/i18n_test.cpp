@@ -18,6 +18,13 @@ static int failures = 0;
 
 int main() {
     using namespace recomp::i18n;
+    static constexpr Entry local[] = {{"Menu", "メニュー"}};
+    Add("ja", local);
+    SetLanguage("ja");
+    CHECK(Current() == "ja" && std::string(Tr("Menu")) == "メニュー");
+    SetLanguage("unknown-language");
+    CHECK(Current() == "en");
+
     // Each built-in catalog should cover the same labels, once each.
     auto labels = [](const auto &catalog) {
         std::set<std::string> result;
