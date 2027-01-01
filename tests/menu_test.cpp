@@ -3,6 +3,7 @@
 // The menu's rules, without a picture to compare: what rows there are, what the buttons do, and that
 // drawing stays inside the picture at any size.
 #include "menu.h"
+#include "menu_look.h"
 #include "text.h"
 
 #include <cstdio>
@@ -56,6 +57,32 @@ namespace {
 } // namespace
 
 int main() {
+    // A port can supply its own glyphs. Width, drawing and wrap must agree on UTF-8 boundaries.
+    {
+        const float before = text::TextWidth("日本", 1);
+        text::squareMask = [](uint32_t, int size) -> const uint8_t * {
+            static const uint8_t mask[100] = {255};
+            CHECK(size == 10);
+            return mask;
+        };
+        uint32_t pixels[400] = {};
+        text::Canvas canvas{pixels, 40, 10};
+        const menu_look::Type type{canvas, nullptr};
+        CHECK(type.Width("日本A", 1) == 26);
+        canvas.Chars(0, 2, 1, "日本", 6, {255, 255, 255, 255});
+        CHECK(pixels[0] && pixels[10]);
+        const auto lines = type.Wrap("中文。日本", 1, 20);
+        CHECK(lines.size() == 3 && lines[0] == "中" && lines[1] == "文。" && lines[2] == "日本");
+        std::string whole;
+        for (const auto &line : type.Wrap("目录/long-file-name", 1, 24)) {
+            CHECK(type.Width(line, 1) <= 24);
+            whole += line;
+        }
+        CHECK(whole == "目录/long-file-name");
+        text::squareMask = nullptr;
+        CHECK(text::TextWidth("日本", 1) == before);
+    }
+
     // First page: Save, Load, Slot | Start over, Cheats, Picture, Training, Speed, Insert coin | Reset, Quit, Resume
     Menu menu;
     menu.Configure(Config());

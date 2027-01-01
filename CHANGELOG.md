@@ -5,6 +5,9 @@ a minor version. A port's copy only changes when it runs `tools/sync-common.sh`.
 
 ## Unreleased
 
+- Hosts can register a local language and provide square glyphs for Chinese and Japanese menu text.
+  The dot font keeps its existing layout when no glyph provider is set.
+
 - **Set up buttons in the game: whose controller first** (a player's ask): after the press that picks it, the panel shows
   "Player 2" and the controller's name, and waits for a button on it again (or Continue) before asking for the buttons. A
   button on another controller chooses that one. Not in a game for one player. A port only syncs.
