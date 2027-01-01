@@ -3,8 +3,10 @@
 #pragma once
 // A log to send for help: the game's logs (logs/game.log, written at each start) and the two runs before it
 // (game.1.log, game.2.log: rotate_logs), made into one text with the version and the system (support_report) for
-// the clipboard (the end of each log) or a file (all of each). The player's home folder is written as ~ in it,
-// so their name isn't sent along.
+// the clipboard (the end of each log) or a file (all of each). The player's home folder is written as ~ in it, and the
+// addresses, match codes and secrets are taken out (private_words.h), as it is attached to public pages.
+
+#include "private_words.h"
 
 #include <algorithm>
 #include <chrono>
@@ -56,7 +58,9 @@ inline std::string file_text(const std::filesystem::path& file, size_t cap = 4u 
     all << in.rdbuf();
     std::string text = all.str();
     if (text.size() > cap) {
-        text = "[... the start left out ...]\n" + text.substr(text.size() - cap);
+        // (from the start of a line: half an address would not be known for one)
+        const size_t line = text.find('\n', text.size() - cap);
+        text = "[... the start left out ...]\n" + (line == std::string::npos ? "" : text.substr(line + 1));
     }
     return text;
 }
@@ -131,8 +135,9 @@ inline std::string written_text(const std::filesystem::path& file) {
 }
 
 // The text to send: `about` (the version, the system...), the game's settings.ini, then the runs' logs in `folder`
-// (whole: `whole`; or each one's last `lines`)
-inline std::string support_report(const std::string& about, const std::filesystem::path& folder, bool whole, size_t lines = 150) {
+// (whole: `whole`; or each one's last `lines`). `words`: a report of several games' own, so that an address has one number in it.
+inline std::string support_report(const std::string& about, const std::filesystem::path& folder, bool whole, size_t lines = 150,
+                                  PrivateWords* words = nullptr) {
     std::string text = about;
     if (!text.empty() && text.back() != '\n') {
         text += '\n';
@@ -156,7 +161,8 @@ inline std::string support_report(const std::string& about, const std::filesyste
             text += '\n';
         }
     }
-    return without_home(text, home_folder());
+    PrivateWords own;
+    return (words ? *words : own).hide(without_home(text, home_folder()));
 }
 
 }  // namespace launcher

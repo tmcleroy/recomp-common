@@ -67,6 +67,9 @@ a minor version. A port's copy only changes when it runs `tools/sync-common.sh`.
   each a PNG, JPEG, BMP or GIF, found whatever the case of the name, read from a folder with any letters in its name on
   Windows too, and the reason in a notice when one is there and not shown (another kind of file, another name, or for the
   other mode). Shared by the ports' Side art. The notices are in the catalogs in Portuguese, Spanish and Korean.
+- **A log sent for help tells no address** (`launcher/src/private_words.h`): in Copy the log and Save the log as a file, IPv4,
+  IPv6 and network cards' addresses, a match's code, the service's secrets and the user's name in a path are taken out. An address keeps its
+  kind and a number (`[internet address 1]:7845`), so that it can still be followed. The log on the player's disk is as it was.
 - **Launcher: a Developer filter** (`CollectionGame::developer`, `LAUNCHER_CATALOG` in `launcher.cmake`): Filter & Sort has a
   row with a pill for each developer of two games or more, A to Z, and Other for the rest; a game made by two is under
   both. The names are those of the games' catalog entries (`games/<id>/game.toml`): a port sets `LAUNCHER_CATALOG` to that

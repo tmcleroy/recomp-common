@@ -289,7 +289,7 @@ clean:
 	rm -rf $(B)
 
 # A log to send for help (launcher/src/report.h): the runs kept, their ends, the home folder as ~
-$(B)/report_test: tests/report_test.cpp launcher/src/report.h
+$(B)/report_test: tests/report_test.cpp launcher/src/report.h launcher/src/private_words.h
 	@mkdir -p $(B)
 	$(CXX) $(CXXFLAGS) -Ilauncher/src -fsanitize=address,undefined tests/report_test.cpp -o $@
 
