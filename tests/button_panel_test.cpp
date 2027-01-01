@@ -113,7 +113,7 @@ int main(int argc, char **argv) {
     }
     const recomp::BindTable table{actions, kActions, 2};
     recomp::Bindings b = recomp::DefaultBindings(table);
-    const SDL_JoystickID stick = 7, other = 9;
+    const SDL_JoystickID stick = 7, other = 9, first = 5;
     auto playerOf = [&](SDL_JoystickID id) { return id == stick ? 1 : id == other ? -1 : 0; };
     auto current = [&](int player, bool gamepad, int action) {
         return gamepad ? PanelInput{b.pad[player][action].button, b.pad[player][action].axis, SDL_SCANCODE_UNKNOWN}
@@ -127,7 +127,26 @@ int main(int argc, char **argv) {
     Write(folder, "1-pick", setup, 0);
     Press(setup, other, SDL_GAMEPAD_BUTTON_SOUTH); // (nobody's: it says so)
     CHECK(setup.stage() == ButtonSetup::Stage::Pick);
-    setup.Event(Pad(stick, SDL_GAMEPAD_BUTTON_SOUTH, true)); // (picks it; held, so not yet the first button)
+    // Whose it is, confirmed first: held or its stick pushed goes nowhere, another controller is chosen instead
+    setup.Event(Pad(stick, SDL_GAMEPAD_BUTTON_SOUTH, true));
+    CHECK(setup.stage() == ButtonSetup::Stage::Confirm && setup.Gamepad() && setup.Player() == 1);
+    Write(folder, "1-confirm", setup, 0);
+    setup.Event(Pad(stick, SDL_GAMEPAD_BUTTON_SOUTH, true));
+    CHECK(setup.stage() == ButtonSetup::Stage::Confirm);
+    setup.Event(Pad(stick, SDL_GAMEPAD_BUTTON_SOUTH, false));
+    setup.Event(Trigger(stick, SDL_GAMEPAD_AXIS_LEFTX, -30000));
+    setup.Event(Trigger(stick, SDL_GAMEPAD_AXIS_LEFTX, 0));
+    CHECK(setup.stage() == ButtonSetup::Stage::Confirm);
+    Press(setup, first, SDL_GAMEPAD_BUTTON_SOUTH); // (player 1's)
+    CHECK(setup.stage() == ButtonSetup::Stage::Confirm && setup.Player() == 0 && setup.Pad() == first);
+    Press(setup, other, SDL_GAMEPAD_BUTTON_SOUTH); // (nobody's: player 1's still)
+    CHECK(setup.stage() == ButtonSetup::Stage::Confirm && setup.Player() == 0);
+    setup.Event(Key(SDL_SCANCODE_5, true)); // (a key that is no player's)
+    setup.Event(Key(SDL_SCANCODE_5, false));
+    CHECK(setup.stage() == ButtonSetup::Stage::Confirm && setup.Gamepad());
+    Press(setup, stick, SDL_GAMEPAD_BUTTON_SOUTH); // (back to player 2's)
+    CHECK(setup.stage() == ButtonSetup::Stage::Confirm && setup.Player() == 1);
+    setup.Event(Pad(stick, SDL_GAMEPAD_BUTTON_SOUTH, true)); // (goes on; held, so not yet the first button)
     CHECK(setup.stage() == ButtonSetup::Stage::Buttons && setup.Gamepad() && setup.Player() == 1);
     CHECK(setup.Steps()[static_cast<size_t>(setup.Step())].place == PanelPlace::Up); // (a gamepad's directions first too)
     setup.Event(Pad(stick, SDL_GAMEPAD_BUTTON_SOUTH, true));
@@ -195,10 +214,12 @@ int main(int argc, char **argv) {
         recomp::Bindings kept = b;
         setup.Start(Steps(), 2, playerOf, current);
         setup.Event(Trigger(stick, SDL_GAMEPAD_AXIS_RIGHTY, -30000));
-        CHECK(setup.stage() == ButtonSetup::Stage::Buttons && setup.Player() == 1 && setup.Step() == 0);
+        CHECK(setup.stage() == ButtonSetup::Stage::Confirm && setup.Player() == 1);
         setup.Event(Trigger(stick, SDL_GAMEPAD_AXIS_RIGHTY, -31000));
-        CHECK(setup.Step() == 0);
+        CHECK(setup.stage() == ButtonSetup::Stage::Confirm);
         setup.Event(Trigger(stick, SDL_GAMEPAD_AXIS_RIGHTY, 0));
+        Press(setup, stick, SDL_GAMEPAD_BUTTON_SOUTH);
+        CHECK(setup.stage() == ButtonSetup::Stage::Buttons && setup.Step() == 0);
         setup.Event(Trigger(stick, SDL_GAMEPAD_AXIS_RIGHTY, -30000)); // Up
         setup.Event(Trigger(stick, SDL_GAMEPAD_AXIS_RIGHTX, 30000));  // (a diagonal)
         CHECK(setup.Step() == 1);
@@ -214,6 +235,7 @@ int main(int argc, char **argv) {
         // The left one a quarter turned (a screen held upright): each way the direction it was pushed for
         setup.Start(Steps(), 2, playerOf, current);
         push(SDL_GAMEPAD_AXIS_LEFTX, -30000); // (picks it)
+        Press(setup, stick, SDL_GAMEPAD_BUTTON_SOUTH);
         push(SDL_GAMEPAD_AXIS_LEFTX, -30000); // Up
         push(SDL_GAMEPAD_AXIS_LEFTX, 30000);  // Down
         push(SDL_GAMEPAD_AXIS_LEFTY, 30000);  // Left
@@ -225,6 +247,7 @@ int main(int argc, char **argv) {
         // ... and back: each its own way again
         setup.Start(Steps(), 2, playerOf, current);
         push(SDL_GAMEPAD_AXIS_LEFTX, -30000);
+        Press(setup, stick, SDL_GAMEPAD_BUTTON_SOUTH);
         push(SDL_GAMEPAD_AXIS_LEFTY, -30000);
         push(SDL_GAMEPAD_AXIS_LEFTY, 30000);
         push(SDL_GAMEPAD_AXIS_LEFTX, -30000);
@@ -237,6 +260,11 @@ int main(int argc, char **argv) {
         }
         b = kept;
     }
+
+    // A game for one player asks nothing: it can only be player 1's
+    setup.Start(Steps(), 1, playerOf, current);
+    Press(setup, first, SDL_GAMEPAD_BUTTON_SOUTH);
+    CHECK(setup.stage() == ButtonSetup::Stage::Buttons && setup.Player() == 0);
 
     // Guide leaves with nothing changed; so does Esc
     setup.Start(Steps(), 2, playerOf, current);
@@ -267,12 +295,26 @@ int main(int argc, char **argv) {
         setup.Draw(pixels.data(), 1152, 672, 0);
         CHECK(click(185, 103, SDL_BUTTON_LEFT) == ButtonSetup::Result::Cancelled); // (Back)
         setup.Start(Steps(), 2, playerOf, current);
+        Press(setup, stick, SDL_GAMEPAD_BUTTON_NORTH);
+        setup.Draw(pixels.data(), 1152, 672, 0);
+        click(950, 103, SDL_BUTTON_LEFT); // (Continue)
+        CHECK(setup.stage() == ButtonSetup::Stage::Buttons && setup.Player() == 1);
+        setup.Start(Steps(), 2, playerOf, current);
         CHECK(click(600, 400, SDL_BUTTON_RIGHT) == ButtonSetup::Result::Cancelled);
     }
 
     // The keyboard, player 1's: 1 picks it, the directions are asked first; Coin in the test sets them up again
     setup.Start(Steps(), 2, playerOf, current);
     CHECK(setup.Event(Key(SDL_SCANCODE_7, true)) == ButtonSetup::Result::Open && setup.stage() == ButtonSetup::Stage::Pick);
+    const auto type = [&](SDL_Scancode key) {
+        setup.Event(Key(key, true));
+        setup.Event(Key(key, false));
+    };
+    type(SDL_SCANCODE_2);
+    CHECK(setup.stage() == ButtonSetup::Stage::Confirm && !setup.Gamepad() && setup.Player() == 1);
+    type(SDL_SCANCODE_1); // (player 1's instead)
+    CHECK(setup.stage() == ButtonSetup::Stage::Confirm && setup.Player() == 0);
+    Write(folder, "5-keyboard-confirm", setup, 0);
     setup.Event(Key(SDL_SCANCODE_1, true));
     CHECK(setup.stage() == ButtonSetup::Stage::Buttons && !setup.Gamepad() && setup.Player() == 0);
     CHECK(setup.Steps()[static_cast<size_t>(setup.Step())].place == PanelPlace::Up);
@@ -319,6 +361,7 @@ int main(int argc, char **argv) {
         row.Start(nsteps, 2, playerOf, ncurrent, recomp::sdl::PanelLayout{4, 1});
         Write(folder, "6-row-pick", row, 0);
         Press(row, stick, SDL_GAMEPAD_BUTTON_EAST); // pick player 2's gamepad
+        Press(row, stick, SDL_GAMEPAD_BUTTON_EAST); // (and confirm it)
         CHECK(row.stage() == ButtonSetup::Stage::Buttons && row.Gamepad());
         const int pads[] = {SDL_GAMEPAD_BUTTON_DPAD_UP, SDL_GAMEPAD_BUTTON_DPAD_DOWN, SDL_GAMEPAD_BUTTON_DPAD_LEFT,
                             SDL_GAMEPAD_BUTTON_DPAD_RIGHT, SDL_GAMEPAD_BUTTON_NORTH, SDL_GAMEPAD_BUTTON_WEST, SDL_GAMEPAD_BUTTON_LEFT_SHOULDER,

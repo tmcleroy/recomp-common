@@ -5,6 +5,9 @@ a minor version. A port's copy only changes when it runs `tools/sync-common.sh`.
 
 ## Unreleased
 
+- **Set up buttons in the game: whose controller first** (a player's ask): after the press that picks it, the panel shows
+  "Player 2" and the controller's name, and waits for a button on it again (or Continue) before asking for the buttons. A
+  button on another controller chooses that one. Not in a game for one player. A port only syncs.
 - **Launcher: every game's soundtrack from one folder of discs** (`launcher/src/disc_folders.cpp`, new; a player's ask): a card on a
   collection's Tools tab takes a folder, lists the games that are ready and the discs that are missing, and makes every ready
   game's folder with Extract all. Prefer chooses the system for games with more than one disc. A port gives
