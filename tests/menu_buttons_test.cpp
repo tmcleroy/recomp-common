@@ -44,6 +44,7 @@ int main() {
     CHECK(ParseMenuButtons("guide-stick", MenuButtons::Chord) == MenuButtons::GuideStick);
     CHECK(ParseMenuButtons("guide", MenuButtons::Chord) == MenuButtons::Guide);
     CHECK(ParseMenuButtons("chord", MenuButtons::Guide) == MenuButtons::Chord);
+    CHECK(ParseMenuButtons("off", MenuButtons::Guide) == MenuButtons::Off);
     // (nothing, or a key not known: what is given instead)
     CHECK(ParseMenuButtons(nullptr, MenuButtons::Guide) == MenuButtons::Guide);
     CHECK(ParseMenuButtons("", MenuButtons::Chord) == MenuButtons::Chord);
@@ -56,6 +57,8 @@ int main() {
     CHECK(MenuButtonsFromEnvironment() == MenuButtons::Chord);
     SetEnvironment("guide-stick");
     CHECK(MenuButtonsFromEnvironment() == MenuButtons::GuideStick);
+    SetEnvironment("off");
+    CHECK(MenuButtonsFromEnvironment() == MenuButtons::Off);
     SetEnvironment("nonsense");
     CHECK(MenuButtonsFromEnvironment() == EXPECTED_DEFAULT);
     // (LB and RB change tab unless the launcher said "0")
