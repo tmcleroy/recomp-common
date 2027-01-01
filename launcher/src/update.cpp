@@ -570,7 +570,7 @@ void Updater::install_work() {
 }
 
 bool Updater::do_check() {
-    const std::string manifest_name = std::string("update-") + platform() + ".txt";
+    const std::string list_name = manifest_name.empty() ? std::string("update-") + platform() + ".txt" : manifest_name;
     const char* other = std::getenv("RECOMP_UPDATE_RELEASES");
     const std::string list_url = other && *other ? other : "https://api.github.com/repos/" + repo_ + "/releases?per_page=30";
     std::string text;
@@ -651,7 +651,7 @@ bool Updater::do_check() {
         }
         std::string url;
         for (const Json& asset : release["assets"].items) {
-            if (asset["name"].text == manifest_name) {
+            if (asset["name"].text == list_name) {
                 url = asset["browser_download_url"].text;
             }
         }
@@ -698,25 +698,21 @@ bool Updater::do_check() {
                                      "version from the releases page.");
         return true;
     }
-    needed_.clear();
-    for (size_t i = 0; i < next_.files.size(); i++) {
-        const Entry& entry = next_.files[i];
-        const fs::path here = top_ / fs::u8path(entry.path);
-        if (!fs::is_regular_file(here, error) || fs::file_size(here, error) != entry.size || sha256_of_file(here) != entry.sha256) {
-            needed_.push_back(i);
-        }
+    find_needed();
+    const Also more = also ? also(best_version) : Also{};
+    const size_t n = needed_.size() + more.files;
+    if (n == 0 && leave_out) {
+        set(State::UpToDate, "This is the newest version.");  // (nothing this player has is changed by it)
+        return true;
     }
-    const size_t n = needed_.size();
-    uint64_t size = next_.archive_size;
-#ifdef LAUNCHER_UPDATE_PARTS
-    ranges_ = ranges_for(next_, needed_);
+    uint64_t size = needed_.empty() ? 0 : next_.archive_size;
     if (!ranges_.empty()) {
         size = 0;
         for (const Range& range : ranges_) {
             size += range.to - range.from;
         }
     }
-#endif
+    size += more.bytes;
     // (in the player's language: i18n.h)
     set(State::Available, n == 1 ? recomp::i18n::TrFormat("You have {}. The download is {}; 1 file changes.", {version_, megabytes(size)})
                                  : recomp::i18n::TrFormat("You have {}. The download is {}; {} files change.",
@@ -724,8 +720,30 @@ bool Updater::do_check() {
     return true;
 }
 
+void Updater::find_needed() {
+    std::error_code error;
+    needed_.clear();
+    for (size_t i = 0; i < next_.files.size(); i++) {
+        const Entry& entry = next_.files[i];
+        const fs::path here = top_ / fs::u8path(entry.path);
+        const bool there = fs::is_regular_file(here, error);
+        if (!there && leave_out && leave_out(entry)) {
+            continue;
+        }
+        if (!there || fs::file_size(here, error) != entry.size || sha256_of_file(here) != entry.sha256) {
+            needed_.push_back(i);
+        }
+    }
+#ifdef LAUNCHER_UPDATE_PARTS
+    ranges_ = ranges_for(next_, needed_);
+#endif
+}
+
 bool Updater::do_install() {
     std::error_code error;
+    if (leave_out) {
+        find_needed();  // (again: a game may have been installed or removed since the check)
+    }
     const fs::path staging = top_ / ".update";
     fs::remove_all(staging, error);
     if (!fs::create_directories(staging / "old", error) || error) {
@@ -748,7 +766,7 @@ bool Updater::do_install() {
     // Then every file that differs checked
     const fs::path archive = staging / next_.archive, unpacked = staging / "new";
     const fs::path from = unpacked / fs::u8path(next_.top);
-    int parts = -2;
+    int parts = leave_out && needed_.empty() ? 0 : -2;  // (none of this folder's: only what the port brings itself)
     if (!ranges_.empty()) {
         parts = download_parts(staging, from);
         if (parts > 0 || parts == -1) {

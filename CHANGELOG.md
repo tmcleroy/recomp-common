@@ -5,6 +5,10 @@ a minor version. A port's copy only changes when it runs `tools/sync-common.sh`.
 
 ## Unreleased
 
+- **Launcher: a collection whose games are installed one at a time** (`launcher/src/update.h`, `launcher/src/programs.h`): an update
+  can leave out the files of games that aren't here (`Updater::leave_out`), read a list of its own (`manifest_name`), count and
+  bring files the port keeps elsewhere (`also`, `before_replacing`), and programs can be in a second folder (`more_programs`).
+  A port that sets none of them is as it was.
 - **Launcher: country flags as they are**: ten were drawn wrong, among them the USA's with no white stripes, South Korea's with its circle on its
   side and Israel's with no star. They are also larger (28 points, 22 before) and sharper.
 - **Launcher: "Text size" is called UI scale**, as it scales everything. What was chosen stays.

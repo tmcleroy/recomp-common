@@ -38,6 +38,7 @@
 #include "layout.h"
 #include "menu_buttons.h"
 #include "online.h"
+#include "programs.h"
 #include "put_in_place.h"
 #include "report.h"
 #include "run_program.h"
@@ -150,10 +151,16 @@ std::filesystem::path program_path(const std::string& exe) {
         return base / (exe + "_app");
     }
 #ifdef _WIN32
-    return base / (exe + ".exe");
+    const std::filesystem::path name = exe + ".exe";
 #else
-    return base / exe;
+    const std::filesystem::path name = exe;
 #endif
+    // (the port's second place for them, programs.h: only for one that isn't here)
+    if (const std::filesystem::path& more = launcher::more_programs();
+        !more.empty() && !std::filesystem::exists(base / name, error) && std::filesystem::exists(more / name, error)) {
+        return more / name;
+    }
+    return base / name;
 }
 
 // The system's folder for a game's (or a collection's) things, named by it (SDL_GetPrefPath makes it)
@@ -1318,6 +1325,7 @@ App::App(SDL_Window* window, const std::function<void()>& waiting)
     updater_ = std::make_unique<launcher::Updater>(program_folder_, launcher_name, LAUNCHER_VERSION, LAUNCHER_UPDATE_REPO, wake);
 #ifdef LAUNCHER_FRONT
     updater_->before_replacing = launcher::Front::before_update;
+    launcher::Front::updates(*updater_);
 #endif
     if (std::getenv("RECOMP_UPDATE_RELEASES")) {
         updater_->check();  // (a test's list of releases: checked for pictures too)
@@ -2658,7 +2666,13 @@ void App::find_in(const std::string& path) {
     find_message_.clear();
     std::vector<std::pair<size_t, const launcher::Description*>> games;
     for (size_t which = 0; which < slots_.size(); which++) {
-        if (slots_[which]->has_program()) {
+#if defined(LAUNCHER_FRONT) && defined(LAUNCHER_UPDATE_REPO)
+        // (a front that installs programs one at a time: the sets of those not installed yet too, known by then)
+        const bool wanted = true;
+#else
+        const bool wanted = slots_[which]->has_program();
+#endif
+        if (wanted) {
             games.push_back({which, slots_[which]->about});
         }
     }
@@ -3386,7 +3400,11 @@ void App::frame() {
         }
         int here = 0;
         for (const auto& one : slots_) {
+#if defined(LAUNCHER_FRONT) && defined(LAUNCHER_UPDATE_REPO)
+            here += one->about->game_page; // (looked for all of them: find_in)
+#else
             here += one->has_program();
+#endif
         }
         // (a set that can't be used is kept as its game's if it has no other: its page says what is wrong with it)
         std::string bad;
@@ -5092,7 +5110,9 @@ void App::follow_lobby(const std::string& url) {
 }
 
 const char* App::own_version() {
-#ifdef LAUNCHER_VERSION
+#ifdef LAUNCHER_ONLINE_VERSION
+    return LAUNCHER_ONLINE_VERSION;
+#elif defined(LAUNCHER_VERSION)
     return LAUNCHER_VERSION;
 #else
     return "";
@@ -8152,9 +8172,9 @@ static std::string system_text() {
 // What a report starts with: the port and its version, the game, the system, the language
 std::string App::log_about(const Slot& one) const {
     std::string text = LAUNCHER_GAME_NAME;
-    if (*own_version()) {
-        text += std::string(" ") + own_version();
-    }
+#ifdef LAUNCHER_VERSION
+    text += " " LAUNCHER_VERSION;
+#endif
     if (collection_) {
         text += " - " + one.name;
     }
