@@ -245,17 +245,19 @@ size_t App::big_picture_version(const BigPictureGame& game) const {
 }
 
 void App::big_picture_move(int games_by, int versions_by) {
+    big_picture_.chosen_at = SDL_GetTicks();
 #ifdef LAUNCHER_FRONT
-    using Do = launcher::Front::Do;
-    big_picture_.chosen_at = SDL_GetTicks();
-    for (; games_by; games_by += games_by < 0 ? 1 : -1) {
-        launcher::Front::big_picture_do(*this, games_by < 0 ? Do::Left : Do::Right);
+    if (!big_picture_.crt) {  // (the CRT launcher's games and versions are as below, a front end or not)
+        using Do = launcher::Front::Do;
+        for (; games_by; games_by += games_by < 0 ? 1 : -1) {
+            launcher::Front::big_picture_do(*this, games_by < 0 ? Do::Left : Do::Right);
+        }
+        for (; versions_by; versions_by += versions_by < 0 ? 1 : -1) {
+            launcher::Front::big_picture_do(*this, versions_by < 0 ? Do::Up : Do::Down);
+        }
+        return;
     }
-    for (; versions_by; versions_by += versions_by < 0 ? 1 : -1) {
-        launcher::Front::big_picture_do(*this, versions_by < 0 ? Do::Up : Do::Down);
-    }
-#else
-    big_picture_.chosen_at = SDL_GetTicks();
+#endif
     const std::vector<BigPictureGame> games = big_picture_games();
     if (games.empty()) {
         return;
@@ -277,7 +279,6 @@ void App::big_picture_move(int games_by, int versions_by) {
         prefs_.set("games", "version." + slots_[games[at].base]->id, slots_[next]->id);
         prefs_.save();
     }
-#endif
 }
 
 void App::big_picture_play() {

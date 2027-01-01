@@ -26,6 +26,7 @@
 
 #include "arcade_sdl.h"
 #include "covers.h"
+#include "held_at_start.h"
 #include "i18n.h"
 #include "menu_turn.h"
 #include "startup.h"
@@ -72,7 +73,7 @@ void App::open_crt_launcher() {
         return;
     }
     big_picture_.on = big_picture_.crt = true;
-    big_picture_.was_full_screen = !interactive_ || (SDL_GetWindowFlags(window_) & SDL_WINDOW_FULLSCREEN) != 0;
+    big_picture_.was_full_screen = !interactive_ || window_w_ || (SDL_GetWindowFlags(window_) & SDL_WINDOW_FULLSCREEN) != 0;
     big_picture_.held = 0;
     big_picture_.id = prefs_.get("big_picture", "game");
     big_picture_.chosen_at = SDL_GetTicks();
@@ -90,7 +91,7 @@ void App::open_crt_launcher() {
             SDL_SetWindowPosition(window_, SDL_WINDOWPOS_CENTERED_DISPLAY(display), SDL_WINDOWPOS_CENTERED_DISPLAY(display));
             SDL_SyncWindow(window_);
         }
-        SDL_SetWindowFullscreen(window_, true);
+        full_screen(true);
         const SDL_DisplayMode* mode = SDL_GetDesktopDisplayMode(display);
         SDL_Log("CRT launcher: on %s, %dx%d", SDL_GetDisplayName(display), mode ? mode->w : 0, mode ? mode->h : 0);
     }
@@ -320,6 +321,9 @@ bool App::crt_event(const SDL_Event& event) {
             return true;
         }
     } else if (event.type == SDL_EVENT_GAMEPAD_BUTTON_DOWN) {
+        if (!launcher::held_at_start().plays(event.gbutton.which, event.gbutton.button, true, SDL_GetTicks())) {
+            return true;  // (down before the launcher was)
+        }
         switch (event.gbutton.button) {
             case SDL_GAMEPAD_BUTTON_DPAD_LEFT:
             case SDL_GAMEPAD_BUTTON_DPAD_RIGHT:
@@ -364,8 +368,12 @@ const launcher::crt::Picture* App::crt_picture(size_t which) {
             file = big_picture_title_file(which);
             aspect = file.empty() ? 1 : title_aspect(file);
         }
+        const std::filesystem::path covers = launcher::covers_folder(folder_);
         for (size_t one = which; file.empty() && collection_ && one != std::string::npos; one = mod_base(one)) {
-            file = shown_cover(*slots_[one]);
+            const std::string& id = slots_[one]->id;
+            if (!cover_cleared(id) || launcher::own_cover(covers, id)) {
+                file = launcher::find_cover(covers, id, cover_choice(id));
+            }
         }
         std::error_code error;
         const auto time = file.empty() ? std::filesystem::file_time_type{} : std::filesystem::last_write_time(file, error);
