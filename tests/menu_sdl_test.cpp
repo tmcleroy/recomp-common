@@ -26,17 +26,45 @@ int main() {
     CHECK(!sdl::MenuKey(SDL_SCANCODE_TAB, false) && !sdl::MenuKey(SDL_SCANCODE_A));
     CHECK(sdl::MenuButton(SDL_GAMEPAD_BUTTON_GUIDE) && !sdl::MenuButton(SDL_GAMEPAD_BUTTON_SOUTH));
     // (the gamepad's buttons that open the menu by themselves, for each of the player's choices: Start and Back are
-    // the chord's, whatever the choice)
+    // the chord's)
     for (int b = 0; b < SDL_GAMEPAD_BUTTON_COUNT; b++) {
         const auto button = static_cast<SDL_GamepadButton>(b);
         const bool guide = button == SDL_GAMEPAD_BUTTON_GUIDE, stick = button == SDL_GAMEPAD_BUTTON_LEFT_STICK;
         CHECK(sdl::MenuButton(button, MenuButtons::GuideStick) == (guide || stick));
         CHECK(sdl::MenuButton(button, MenuButtons::Guide) == guide);
         CHECK(!sdl::MenuButton(button, MenuButtons::Chord));
+        CHECK(!sdl::MenuButton(button, MenuButtons::Off));
     }
     CHECK(!sdl::MenuButton(SDL_GAMEPAD_BUTTON_INVALID, MenuButtons::GuideStick));
     // (this program has no RECOMP_MENU_BUTTON: recomp-common's own, the left stick's click too)
     CHECK(sdl::MenuButton(SDL_GAMEPAD_BUTTON_LEFT_STICK) == (DefaultMenuButtons() == MenuButtons::GuideStick));
+    // (Start and Back together, on a gamepad SDL makes up: once, until one is let go; never with the Menu button Off)
+    SDL_SetHint(SDL_HINT_JOYSTICK_ALLOW_BACKGROUND_EVENTS, "1");
+    CHECK(SDL_Init(SDL_INIT_GAMEPAD));
+    SDL_VirtualJoystickDesc desc;
+    SDL_INIT_INTERFACE(&desc);
+    desc.type = SDL_JOYSTICK_TYPE_GAMEPAD;
+    desc.naxes = SDL_GAMEPAD_AXIS_COUNT;
+    desc.nbuttons = SDL_GAMEPAD_BUTTON_COUNT;
+    const SDL_JoystickID id = SDL_AttachVirtualJoystick(&desc);
+    CHECK(id != 0);
+    SDL_Gamepad *pad = SDL_OpenGamepad(id);
+    CHECK(pad);
+    SDL_SetJoystickVirtualButton(SDL_GetGamepadJoystick(pad), SDL_GAMEPAD_BUTTON_START, true);
+    SDL_SetJoystickVirtualButton(SDL_GetGamepadJoystick(pad), SDL_GAMEPAD_BUTTON_BACK, true);
+    SDL_UpdateGamepads();
+    sdl::MenuChord chord;
+    CHECK(chord.on && chord.Step(&pad, 1) && chord.held && !chord.Step(&pad, 1));
+#ifdef _WIN32
+    _putenv_s("RECOMP_MENU_BUTTON", "off");
+#else
+    setenv("RECOMP_MENU_BUTTON", "off", 1);
+#endif
+    sdl::MenuChord off;
+    CHECK(!off.Step(&pad, 1) && !off.held);
+    SDL_CloseGamepad(pad);
+    SDL_DetachVirtualJoystick(id);
+    SDL_QuitSubSystem(SDL_INIT_GAMEPAD);
     static bool keys[SDL_SCANCODE_COUNT] = {};
     keys[SDL_SCANCODE_DOWN] = keys[SDL_SCANCODE_BACKSPACE] = true;
     CHECK(sdl::MenuHeld(keys, nullptr, 0) == (kMenuDown | kMenuBack));
