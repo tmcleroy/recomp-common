@@ -15,6 +15,8 @@ a minor version. A port's copy only changes when it runs `tools/sync-common.sh`.
   no card.
 - **Launcher: Menu button can be Off** (`MenuButtons::Off`, `off`): no gamepad button opens the in-game menu, Start and Select
   together included. Esc, F1 and a key or button given to Open the menu still do. A port on `sdl::MenuChord` only syncs.
+- **CRT launcher: right on a monitor of 384 or 400 lines** (medium resolution): it took the layout of a monitor on its side. A game
+  whose versions add to its name ("... 2 (Japan)") is called Original among them, not by its name's last word.
 - **Launcher: the CRT launcher** (`launcher/src/crt_launcher.cpp`, `crt_view.h`, `crt_view.cpp`, new; a player's ask): with the
   games' CRT output on, the launcher opens full screen on the CRT as a 240p list of the games, with the chosen one's picture
   and version, for a stick and buttons alone. Its menu (B) turns it for a monitor on its side, and goes to the full launcher.

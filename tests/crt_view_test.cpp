@@ -27,6 +27,8 @@ int main() {
     CHECK(is(fit_screen(2560, 240, 90), 0, 0, 2560, 240, 240, 320));
     CHECK(is(fit_screen(1920, 224, 270), 0, 0, 1920, 224, 224, 320));
     CHECK(is(fit_screen(720, 576, 0), 0, 0, 720, 576, 360, 288));
+    CHECK(is(fit_screen(512, 384, 0), 0, 0, 512, 384, 512, 384));
+    CHECK(is(fit_screen(2560, 384, 90), 0, 0, 2560, 384, 384, 512));
     CHECK(is(fit_screen(640, 480, -90), 0, 0, 640, 480, 240, 320));
     // (a flat panel: 4:3 in its middle; one on its side already: 3:4, upright)
     CHECK(is(fit_screen(1920, 1080, 0), 240, 0, 1440, 1080, 360, 270));

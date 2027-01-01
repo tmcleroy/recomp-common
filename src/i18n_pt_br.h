@@ -1217,6 +1217,7 @@ inline constexpr Entry kPortuguese[] = {
     // (the CRT launcher: launcher/src/crt_launcher.cpp)
     {"Page", "Página"},
     {"Screen", "Tela"},
+    {"Original", "Original"},
     {"Full launcher", "Lançador completo"},
     {"Picture size", "Tamanho da imagem"},
     {"Width", "Largura"},
