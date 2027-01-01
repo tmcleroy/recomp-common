@@ -45,6 +45,8 @@ struct Front {
     // On the updater's thread, the new version downloaded and checked and no file of this one's replaced yet: "" to go on, or
     // why not (nothing is changed then)
     static std::string before_update();
+    // The updater, made and not looked for anything yet: what the port tells it (Updater's hooks, update.h)
+    static void updates(class Updater& updater);
     // Cards of its own on the Tools page, over the covers'
     static void tools_cards(App& app, float width);
 };

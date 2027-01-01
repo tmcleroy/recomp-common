@@ -1325,6 +1325,7 @@ App::App(SDL_Window* window, const std::function<void()>& waiting)
     updater_ = std::make_unique<launcher::Updater>(program_folder_, launcher_name, LAUNCHER_VERSION, LAUNCHER_UPDATE_REPO, wake);
 #ifdef LAUNCHER_FRONT
     updater_->before_replacing = launcher::Front::before_update;
+    launcher::Front::updates(*updater_);
 #endif
     if (std::getenv("RECOMP_UPDATE_RELEASES")) {
         updater_->check();  // (a test's list of releases: checked for pictures too)
