@@ -360,7 +360,8 @@ void App::discs_card(float width) {
                 state = TrFormat("Ready: {}", {disc->system});
             } else {
                 for (const launcher::MakeDisc& wanted : its.make_discs) {
-                    state += (state.empty() ? "" : "\n") + TrFormat("Missing: {} ({})", {wanted.name, wanted.system});
+                    state += state.empty() ? TrFormat("Missing: {} ({})", {wanted.name, wanted.system})
+                                           : "\n" + TrFormat("or {} ({})", {wanted.name, wanted.system});
                 }
             }
             layout::inset_separator(width);

@@ -1230,6 +1230,7 @@ inline constexpr Entry kKorean[] = {
     {"Extract all", "모두 추출"},
     {"Ready: {}", "준비됨: {}"},
     {"Missing: {} ({})", "없음: {} ({})"},
+    {"or {} ({})", "또는 {} ({})"},
 };
 
 } // namespace recomp::i18n

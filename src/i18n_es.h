@@ -1237,6 +1237,7 @@ inline constexpr Entry kSpanish[] = {
     {"Extract all", "Extraer todo"},
     {"Ready: {}", "Listo: {}"},
     {"Missing: {} ({})", "Falta: {} ({})"},
+    {"or {} ({})", "o {} ({})"},
 };
 
 } // namespace recomp::i18n
