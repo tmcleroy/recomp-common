@@ -92,8 +92,23 @@ public:
     // The folder the download was unpacked to (the app on macOS)
     const std::filesystem::path& top() const { return top_; }
 
-    // Called on the thread that installs, with everything downloaded and checked and nothing replaced yet: "" to go on, or a
-    // sentence saying why the update stops there. None: it goes on
+    struct Entry;
+    // For a port whose players may have only some of its files (a collection's games, installed one at a time). All set before
+    // the first check; none set, every file listed is brought, as ever. They are called on the updater's thread.
+    //   leave_out         asked of each listed file that isn't here: true, and it is not brought. With this set, a newer version
+    //                     none of whose files differ from the ones here isn't told of at all
+    //   manifest_name     the list this copy is updated from, when the release has one for it beside update-<platform>.txt
+    //   also              files of the newer version (its number) that the port brings itself, in before_replacing: how many,
+    //                     and the bytes to download, added to what the player is told
+    //   before_replacing  with everything downloaded and checked and nothing replaced yet: "" to go on, or a sentence saying
+    //                     why the update stops there
+    struct Also {
+        size_t files = 0;
+        uint64_t bytes = 0;
+    };
+    std::function<bool(const Entry&)> leave_out;
+    std::string manifest_name;
+    std::function<Also(const std::string& version)> also;
     std::function<std::string()> before_replacing;
 
     // (used inside, and by the tests)
@@ -139,6 +154,7 @@ private:
     int download_parts(const std::filesystem::path& staging, const std::filesystem::path& from);
     void run(void (Updater::*work)());
     void check_work();
+    void find_needed();  // needed_: next_'s files that differ from the ones here, without those left out
     void install_work();
 
     std::filesystem::path program_folder_, top_;
