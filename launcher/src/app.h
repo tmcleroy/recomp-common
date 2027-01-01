@@ -226,6 +226,7 @@ private:
 
     // The CRT launcher (crt_launcher.cpp)
     struct CrtState {
+        std::string left_on;             // (the game it was closed on, for a front end to show: it empties this)
         launcher::crt::View view;
         launcher::crt::Picture picture;  // (the chosen game's, its file, and when that was last looked for)
         std::filesystem::path picture_file;

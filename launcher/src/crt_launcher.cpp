@@ -100,6 +100,7 @@ void App::open_crt_launcher() {
 
 void App::crt_close() {
     crt_.menu = false;
+    crt_.left_on = big_picture_.id;
     if (crt_.texture) {
         SDL_DestroyTexture(crt_.texture);
         crt_.texture = nullptr;
