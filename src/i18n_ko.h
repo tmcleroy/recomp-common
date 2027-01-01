@@ -1220,6 +1220,21 @@ inline constexpr Entry kKorean[] = {
     {"With CRT output on, opens a simple 240p list of the games on the CRT.", "CRT 출력이 켜져 있으면 CRT에 간단한 240p 게임 목록을 엽니다."},
     {"No games are set up yet. Choose their files in the full launcher.", "아직 설정된 게임이 없습니다. 전체 런처에서 파일을 선택하세요."},
     {"The game stopped with an error.", "게임이 오류로 중지되었습니다."},
+    {"Disc folder", "디스크 폴더"},
+    {"Scan", "검색"},
+    {"Set up a game first.", "먼저 게임을 설정하세요."},
+    {"Looking… {} of {}: {}", "확인 중… {2}개 중 {1}번째: {3}"},
+    {"The folder can't be read.", "폴더를 읽을 수 없습니다."},
+    {"Best for each game", "게임별 최적"},
+    {"Prefer", "우선 디스크"},
+    {"For games with more than one disc.", "디스크가 둘 이상인 게임에 적용됩니다."},
+    {"{} ready, {} missing a disc, {} done", "준비됨 {}, 디스크 없음 {}, 완료 {}"},
+    {"Show list", "목록 보기"},
+    {"Hide list", "목록 숨기기"},
+    {"Extract all", "모두 추출"},
+    {"Ready: {}", "준비됨: {}"},
+    {"Missing: {} ({})", "없음: {} ({})"},
+    {"or {} ({})", "또는 {} ({})"},
 };
 
 } // namespace recomp::i18n

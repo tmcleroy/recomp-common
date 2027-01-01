@@ -1227,6 +1227,21 @@ inline constexpr Entry kPortuguese[] = {
     {"With CRT output on, opens a simple 240p list of the games on the CRT.", "Com a saída CRT ligada, abre uma lista simples dos jogos em 240p no CRT."},
     {"No games are set up yet. Choose their files in the full launcher.", "Nenhum jogo configurado ainda. Escolha os arquivos no lançador completo."},
     {"The game stopped with an error.", "O jogo parou com um erro."},
+    {"Disc folder", "Pasta de discos"},
+    {"Scan", "Procurar"},
+    {"Set up a game first.", "Configure um jogo primeiro."},
+    {"Looking… {} of {}: {}", "Procurando… {} de {}: {}"},
+    {"The folder can't be read.", "Não foi possível ler a pasta."},
+    {"Best for each game", "O melhor para cada jogo"},
+    {"Prefer", "Preferir"},
+    {"For games with more than one disc.", "Para jogos com mais de um disco."},
+    {"{} ready, {} missing a disc, {} done", "{} prontos, {} sem disco, {} feitos"},
+    {"Show list", "Ver lista"},
+    {"Hide list", "Ocultar lista"},
+    {"Extract all", "Extrair tudo"},
+    {"Ready: {}", "Pronto: {}"},
+    {"Missing: {} ({})", "Falta: {} ({})"},
+    {"or {} ({})", "ou {} ({})"},
 };
 
 } // namespace recomp::i18n
