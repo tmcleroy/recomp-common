@@ -222,6 +222,67 @@ int main() {
         CHECK((fs::status(app / "same.txt").permissions() & fs::perms::owner_exec) == fs::perms::none);
 #endif
     }
+    {  // A copy with only some of the games: one that isn't here is left out, one that is here is brought up to date
+        const fs::path some = root / "some", lists = root / "lists";
+        const std::vector<File> first = {{"example-launcher", "launcher 1", true}, {"one", "one 1", true}, {"two", "two 1", true}};
+        const std::vector<File> second = {{"example-launcher", "launcher 1", true}, {"one", "one 1", true}, {"two", "two 2", true}};
+        const auto point = [&](const std::string& text) {
+            write(lists / "releases.json", text);
+            const std::string at = "file://" + (lists / "releases.json").generic_string();
+#ifdef _WIN32
+            _putenv_s("RECOMP_UPDATE_RELEASES", at.c_str());
+#else
+            setenv("RECOMP_UPDATE_RELEASES", at.c_str(), 1);
+#endif
+        };
+        point("[" + release(lists, "v2.0.0", second) + ", " + release(lists, "v1.0.0", first) + "]");
+        const auto games = [](const Updater::Entry& entry) { return entry.path == "one" || entry.path == "two"; };
+        write(some / "example-launcher", "launcher 1");
+        write(some / "one", "one 1");
+        {  // (only the other game changed: nothing is said. Without the hook the missing game is brought, as ever)
+            Updater quiet(some, "example-launcher", "1.0.0", "owner/name");
+            quiet.leave_out = games;
+            quiet.check();
+            wait(quiet);
+            CHECK(quiet.status().state == Updater::State::UpToDate);
+            Updater whole(some, "example-launcher", "1.0.0", "owner/name");
+            whole.check();
+            wait(whole);
+            CHECK(whole.status().state == Updater::State::Available && whole.status().message.find("1 file changes") != std::string::npos);
+        }
+        {  // (a game installed after the check is updated with the rest)
+            Updater updater(some, "example-launcher", "1.0.0", "owner/name");
+            updater.leave_out = games;
+            updater.also = [](const std::string& version) { return Updater::Also{version == "2.0.0" ? 2u : 0u, 5000000}; };
+            bool asked = false;
+            updater.before_replacing = [&] { asked = true; return std::string(); };
+            updater.check();
+            wait(updater);
+            CHECK(updater.status().state == Updater::State::Available && updater.status().message.find("5.0 MB; 2 files change") != std::string::npos);
+            write(some / "two", "two 1");
+            updater.install();
+            wait(updater);
+            CHECK(asked && updater.status().state == Updater::State::Installed && read(some / "two") == "two 2");
+        }
+        {  // (stopped by the port: nothing is changed)
+            write(some / "two", "two 1");
+            Updater updater(some, "example-launcher", "1.0.0", "owner/name");
+            updater.before_replacing = [] { return std::string("not now."); };
+            updater.check();
+            wait(updater);
+            updater.install();
+            wait(updater);
+            CHECK(updater.status().state == Updater::State::Failed && read(some / "two") == "two 1" && !fs::exists(some / ".update"));
+        }
+        {  // (a list of its own)
+            Updater updater(some, "example-launcher", "1.0.0", "owner/name");
+            updater.manifest_name = "update-other.txt";
+            updater.check();
+            wait(updater);
+            CHECK(updater.status().state == Updater::State::UpToDate);
+        }
+        point(list);
+    }
     {  // A beta is offered to a beta
         Updater updater(app, "example-launcher", "1.0.0-beta.3", "owner/name");
         updater.check();

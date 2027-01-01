@@ -5,6 +5,10 @@ a minor version. A port's copy only changes when it runs `tools/sync-common.sh`.
 
 ## Unreleased
 
+- **Launcher: a collection whose games are installed one at a time** (`launcher/src/update.h`, `launcher/src/programs.h`): an update
+  can leave out the files of games that aren't here (`Updater::leave_out`), read a list of its own (`manifest_name`), count and
+  bring files the port keeps elsewhere (`also`, `before_replacing`), and programs can be in a second folder (`more_programs`).
+  A port that sets none of them is as it was.
 - **Set up buttons in the game: whose controller first** (a player's ask): after the press that picks it, the panel shows
   "Player 2" and the controller's name, and waits for a button on it again (or Continue) before asking for the buttons. A
   button on another controller chooses that one. Not in a game for one player. A port only syncs.

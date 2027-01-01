@@ -37,6 +37,7 @@
 #include "layout.h"
 #include "menu_buttons.h"
 #include "online.h"
+#include "programs.h"
 #include "report.h"
 #include "run_program.h"
 #include "countries.h"
@@ -146,10 +147,16 @@ std::filesystem::path program_path(const std::string& exe) {
         return base / (exe + "_app");
     }
 #ifdef _WIN32
-    return base / (exe + ".exe");
+    const std::filesystem::path name = exe + ".exe";
 #else
-    return base / exe;
+    const std::filesystem::path name = exe;
 #endif
+    // (the port's second place for them, programs.h: only for one that isn't here)
+    if (const std::filesystem::path& more = launcher::more_programs();
+        !more.empty() && !std::filesystem::exists(base / name, error) && std::filesystem::exists(more / name, error)) {
+        return more / name;
+    }
+    return base / name;
 }
 
 // The system's folder for a game's (or a collection's) things, named by it (SDL_GetPrefPath makes it)
