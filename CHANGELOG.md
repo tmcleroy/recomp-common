@@ -5,6 +5,8 @@ a minor version. A port's copy only changes when it runs `tools/sync-common.sh`.
 
 ## Unreleased
 
+- **Launcher on Windows: a saved log is shown in its folder** (a player's report): Explorer opened Documents instead, and the file, in
+  Downloads, looked lost. A port only syncs.
 - **Set up buttons in the game: whose controller first** (a player's ask): after the press that picks it, the panel shows
   "Player 2" and the controller's name, and waits for a button on it again (or Continue) before asking for the buttons. A
   button on another controller chooses that one. Not in a game for one player. A port only syncs.
