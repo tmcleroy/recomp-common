@@ -27,6 +27,7 @@ works in every port that takes it.
 | [cps2recomp](https://github.com/tmcleroy/cps2recomp) | A toolkit for native ports of Capcom CPS-2 arcade games; keeps a copy in `recomp-common/` |
 | [satrecomp](https://github.com/tmcleroy/satrecomp) | A toolkit for native ports of Sega Saturn games; keeps a copy in `recomp-common/` |
 | [Vampire Savior Recomp](https://github.com/tmcleroy/vampire-savior-recomp) | A native port of *Vampire Savior* (CPS-2) with a full training mode, made with cps2recomp: the menu and launcher you see there are this library's ([download](https://github.com/tmcleroy/vampire-savior-recomp/releases)) |
+| [MARE](https://github.com/tmcleroy/mare) | Native ports of Sega NAOMI, Atomiswave, ST-V and Model 2, Sony ZN, Taito G-Net and Namco System 11 and 12 arcade games, in one launcher |
 
 To play a game, download a port; this repository is for people making ports.
 
