@@ -12,6 +12,8 @@ a minor version. A port's copy only changes when it runs `tools/sync-common.sh`.
   `MenuFont` that gives one in `Monitor()` has the compact menu, the button setup and the CRT picture drawn in it, its
   capitals 10 of the board's pixels tall and the rows as much taller. Without one the dots are as they were, pixel for pixel.
 - **A long folder path in the menu's help no longer runs out of its panel**: a word wider than the line is broken, after a slash where it can be.
+- **CRT launcher: right on a monitor of 384 or 400 lines** (medium resolution): it took the layout of a monitor on its side. A game
+  whose versions add to its name ("... 2 (Japan)") is called Original among them, not by its name's last word.
 - **Launcher: the CRT launcher** (`launcher/src/crt_launcher.cpp`, `crt_view.h`, `crt_view.cpp`, new; a player's ask): with the
   games' CRT output on, the launcher opens full screen on the CRT as a 240p list of the games, with the chosen one's picture
   and version, for a stick and buttons alone. Its menu (B) turns it for a monitor on its side, and goes to the full launcher.

@@ -1223,6 +1223,7 @@ inline constexpr Entry kKorean[] = {
     // (the CRT launcher: launcher/src/crt_launcher.cpp)
     {"Page", "페이지"},
     {"Screen", "화면"},
+    {"Original", "원본"},
     {"Full launcher", "전체 런처"},
     {"Picture size", "화면 크기"},
     {"Width", "너비"},

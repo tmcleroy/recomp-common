@@ -112,20 +112,27 @@ std::vector<App::BigPictureGame> App::big_picture_games() const {
 }
 
 // The game's own name among its versions': what it has past the words it shares with them ("Ver 1.5" of "... Ver 1.0"),
-// else its name
+// else its name; "Original" where theirs are all of its name and more ("... 2 (Japan)" of "... 2")
 std::string App::big_picture_base_label(const BigPictureGame& game) const {
     const std::string& own = slots_[game.base]->name;
     size_t cut = 0;
+    bool more = false, all_more = true;
     for (size_t version : game.versions) {
         if (version == game.base) {
             continue;
         }
         const std::string& other = slots_[version]->name;
+        const bool its = other.size() > own.size() && other.compare(0, own.size(), own) == 0 && other[own.size()] == ' ';
+        more = more || its;
+        all_more = all_more && its;
         for (size_t i = 0; i < own.size() && i < other.size() && own[i] == other[i]; i++) {
             if (own[i] == ' ') {
                 cut = std::max(cut, i + 1);
             }
         }
+    }
+    if (more && all_more) {
+        return recomp::Tr("Original");
     }
     return cut == 0 || cut >= own.size() ? own : own.substr(cut);
 }
