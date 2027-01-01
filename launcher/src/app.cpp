@@ -2666,7 +2666,13 @@ void App::find_in(const std::string& path) {
     find_message_.clear();
     std::vector<std::pair<size_t, const launcher::Description*>> games;
     for (size_t which = 0; which < slots_.size(); which++) {
-        if (slots_[which]->has_program()) {
+#if defined(LAUNCHER_FRONT) && defined(LAUNCHER_UPDATE_REPO)
+        // (a front that installs programs one at a time: the sets of those not installed yet too, known by then)
+        const bool wanted = true;
+#else
+        const bool wanted = slots_[which]->has_program();
+#endif
+        if (wanted) {
             games.push_back({which, slots_[which]->about});
         }
     }
@@ -3394,7 +3400,11 @@ void App::frame() {
         }
         int here = 0;
         for (const auto& one : slots_) {
+#if defined(LAUNCHER_FRONT) && defined(LAUNCHER_UPDATE_REPO)
+            here += one->about->game_page; // (looked for all of them: find_in)
+#else
             here += one->has_program();
+#endif
         }
         // (a set that can't be used is kept as its game's if it has no other: its page says what is wrong with it)
         std::string bad;
