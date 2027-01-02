@@ -956,6 +956,9 @@ App::App(SDL_Window* window, const std::function<void()>& waiting)
     ui_scale_ = parse_ui_scale(prefs_.get("launcher", "ui_scale"));
     use_language(prefs_);
     use_menu_buttons(prefs_);
+    if (waiting) {
+        waiting();  // (Loading games… in the window, already shown, before anything that can take a while: it was black until then)
+    }
     // (the player's own shader presets: the shared folder, made now so the player can put them in before a game ever
     // ran, and the games told of it)
     if (about_.own_shaders.feature) {
@@ -1125,6 +1128,9 @@ App::App(SDL_Window* window, const std::function<void()>& waiting)
         // (files are asked after without throwing: on Android, those left by an app removed before belong to it, and a
         // look at one is refused, which ended the launcher at every start)
         std::error_code unreadable;
+        if (waiting) {
+            waiting();
+        }
         one.settings.load();
         // A collection's game that had a launcher of its own: where its file was and its Display switches, from
         // that launcher's launcher.ini (in the game's folder, which the collection keeps using)

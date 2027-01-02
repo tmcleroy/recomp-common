@@ -5,6 +5,8 @@ a minor version. A port's copy only changes when it runs `tools/sync-common.sh`.
 
 ## Unreleased
 
+- **Launcher: "Loading games…" is drawn again as it opens**: since the games' features are asked for in the background, nothing
+  was drawn until every game was ready, and a slow start was a black window. A port only syncs.
 - **CRT output: the game on the CRT, not the screen beside it** (Windows, Switchres; `src/arcade_screen.cpp`): a game whose window is
   much wider than the CRT's desktop (one made wide for its gadgets, say) was moved to the next screen by Windows as the CRT
   changed mode, and went full screen there. The chosen screen is now named again after the change. A port only syncs.
