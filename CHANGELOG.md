@@ -5,6 +5,9 @@ a minor version. A port's copy only changes when it runs `tools/sync-common.sh`.
 
 ## Unreleased
 
+- **Launcher: a recorded clip as a game's Big Picture video** (a player's ask): Use in Big Picture, on each clip among the Tools
+  tab's saved scenes, plays it in place of the game's own video or live picture; Remove from Big Picture goes back. Kept in the
+  game's folder as `big-picture-custom.clip`, which Make videos never touches. A port with `scene_viewer` only syncs.
 - **CRT output: the game on the CRT, not the screen beside it** (Windows, Switchres; `src/arcade_screen.cpp`): a game whose window is
   much wider than the CRT's desktop (one made wide for its gadgets, say) was moved to the next screen by Windows as the CRT
   changed mode, and went full screen there. The chosen screen is now named again after the change. A port only syncs.

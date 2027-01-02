@@ -1379,6 +1379,10 @@ App::~App() {
     if (beside_.joinable()) {
         beside_.join();
     }
+    clip_stop_ = true;
+    if (clip_making_.valid()) {
+        clip_making_.wait();
+    }
     clips_.stop = true;
     if (clips_.thread.joinable()) {
         clips_.thread.join();  // (its game's program ended with it)
@@ -7614,6 +7618,10 @@ void App::saved_look() {
                 for (recomp::scenes::Saved& one : recomp::scenes::List(folder / "exports")) {
                     found.scenes.push_back({which, std::move(one)});
                 }
+                const std::string from = launcher::clips::made_from(folder / launcher::clips::kCustomFile);
+                if (!from.empty()) {
+                    found.custom[which] = from;
+                }
             }
             if (replays) {
                 for (launcher::SavedReplay& one : replays(folder)) {
@@ -7646,6 +7654,7 @@ void App::saved_step() {
     } else if (saved_looking_.valid() || scene_opening_.valid()) {
         ui::request_frames(2);
     }
+    clip_step();
     if (ready(scene_opening_)) {
         const Opened opened = scene_opening_.get();
         scene_opened_.clear();
@@ -7753,7 +7762,22 @@ void App::scenes_card(float width, const std::function<void()>& more) {
         what += " · " + saved_when(one.scene.when);
         ImGui::SetCursorScreenPos(top + ImVec2(across, px(8)));  // (its two lines beside the picture's middle)
         const bool opening = scene_opened_ == one.scene.folder;
-        row(width - across, slots_[one.slot]->name.c_str(), what.c_str(), 110.0f, 36.0f, [&] {
+        const bool clip = one.scene.kind == recomp::scenes::Saved::Clip;
+        const auto custom = saved_.custom.find(one.slot);
+        const bool used = clip && custom != saved_.custom.end() && custom->second == recomp::scenes::detail::Utf8(one.scene.folder.filename());
+        row(width - across, slots_[one.slot]->name.c_str(), what.c_str(), clip ? 350.0f : 110.0f, 36.0f, [&] {
+            if (clip) {
+                const bool making = clip_making_.valid() && clip_scene_ == one.scene.folder;
+                if (ui::button(making ? "Making video…##clip" : used ? "Remove from Big Picture##clip" : "Use in Big Picture##clip", Kind::Secondary,
+                               230.0f, !clip_making_.valid())) {
+                    if (used) {
+                        remove_clip(one.slot);
+                    } else {
+                        use_clip(one);
+                    }
+                }
+                ImGui::SameLine(0.0f, px(10));
+            }
             if (ui::button(opening ? "Opening…" : "Open", Kind::Secondary, 110.0f, !scene_opening_.valid())) {
                 open_scene(one.scene);
             }
@@ -7761,6 +7785,23 @@ void App::scenes_card(float width, const std::function<void()>& more) {
         const float bottom = std::max(ImGui::GetItemRectMax().y, at.y + size.y + px(10));
         ImGui::SetCursorScreenPos(top);
         ImGui::Dummy(ImVec2(width, bottom - top.y));
+        ImGui::PopID();
+    }
+    // A video whose clip was deleted still plays: here, to be taken away
+    for (const auto& [which, from] : std::map<size_t, std::string>(saved_.custom)) {
+        const auto of = [&, which = which, &from = from](const SavedScene& one) {
+            return one.slot == which && recomp::scenes::detail::Utf8(one.scene.folder.filename()) == from;
+        };
+        if (!saved_shown(which) || std::any_of(saved_.scenes.begin(), saved_.scenes.end(), of)) {
+            continue;
+        }
+        inset_separator(width);
+        ImGui::PushID(static_cast<int>(which));
+        row(width, slots_[which]->name.c_str(), Tr("Your Big Picture video (its clip was deleted)"), 230.0f, 36.0f, [&, which = which] {
+            if (ui::button("Remove from Big Picture##lost", Kind::Secondary, 230.0f, !clip_making_.valid())) {
+                remove_clip(which);
+            }
+        });
         ImGui::PopID();
     }
     if (list.size() > kSavedRows) {
