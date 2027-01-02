@@ -86,8 +86,8 @@ SDL_Surface* load_screen(const std::filesystem::path& path, int upright);
 
 class App {
 public:
-    // waiting: called again and again while the games' programs are asked for their features, on the main thread
-    // (the window drawn meanwhile: draw_loading_screen); none, for pictures, which wait without drawing
+    // waiting: called again and again, on the main thread, while the launcher gets its games ready (the window drawn
+    // meanwhile: draw_loading_screen); none, for pictures, which wait without drawing
     explicit App(SDL_Window* window, const std::function<void()>& waiting = {});
     ~App();
     // Window events the launcher handles itself (dropped files, a key or button being chosen); false: pass to ImGui.

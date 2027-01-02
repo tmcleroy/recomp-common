@@ -5,6 +5,8 @@ a minor version. A port's copy only changes when it runs `tools/sync-common.sh`.
 
 ## Unreleased
 
+- **Launcher: "Loading games…" is drawn again as it opens**: since the games' features are asked for in the background, nothing
+  was drawn until every game was ready, and a slow start was a black window. A port only syncs.
 - **Launcher: a collection whose games are installed one at a time** (`launcher/src/update.h`, `launcher/src/programs.h`): an update
   can leave out the files of games that aren't here (`Updater::leave_out`), read a list of its own (`manifest_name`), count and
   bring files the port keeps elsewhere (`also`, `before_replacing`), and programs can be in a second folder (`more_programs`).
