@@ -76,6 +76,7 @@ pgm = { label = "IGS PGM", family = "igs" }
 toaplan2 = { label = "Toaplan 2", family = "toaplan" }
 psikyo = { label = "Psikyo 68EC020", family = "psikyo" }
 psikyosh = { label = "Psikyo SH-2", family = "psikyo" }
+kaneko-z80 = { label = "Kaneko Z80", family = "kaneko" }
 skns = { label = "Kaneko Super Nova", family = "kaneko" }
 seibuv30 = { label = "Seibu V30", family = "seibu" }
 seibucop = { label = "Seibu COP", family = "seibu" }
