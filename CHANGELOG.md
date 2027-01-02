@@ -7,6 +7,9 @@ a minor version. A port's copy only changes when it runs `tools/sync-common.sh`.
 
 - **Launcher: "Loading games…" is drawn again as it opens**: since the games' features are asked for in the background, nothing
   was drawn until every game was ready, and a slow start was a black window. A port only syncs.
+- **CRT output: the game on the CRT, not the screen beside it** (Windows, Switchres; `src/arcade_screen.cpp`): a game whose window is
+  much wider than the CRT's desktop (one made wide for its gadgets, say) was moved to the next screen by Windows as the CRT
+  changed mode, and went full screen there. The chosen screen is now named again after the change. A port only syncs.
 - **Launcher: a collection whose games are installed one at a time** (`launcher/src/update.h`, `launcher/src/programs.h`): an update
   can leave out the files of games that aren't here (`Updater::leave_out`), read a list of its own (`manifest_name`), count and
   bring files the port keeps elsewhere (`also`, `before_replacing`), and programs can be in a second folder (`more_programs`).
